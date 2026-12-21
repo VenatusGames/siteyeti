@@ -32,7 +32,11 @@ const stylesheet = readFileSync(new URL('style.css', source), 'utf8').replace(
 );
 versionAsset('style.css', stylesheet);
 
+// Social cards need absolute image URLs, including the versioned filename.
 const html = readFileSync(new URL('index.html', source), 'utf8').replace(
+  /(\scontent=["']https:\/\/siteyeti\.dev\/)(assets\/[\w./-]+)/g,
+  (_, prefix, path) => prefix + assetUrl(path),
+).replace(
   /(\s(?:src|href)=)(["'])((?:assets\/[\w./-]+)|(?:[\w-]+\.(?:js|css)))\2/g,
   (_, attribute, quote, path) => attribute + quote + assetUrl(path) + quote,
 );
