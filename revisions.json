@@ -4,7 +4,7 @@
     "subject": "animations"
   },
   "dev": {
-    "sha": "b64eed646a197f119c530475d0c4e28721b2b4a3",
-    "subject": "Allow staff-only client profiles, add portal home links and refresh the email mascot"
+    "sha": "cb91b485bd21a653b167d616ae566fdf46789b0a",
+    "subject": "dev  portal"
   }
 }
