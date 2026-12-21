@@ -294,7 +294,7 @@ function messages(){
   const room=data.rooms.find(x=>x.id===roomId);
   if(!room)return '<section class="panel">'+(data.rooms.map(r=>{
     const c=data.clients.find(client=>client.id===r.clientId);
-    return '<div class="row"><div>'+escapeText(c?c.name+" · "+c.email:r.email)+'<small>'+(c?(c.active?"Client portal":"Portal disabled"):"Archived")+'</small></div>'+btn("Open",c?"client-open":"room",r.id)+'</div>';
+    return '<div class="row"><div>'+escapeText(c?c.name+(c.email?" · "+c.email:""):r.email)+'<small>'+(c?(c.active?"Client portal":"Portal disabled"):"Archived")+'</small></div>'+btn("Open",c?"client-open":"room",r.id)+'</div>';
   }).join("")||empty("No conversations","Create a client profile to start a private chat."))+'</section>';
   return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":room.email)+'</h2>'+
     (invite?"":btn("All chats","room"))+

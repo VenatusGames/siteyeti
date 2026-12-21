@@ -130,8 +130,8 @@ function options(form,ctx){
   selector.value=draft.template;
   form.querySelectorAll("[data-template]:not([data-template=copy])").forEach(b=>b.hidden=!custom);
   book.replaceChildren(new Option("Choose a client…",""));
-  ctx.data.clients.forEach(c=>book.add(new Option(c.name+" · "+c.email,c.id)));
-  book.value=ctx.data.clients.find(c=>c.email===draft.to)?.id||"";
+  ctx.data.clients.filter(c=>c.email).forEach(c=>book.add(new Option(c.name+" · "+c.email,c.id)));
+  book.value=ctx.data.clients.find(c=>c.email&&c.email===draft.to)?.id||"";
 }
 export function emailPage(ctx,content,actions){
   actions.innerHTML='<span class="tag open">From '+sender+'</span>';

@@ -59,7 +59,7 @@ export function emailHTML(m,logo){
   const button=m.url?'<tr><td style="padding:0 7% 28px"><a href="'+m.url+'" style="display:inline-block;background:#096db9;border:1px solid #096db9;border-radius:10px;padding:13px 22px;color:#fff;text-decoration:none;font-size:15px;font-weight:bold">'+escape(m.cta)+'</a></td></tr>':"";
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:590px;margin:auto;background:#ffffff;border-radius:16px;border:1px solid #d8e6ee;font:16px Arial,sans-serif;color:#193b53;overflow-wrap:anywhere">
 <tr><td style="padding:0 7%;background:#e3f5ff;border-radius:16px 16px 0 0;border-bottom:3px solid #9ad8f4">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="font:bold 30px Arial,sans-serif;letter-spacing:-1.6px;color:#10344d">site<span style="color:#0d76bd">Yeti</span></td><td align="right" style="padding-top:13px"><img width="95" alt="" style="display:block;width:95px" src="${logo}"></td></tr></table></td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="font:bold 30px Arial,sans-serif;letter-spacing:-1.6px;color:#10344d">site<span style="color:#0d76bd">Yeti</span></td><td align="right" style="padding:14px 0"><img width="72" height="72" alt="" style="display:block;width:72px;height:72px;border-radius:50%" src="${logo}"></td></tr></table></td></tr>
 <tr><td style="padding:28px 7% 14px;color:#10344d;font:bold 25px/1.22 Arial,sans-serif;letter-spacing:-.5px">${escape(m.heading)}</td></tr>
 <tr><td style="padding:0 7% 24px;font:15px/1.6 Arial,sans-serif">${paragraphs(m.body)}</td></tr>
 ${button}

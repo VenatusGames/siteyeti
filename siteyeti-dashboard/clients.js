@@ -41,7 +41,7 @@ function initials(c){
 }
 function identity(c,h){
   return '<div class="identity"><span class="avatar">'+h(initials(c))+'</span><div><h2>'+h(c.name)+'</h2>'+
-    (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h(c.email)+'</small></div></div>';
+    (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h(c.email||"No login email")+'</small></div></div>';
 }
 function access(c){
   return '<span class="tag '+(c.active?"paid":"")+'">'+(c.active?"Portal enabled":"Portal disabled")+'</span>';
@@ -65,8 +65,9 @@ export function profile(ctx,c,portal){
   const projects=linked(data.sites);
   const proposals=linked(data.proposals);
   const old=data.rooms.filter(r=>!r.clientId&&r.email===c.email);
-  const actions=portal?"":'<div class="tools">'+btn("Edit profile","client-edit",c.id)+btn("Email client","email-client",c.id)+
-    (c.active?btn("Copy portal link","client-link",c.id):"")+btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link")+'</div>';
+  const actions=portal?"":'<div class="tools">'+btn("Edit profile","client-edit",c.id)+
+    (c.email?btn("Email client","email-client",c.id)+(c.active?btn("Copy portal link","client-link",c.id):"")+
+      btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):btn("Add login email","client-add-email",c.id,"primary"))+'</div>';
   const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2>'+(portal?"":'<div class="tools">'+controls+'</div>')+'</div>';
   return '<section class="panel profile"><div class="split">'+identity(c,h)+(portal?"":access(c))+'</div>'+actions+'</section>'+
     '<section class="panel">'+head("Sites & tools",btn("+ Add site or tool","client-asset",c.id))+
@@ -100,32 +101,49 @@ function form(title,html,save){
     finally{submit.disabled=false;}
   };
   box.showModal();
+  return box;
 }
 async function saveClient(ctx,c,fields){
   const {db,uid,data}=ctx;
   const email=fields.email.trim().toLowerCase();
-  if(!fields.name.trim()||!/^\S+@[^\s@]+\.\S+$/.test(email))throw Error("Enter a name and Google email.");
-  if(data.clients.some(x=>x.id!==c?.id&&x.email===email))throw Error("This email already has a profile.");
-  if(c&&email!==c.email&&!confirm("Transfer access to "+email+"? The previous login loses access. The new login will see this profile’s linked records and message history when enabled."))throw Error("Email change cancelled.");
+  if(!fields.name.trim())throw Error("Enter a client name.");
+  if(email&&!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email))throw Error("Enter a valid Google email or leave it blank.");
+  if(email&&data.clients.some(x=>x.id!==c?.id&&x.email===email))throw Error("This email already has a profile.");
+  const active=!!email&&!!fields.active;
+  if(c&&email!==c.email){
+    const prompt=!email?"Remove the login email and revoke portal access for "+c.email+"?":
+      (c.email?"Replace "+c.email+" with ":"Add ")+email+"? "+(active?"This account will have access to the linked client records and message history.":"Portal access will remain disabled.");
+    if(!confirm(prompt))throw Error("Email change cancelled.");
+  }
   const ref=c?doc(db,"clients",c.id):doc(collection(db,"clients"));
-  const entry={name:fields.name.trim(),contact:fields.contact.trim(),email,active:!!fields.active,revision:(c?.revision||0)+1,updated:serverTimestamp(),by:uid};
+  const entry={name:fields.name.trim(),contact:fields.contact.trim(),email,active,revision:(c?.revision||0)+1,updated:serverTimestamp(),by:uid};
   await runTransaction(db,async tx=>{
     const current=(await tx.get(ref)).data();
     if(current?.revision!==c?.revision)throw Error("Profile changed. Reopen it before editing.");
     tx.set(ref,entry);
     if(!c)tx.set(doc(db,"rooms",ref.id),{email,clientId:ref.id,active:true,by:uid,updated:serverTimestamp()});
+    else if(c.email!==email)tx.update(doc(db,"rooms",ref.id),{email,by:uid,updated:serverTimestamp()});
   });
   ctx.showClient(ref.id);
 }
-function clientForm(ctx,c){
+function clientForm(ctx,c,focusEmail=false){
   const h=ctx.escapeText;
-  form(c?"Edit client profile":"New client",
+  const box=form(c?"Edit client profile":"New client",
     '<label>Company or client name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
     '<label>Contact name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
-    '<label>Google login email<input name="email" type="email" required maxlength="254" value="'+h(c?.email)+'"></label>'+
+    '<label>Google login email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
     '<label class="inline"><input type="checkbox" name="active" '+(c?.active?"checked":"")+'>Enable portal access</label>'+
-    '<p>Google manages the password. This login can see issued invoices, active projects, shared proposals and messages linked to the profile.</p>',
+    '<p>Leave the email blank for a staff-only profile. Adding the first email enables access to issued invoices, active projects, shared proposals and messages. Clear the email to revoke access.</p>',
     fields=>saveClient(ctx,c,fields));
+  const {email,active}=box.querySelector("form").elements;
+  active.disabled=!email.value;
+  email.oninput=()=>{
+    const empty=!email.value.trim();
+    if(empty)active.checked=false;
+    else if(active.disabled)active.checked=c?.email?c.active:true;
+    active.disabled=empty;
+  };
+  if(focusEmail)email.focus();
 }
 function assetForm(ctx,c,site){
   const {data,db,uid,escapeText:h}=ctx;
@@ -152,6 +170,7 @@ export async function clientAction(ctx,action,id){
   const c=data.clients.find(x=>x.id===id);
   if(action==="client-open")ctx.showClient(id);
   if(action==="client-new"||action==="client-edit")clientForm(ctx,c);
+  if(action==="client-add-email")clientForm(ctx,c,true);
   if(action==="client-toggle"&&confirm((c.active?"Disable":"Enable")+" portal access for "+c.email+"?"))await saveClient(ctx,c,{...c,active:!c.active});
   if(action==="client-link"){
     await navigator.clipboard.writeText(portalLink(c.id));
@@ -163,7 +182,7 @@ export async function clientAction(ctx,action,id){
     const options=data.invoices.filter(i=>!i.clientId);
     if(!options.length)return toast("All existing invoices are already linked.");
     form("Link invoice",'<label>Invoice<select name="invoice">'+options.map(x=>'<option value="'+h(x.id)+'">'+h(x.invoice.number+" · "+x.invoice.client+" · "+x.state)+'</option>').join("")+'</select></label>'+
-      '<p>Issued and paid invoices are visible to '+h(c.email)+', including billing details and signatures.</p>',async values=>{
+      '<p>When portal access is enabled, the client can see issued and paid invoices, including billing details and signatures.</p>',async values=>{
         const invoice=options.find(i=>i.id===values.invoice);
         if(!confirm("Link "+invoice.invoice.number+" to "+c.name+"?"))throw Error("Link cancelled.");
         await ctx.changeInvoice(invoice.id,invoice.revision,{clientId:c.id});

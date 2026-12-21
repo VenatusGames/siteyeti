@@ -26,7 +26,7 @@ Publish the reviewed Firestore rules with the new staff-only emailTemplates coll
 
 ### Clients and access
 
-Create a profile under **Clients → New client**. Set the name, contact person and Google login email. Portal access starts disabled. Enable it and copy the portal link to share it. With a unique active profile, a client can also start at `/dev/` and sign in with Google. Google manages passwords. Changing the login transfers the linked history to the new account. Disabling access blocks new reads by the client, including direct links to linked proposals. Copies already downloaded cannot be recalled.
+Create a profile under **Clients → New client** with just a name. Leave the Google email blank to keep it staff-only. **Add login email** enables access on save unless you uncheck **Enable portal access**. Copy the portal link or have the client sign in at `/dev/`. Google manages passwords. Changing the login transfers the linked history to the new account. Disabling access or clearing the email blocks new reads, including direct links to linked proposals. Copies already downloaded cannot be recalled.
 
 Each profile has its own conversation. Standalone chat and proposal links cannot grant access. Use **Link invoice** to attach earlier invoices, and **Sites → Edit** to assign existing sites. Linked active sites and tools, shared proposals and issued or paid invoices are visible in the portal. Drafts stay with the team. Check the recipient and all contents, including notes and signatures, before linking an issued record.
 

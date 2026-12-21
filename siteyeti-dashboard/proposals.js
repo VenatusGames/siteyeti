@@ -149,12 +149,11 @@ export async function proposalAction(ctx,action,id){
   if(action==="proposal-open")return open(id);
   if(action==="proposal-edit" && p.state==="draft")return edit({...p,invoice:offer},true);
   if(action==="proposal-share"){
-    if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(p.email))return toast("Edit the proposal to add the client’s Google email.");
     if(!offer.client.trim() || offer.items.some(i=>!i.name.trim()||(!i.free && !(Number(i.rate)>0))))return toast("Enter a client, name each item and set a positive rate or mark it free.");
     const linked=data.clients.find(c=>c.id===p.clientId);
-    if(!linked?.active)return toast("Link a client profile and enable portal access before sharing.");
-    if(!confirm("Allow "+(linked?.email||p.email)+" to review this proposal, including the notes? You will need to send the link."))return;
-    await updateDoc(ref,{active:true,state:"sent",...stamp(p.revision)});
+    if(!linked?.active||!linked.email)return toast("Link a client profile with an enabled login email before sharing.");
+    if(!confirm("Allow "+linked.email+" to review this proposal, including the notes? You will need to send the link."))return;
+    await updateDoc(ref,{active:true,state:"sent",email:linked.email,...stamp(p.revision)});
     toast("Ready to share. Copy the review link and send it to the client.");
   }
   if(action==="proposal-copy"){

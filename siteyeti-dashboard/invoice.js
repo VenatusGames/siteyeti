@@ -181,7 +181,7 @@ function openInvoice(doc) {
     $("#clientPicker").hidden=false;
     const picker=$("#clientSelect");
     picker.add(new Option("No linked profile",""));
-    for(const c of clients)picker.add(new Option(c.name+" · "+c.email,c.id));
+    for(const c of clients)picker.add(new Option(c.name+" · "+(c.email||"No login email"),c.id));
     picker.value=current.clientId;
     picker.onchange=()=>{
       const c=clients.find(c=>c.id===picker.value);
