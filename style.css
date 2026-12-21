@@ -48,7 +48,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .header { position: fixed; top: 22px; left: 0; right: 0; z-index: 5; display: grid; grid-template-columns:minmax(0,1fr) auto auto 1fr; align-items: center; pointer-events:none; }
 .header > * { pointer-events:auto; }
 .header.at-home .primary { opacity:0; visibility:hidden; translate:0 -8px; }
-nav { grid-column:2; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:min(478px,95vw); border-radius:100px; padding:5px; user-select:none; -webkit-user-select:none; touch-action:pan-y pinch-zoom; }
+nav { grid-column:2; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); width:min(552px,calc(96vw - 176px)); border-radius:100px; padding:5px; user-select:none; -webkit-user-select:none; touch-action:pan-y pinch-zoom; }
 nav a { display:grid; place-items:center; min-height:40px; font-size:14px; font-weight:650; letter-spacing:-.01em; border-radius:inherit; cursor:grab; }
 .button { display:inline-flex; justify-content:center; align-items:center; gap:13px; min-height:48px; border-radius:100px; padding:0 22px; font-size:15px; font-weight:650; letter-spacing:-.02em; transition:transform .4s var(--spring), box-shadow .25s; }
 .button.primary { justify-self:end; background-color:#c2e3f4; min-height:43px; font-size:14px; }
@@ -451,6 +451,9 @@ button,.button,nav a,.product-link,.scroll-link,footer a,.topics span {
 }
 
 nav a { font-size:clamp(12px,3.4vw,15px); }
+@media(min-width:961px) and (max-width:1050px) {
+  .header nav { width:478px; }
+}
 /* Keep the portal outside the section slider. */
 .header .client-login {
   flex:none; gap:8px; margin-left:12px; min-height:52px; padding:0 19px;
@@ -466,7 +469,7 @@ nav a { font-size:clamp(12px,3.4vw,15px); }
 @media(max-width:680px) {
   .header { padding-inline:2vw; }
   .header nav { min-width:0; flex:1; }
-  .header nav a { font-size:clamp(10.5px,3.13vw,15px); }
+  .header nav a { font-size:clamp(10px,2.78vw,15px); }
   .header .client-login { margin-left:8px; padding:0 12px; font-size:14px; }
 }
 @media(max-width:570px) {
@@ -481,6 +484,10 @@ nav a { font-size:clamp(12px,3.4vw,15px); }
   .header .client-login { padding:0 9px; }
   .header nav { padding-inline:3px; }
   .header nav a { letter-spacing:-.025em; }
+}
+@media(max-width:600px) {
+  .header nav a { letter-spacing:-.025em; font-weight:600; }
+  .header nav a[href="#our-work"] { white-space:normal; text-align:center; line-height:1; padding-inline:4px; }
 }
 .header .button.primary {
   margin-left:16px; min-height:48px;
@@ -556,9 +563,10 @@ nav a { font-size:clamp(12px,3.4vw,15px); }
 }
 
 .contact-section {
+  margin-bottom:var(--inset);
   width:min(1100px,90%); display:grid; grid-template-columns: .86fr 1.28fr;
   gap:clamp(28px,5vw,78px); align-items:center;
-  min-height:calc(100svh - var(--inset) - 96px);
+  min-height:calc(100svh - var(--inset));
   padding-block:clamp(24px,5svh,64px);
 }
 .contact-intro { text-align:center; }
@@ -881,3 +889,60 @@ nav a { font-size:clamp(12px,3.4vw,15px); }
   @keyframes quiet-nod { 50% { rotate:2deg; } }
 }
 @media(prefers-reduced-motion:reduce) { .scene-replay { display:none; } }
+
+/* Meet the team */
+.about {
+  width:min(90%,clamp(690px,94svh,960px));
+  min-height:calc(100svh - var(--inset) - 96px);
+  padding:clamp(20px,3svh,42px) 0 14px; display:flex; flex-direction:column;
+  justify-content:center; gap:clamp(12px,1.65svh,22px);
+}
+.about-intro { display:flex; align-items:center; justify-content:space-between; }
+.about-intro h2 { font-size:clamp(46px,7.3svh,74px); }
+.about-intro p { margin-top:10px; font-size:clamp(17px,2.3svh,23px); color:var(--soft); }
+.about-intro strong { font:600 1.15em/1 Fredoka,sans-serif; color:var(--ink); }
+.abom { flex:none; width:clamp(146px,19svh,194px); overflow:visible; }
+.team { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(14px,2.1vw,28px); }
+.team figure {
+  --tint:#cce9ff;
+  margin:0; padding:9px 9px 0; border:1px solid #fff; border-radius:26px;
+  background:linear-gradient(155deg,#ffffffda,var(--tint));
+  box-shadow:inset 0 2px 3px white,inset 0 -5px 12px #2578b718,0 12px 24px -14px #175e9455,0 1px 2px #296d9926;
+}
+.team figure:nth-child(2) { --tint:#c8f5eb; }
+.team figure:nth-child(3) { --tint:#e6dcff; }
+.team figure div { overflow:hidden; border-radius:18px; aspect-ratio:.86; }
+.team img { width:100%; height:100%; display:block; object-fit:cover; object-position:50% 25%; }
+.team figure:nth-child(2) img { object-position:50% 5%; }
+.team figure:nth-child(3) img { transform:scale(1.52); transform-origin:84% 50%; }
+.team figcaption { text-align:center; padding:9px 0 11px; font:600 clamp(22px,3svh,29px)/1 Fredoka,sans-serif; }
+.about-message { text-align:center; text-wrap:balance; }
+.about-message p:first-child { font:500 clamp(19px,2.7svh,27px)/1.25 Fredoka,sans-serif; }
+.about-message strong { color:#116cc3; font-weight:700; }
+.about-message p+p { color:var(--soft); margin-top:8px; font-size:clamp(16px,2.1svh,20px); line-height:1.35; }
+.family-scene { position:relative; width:min(76%,clamp(240px,34svh,364px)); align-self:center; }
+.snow-family { display:block; width:100%; overflow:visible; }
+.family-scene .scene-replay { bottom:25%; right:-50px; }
+@media(max-width:760px) {
+  .about { max-width:570px; gap:clamp(16px,2.7svh,26px); padding-block:24px; }
+  .abom { width:clamp(120px,34vw,158px); }
+  .about-intro h2 { font-size:clamp(34px,9.5vw,50px); }
+  .about-intro p { margin-top:8px; font-size:clamp(15px,3.9vw,18px); text-wrap:balance; line-height:1.35; }
+  .team { gap:clamp(6px,2vw,14px); }
+  .team figure { padding:4px 4px 0; border-radius:16px; }
+  .team figure div { border-radius:12px; aspect-ratio:.77; }
+  .team figcaption { font-size:clamp(17px,4.6vw,22px); padding-block:8px; }
+  .about-message p:first-child { font-size:clamp(18px,4.9vw,22px); }
+  .family-scene { width:min(73%,300px); }
+  .family-scene .scene-replay { right:-42px; }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  .about { max-width:600px; }
+  .team figure div { aspect-ratio:1; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .abom .wave { transform-origin:64px 135px; }
+  .abom.arriving .wave { animation:wave-hello .52s ease-in-out .2s 3; }
+  .snow-family.resting .maker-head { transform-origin:0 -60px; animation:quiet-nod 4.8s ease-in-out infinite; }
+  @keyframes wave-hello { 50% { rotate:-14deg; } }
+}
