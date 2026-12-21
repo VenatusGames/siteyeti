@@ -97,13 +97,19 @@ header{margin-bottom:28px}
 .site-grid,.widget-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:18px;align-items:start}
 .site-card,.record-card{aspect-ratio:1;width:100%;max-width:380px;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .record-card{padding:20px;justify-content:space-between;gap:12px;background:linear-gradient(150deg,#f2f9ff,white 45%)}
-.product-card{background:linear-gradient(150deg,#f5f3ff,white 45%)}
+.product-card{padding:16px;gap:8px;background:linear-gradient(150deg,#f5f3ff,white 45%)}
 .product-card .tag{color:#6445a1;background:#ede8ff}
 .record-card>.split{flex-wrap:nowrap}
-.record-card>.split strong,.record-price,.record-copy h2{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.record-card>.split strong,.record-price,.proposal-card .record-copy h2{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .record-card .tag{flex:none}
 .record-copy{min-height:0;overflow:hidden}
 .record-copy p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;margin-top:5px}
+.product-card>:not(.record-copy){flex:none}
+.product-card .record-copy{display:flex;flex-direction:column;flex:1;justify-content:center;overflow:visible}
+.product-card .record-copy h2,.product-copy h3{overflow-wrap:anywhere;white-space:normal}
+.product-card .record-copy h2{flex:none;line-height:1.15}
+.product-card .record-copy p{flex:none;margin:0;padding-top:5px}
+.product-card .record-actions{padding-top:8px}
 .record-price{display:block;font:550 23px/1.3 Fredoka,sans-serif}
 .record-actions{display:flex;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
 .record-actions button{flex:1;padding:9px 6px}

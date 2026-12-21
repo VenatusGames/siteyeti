@@ -37,15 +37,33 @@ function dialog(title,html){
 
 const searchBox='<input type="search" class="product-search" placeholder="Search products and services" aria-label="Search products">';
 
+// Reserve the price and buttons first. Fit the full name before any description lines.
+function fitProductCopy({target:copy,contentRect:{height}}){
+  if(!height)return;
+  const title=copy.querySelector("h2"),description=copy.querySelector("p");
+  title.style.fontSize="";
+  title.style.wordBreak="";
+  for(const size of [20,18,16,15,14,13]){
+    if(title.offsetHeight<=height)break;
+    title.style.fontSize=size+"px";
+  }
+  if(title.offsetHeight>height)title.style.wordBreak="break-all";
+  const lines=Math.floor((height-title.offsetHeight-5)/parseFloat(getComputedStyle(description).lineHeight));
+  description.hidden=lines<1||!description.textContent;
+  description.style.webkitLineClamp=String(Math.max(1,Math.min(3,lines)));
+}
+
 export function productPage(ctx,content){
   const previous=content.querySelector(".product-search");
   const focus=previous && document.activeElement===previous;
   content.innerHTML='<section class="catalog"><div class="split"><p>Set required or optional on each proposal.</p>'+searchBox+'</div>'+
     '<div class="product-list widget-grid"></div></section>';
   const search=content.querySelector("input");
+  const observer=new ResizeObserver(entries=>entries.forEach(fitProductCopy));
   search.value=previous?.value||"";
   if(focus)search.focus();
   search.oninput=()=>{
+    observer.disconnect();
     content.querySelector(".product-list").innerHTML=matching(ctx.data.products,search.value).map(p=>
       '<article class="record-card product-card"><div class="split"><span class="tag open">'+frequencyLabel(p.billing)+'</span><small>Qty '+p.units/1000+'</small></div>'+
       '<div class="record-copy"><h2 title="'+ctx.escapeText(p.name)+'">'+ctx.escapeText(p.name)+'</h2><p>'+ctx.escapeText(p.description)+'</p></div>'+
@@ -53,6 +71,7 @@ export function productPage(ctx,content){
       '<div class="record-actions">'+ctx.btn("Edit","product-edit",p.id)+ctx.btn("Delete","product-delete",p.id,"link danger")+'</div></article>').join("")||
       '<div class="empty"><h3>'+(ctx.data.products.length?"No matching products":"Add your first product")+'</h3><p>'+
       (ctx.data.products.length?"Try a different name or description.":"Create a reusable service here or save an item from an invoice or proposal.")+'</p></div>';
+    content.querySelectorAll(".record-copy").forEach(copy=>observer.observe(copy));
   };
   search.oninput();
 }
