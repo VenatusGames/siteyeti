@@ -77,7 +77,7 @@ header,#actions,.row,.tools,footer,.split{display:flex;align-items:center;gap:10
 header,.row,.split{justify-content:space-between}
 header{margin-bottom:28px}
 #content{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
-.panel,.metric,.site-card,dialog{background:white;border:1px solid var(--line);border-radius:17px;box-shadow:0 3px 10px #11395605;min-width:0}
+.panel,.metric,.site-card,.record-card,dialog{background:white;border:1px solid var(--line);border-radius:17px;box-shadow:0 3px 10px #11395605;min-width:0}
 .panel{padding:22px}
 .panel>p,.panel>h2{margin-bottom:14px}
 .wide{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
@@ -94,28 +94,47 @@ header{margin-bottom:28px}
 .overdue,.bad{color:#a23c25;background:#ffeee9}
 .open{color:#0c65a7;background:var(--ice)}
 .unpaid{color:#925314;background:#fff1cc}
-.site-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:18px;align-items:start}
-.site-card{aspect-ratio:1;width:100%;max-width:360px;min-height:0;padding:18px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(160deg,#f5fbff,white 48%)}
+.site-grid,.widget-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:18px;align-items:start}
+.site-card,.record-card{aspect-ratio:1;width:100%;max-width:380px;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.record-card{padding:20px;justify-content:space-between;gap:12px;background:linear-gradient(150deg,#f2f9ff,white 45%)}
+.product-card{background:linear-gradient(150deg,#f5f3ff,white 45%)}
+.product-card .tag{color:#6445a1;background:#ede8ff}
+.record-card>.split{flex-wrap:nowrap}
+.record-card>.split strong,.record-price,.record-copy h2{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.record-card .tag{flex:none}
+.record-copy{min-height:0;overflow:hidden}
+.record-copy p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;margin-top:5px}
+.record-price{display:block;font:550 23px/1.3 Fredoka,sans-serif}
+.record-actions{display:flex;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.record-actions button{flex:1;padding:9px 6px}
+.widget-grid>.empty{grid-column:1/-1}
+.catalog .widget-grid{margin-top:18px}
+.site-preview{display:block;position:relative;overflow:hidden;flex:1;min-height:0;border-bottom:1px solid var(--line);background:var(--ice)}
+.site-preview iframe{position:absolute;inset:0;width:400%;height:800%;transform:scale(.25);transform-origin:top left;pointer-events:none;border:0;background:white}
+.site-details{padding:10px 15px 12px}
 .site-top,.site-kind,.site-owner,.site-controls{display:flex;align-items:center;gap:8px}
 .site-top{justify-content:space-between}
 .site-kind{color:#0865ab;font-weight:600;font-size:14px}
 .site-kind.tool{color:#6450ab}
-.site-kind svg{width:36px;height:36px;border-radius:11px;padding:8px;background:#deefff;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.site-kind svg{width:25px;height:25px;border-radius:7px;padding:4px;background:#deefff;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .site-kind.tool svg{background:#ede9ff}
 .site-top .tag{text-align:center;line-height:1.3}
 .site-top .tag:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 6px 1px 0}
 .site-info a span,.site-info small,.site-owner span:last-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.site-info a{display:flex;justify-content:space-between;color:var(--ink)}
+.site-info{position:relative;margin-top:7px;padding-right:36px}
+.site-info h2{font-size:20px}
+.site-info a{display:flex;color:var(--ink)}
+.site-info .arrow{position:absolute;right:0;top:6px}
 .site-info a:hover{color:var(--blue)}
-.site-info small{margin-top:3px}
-.site-owner{margin-top:9px;font-size:14px;font-weight:600}
-.site-bottom small{font-size:12px}
-.site-controls{border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
+.site-info small{font-size:13px}
+.site-owner{font-size:13px;font-weight:600}
+.site-owner .tag{padding:0 6px}
+.site-controls{margin-top:10px}
 .site-controls button{padding:9px 8px;font-size:13px}
 .site-controls button:first-child{flex:1;background:var(--ice);border-color:#c7e5fa;color:#0762a8}
 .site-controls button:first-child:hover{background:#d9efff}
 .site-controls .danger:hover{background:#ffeee9}
-@media(max-width:560px){.site-grid{justify-items:center}.site-card{max-width:380px}}
+@media(max-width:560px){.site-grid,.widget-grid{justify-items:center}}
 .profiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:18px}
 .identity{display:flex;align-items:center;gap:15px;min-width:0;overflow-wrap:anywhere}
 .identity h2{font-size:23px}
@@ -137,8 +156,7 @@ header{margin-bottom:28px}
 .empty img{width:64px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:5;max-width:90%;background:var(--ink);color:white;box-shadow:0 4px 24px #10344d20;border-radius:10px;padding:12px 20px}
 .product-dialog{width:min(570px,95%);max-height:92dvh}
-.product-dialog>p,.catalog>p{margin-top:10px}
-.catalog .row{gap:20px}
+.product-dialog>p{margin-top:10px}
 .product-copy{min-width:0;flex:1 1 180px}
 .product-copy p{white-space:pre-wrap;line-height:1.4;margin:3px 0}
 .product-copy small{font-weight:400;font-size:13px}
@@ -169,8 +187,8 @@ dialog::backdrop{background:#0b2b4666;backdrop-filter:blur(3px)}
 dialog label{display:grid;gap:6px;font-weight:600;margin:15px 0}
 dialog p{margin-top:12px}
 footer{justify-content:flex-end;margin-top:20px}
-iframe{position:fixed;inset:0;z-index:4;border:none;width:100%;height:100%;background:white}
-body:has(iframe){overflow:hidden}
+.document-editor{position:fixed;inset:0;z-index:4;border:none;width:100%;height:100%;background:white}
+body:has(>.document-editor){overflow:hidden}
 .thread{min-height:260px;max-height:47dvh;overflow:auto;padding:16px 5px;display:flex;flex-direction:column;gap:12px}
 .bubble{align-self:flex-start;max-width:85%;background:#f0f4f7;border-radius:13px;padding:10px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .mine{align-self:flex-end;background:#dcf0ff}
