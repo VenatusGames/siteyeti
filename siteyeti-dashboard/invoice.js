@@ -1,0 +1,412 @@
+import {amounts,savings} from "./amounts.js";
+"use strict";
+
+const $ = (s, el = document) => el.querySelector(s);
+const all = (s, el = document) => [...el.querySelectorAll(s)];
+const icon = name => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
+const {initial, invoices, save, closeEditor, proposal} = window.editor;
+const {clients,clientId,payment}=window.editor;
+if(!proposal)$("#payment").textContent=payment;
+if(!proposal && payment==="paid")$(".total label").firstChild.textContent="Total paid ";
+if(proposal){
+  document.body.classList.add("proposal");
+  $("h1").textContent="Proposal";
+  $(".app-title").textContent="Proposal Studio";
+  $(".details>div:nth-child(2) h2").textContent="Prepared for";
+  $(".number input").setAttribute("aria-label","Proposal number");
+  $(".total label").firstChild.textContent="All items ";
+  $(".dates label:last-child").hidden=true;
+  $(".signatures").hidden=true;
+  $("#library").setAttribute("aria-label","Close proposal");
+  $("#invoiceDiscount").title="Proposal discount";
+}
+const blankItem = () => ({name:"", description:"", qty:"1", rate:""});
+let current, edits = 0, saved = 0;
+
+function dateAfter(days = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+}
+function displayDate(iso) {
+  return iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", {month:"short", day:"numeric", year:"numeric"}) : "";
+}
+function nextInvoice() {
+  let last = 0;
+  for (const doc of invoices) {
+    const match = (proposal ? /^PRO-(\d+)$/i : /^INV-(\d+)$/i).exec(doc.number);
+    if (match) last = Math.max(last, Number(match[1]));
+  }
+  return {
+    id: crypto.randomUUID(), number:(proposal?"PRO-":"INV-") + String(last+1).padStart(3,"0"),
+    sender:current?.sender || "siteYeti by VGDev", contact:current?.contact ?? "vgdevmail@gmail.com",
+    address:current?.address || "", client:"", email:"", billing:"",
+    issue:dateAfter(), due:dateAfter(14), tax:"0", currency:current?.currency || "USD", notes:"",
+    items:[blankItem()], signatures:{}
+  };
+}
+function persist() {
+  edits++;
+  $("#status").textContent = "Unsaved changes";
+  document.title = current.number + " - siteYeti";
+}
+function format(cents, currency = current.currency) {
+  return (cents/100).toLocaleString("en-US",{style:"currency",currency,currencyDisplay:"narrowSymbol"});
+}
+function discountButton(button, discount, saved) {
+  const invoice = button.id === "invoiceDiscount";
+  button.classList.toggle("applied", !!discount);
+  button.classList.toggle("no-saving", !saved);
+  if (!discount) {
+    button.innerHTML = icon("plus") + (invoice ? (proposal?"Add proposal discount":"Add invoice discount") : "Add discount");
+    button.title = invoice ? "Discount the subtotal before tax" : "Discount this line item";
+    return;
+  }
+  const label = discount.label || (invoice ? (proposal?"Proposal discount":"Invoice discount") : "Discount");
+  const percent = discount.type === "percent" ? " (" + discount.value + "%)" : "";
+  button.textContent = label + percent + (invoice ? "" : " −" + format(saved));
+  button.title = "Edit or remove discount";
+  button.insertAdjacentHTML("beforeend",icon("pencil"));
+}
+function calculate() {
+  const {lines,subtotal,discount,tax,total,hasMonthly,monthly,once,renewal} = amounts(current);
+  for(const el of all(".cycle"))el.hidden=!hasMonthly;
+  $("#once").textContent=format(once);
+  $("#monthly").textContent=format(monthly);
+  $("#renewal").textContent=format(renewal);
+  const symbol = new Intl.NumberFormat("en-US",{style:"currency", currency:current.currency,currencyDisplay:"narrowSymbol"})
+    .formatToParts(0).find(p => p.type === "currency").value;
+  all(".row").forEach((row,i) => {
+    $(".rate span",row).textContent = symbol;
+    const item=current.items[i];
+    row.classList.toggle("is-free",!!item.free);
+    $(".rate input",row).disabled=!!item.free || document.body.classList.contains("signed");
+    $("output",row).textContent = item.free ? "Free" : format(lines[i].net);
+    discountButton($(".discount",row),current.items[i].discount,lines[i].saved);
+  });
+  $("#subtotal").textContent = format(subtotal);
+  discountButton($("#invoiceDiscount"),current.discount,discount);
+  $("#discountAmount").textContent = discount ? "−" + format(discount) : "";
+  $("#taxAmount").textContent = format(tax);
+  $("#total").textContent = format(total);
+  $('[data-field="due"]').min = current.issue;
+}
+const discountType = $("#discountType"), discountValue = $("#discountValue");
+let discountTarget, discountBase;
+function readDiscount() {
+  return {type:discountType.value, value:Number(discountValue.value), label:$("#discountLabel").value.trim()};
+}
+function previewDiscount() {
+  const discount = readDiscount();
+  discountValue.max = discount.type === "percent" ? "100" : "9999999999999.99";
+  const saved = savings(discountBase,discount);
+  const capped = discount.type === "fixed" && Math.round(discount.value * 100) > discountBase;
+  $("#discountPreview").textContent = discountValue.validity.rangeOverflow ? "Enter a smaller discount." :
+    "You save " + format(saved) + " · " + format(discountBase - saved) + " before tax" + (capped ? " (capped at the price)" : "");
+}
+function editDiscount(target) {
+  discountTarget = target;
+  const invoice = target === current;
+  const totals = amounts(current);
+  discountBase = invoice ? totals.subtotal : totals.lines[current.items.indexOf(target)].gross;
+  $("#discountTitle").textContent = invoice ? (proposal?"Proposal discount":"Invoice discount") : "Item discount";
+  $("#discountHelp").textContent = invoice ? "Applies after item discounts and before tax." : "Applies to the full line amount, including quantity.";
+  discountType.options[1].textContent = "Fixed (" + current.currency + ")";
+  discountType.value = target.discount?.type || "percent";
+  discountValue.value = target.discount?.value ?? "";
+  $("#discountLabel").value = target.discount?.label || "";
+  $("#deleteDiscount").hidden = !target.discount;
+  previewDiscount();
+  $("#discountDialog").showModal();
+  discountValue.focus();
+  discountValue.select();
+}
+function saveDiscount(discount) {
+  if (discount) discountTarget.discount = discount;
+  else delete discountTarget.discount;
+  calculate();
+  persist();
+  $("#discountDialog").close();
+}
+$("#invoiceDiscount").onclick = () => editDiscount(current);
+$("#discountForm").oninput = previewDiscount;
+$("#discountForm").onsubmit = event => {
+  event.preventDefault();
+  saveDiscount(readDiscount());
+};
+$("#deleteDiscount").onclick = () => saveDiscount(null);
+function resizeField(el) {
+  if (el.tagName === "TEXTAREA") {
+    el.style.height = "auto";
+    el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + "px";
+  } else if (el.dataset.field === "number") {
+    el.style.width = Math.max(7,el.value.length + 0.6) + "ch";
+  }
+}
+function fitAll() { all("textarea,.number input").forEach(resizeField); }
+function addRow(item) {
+  const row = $("#line").content.firstElementChild.cloneNode(true);
+  $(".scope",row).value=item.required?"required":"optional";
+  $(".billing",row).value=item.billing||"once";
+  $(".billing",row).oninput=e=>{item.billing=e.target.value;};
+  $(".scope",row).oninput=e=>{item.required=e.target.value==="required";};
+  $(".free",row).checked=!!item.free;
+  $(".free",row).oninput=e=>{item.free=e.target.checked;};
+  $(".discount",row).onclick = () => editDiscount(item);
+  $(".save-product",row).onclick = () => window.editor.saveProduct(item,current.currency);
+  for (const field of all("[data-key]",row)) {
+    field.value = item[field.dataset.key];
+    field.oninput = () => { item[field.dataset.key] = field.value; };
+  }
+  $(".remove",row).onclick = () => {
+    current.items.splice(current.items.indexOf(item),1);
+    row.remove();
+    if (!current.items.length) {
+      const blank = blankItem();
+      current.items.push(blank);
+      addRow(blank);
+    }
+    calculate();
+    persist();
+  };
+  $("#items").append(row);
+  return row;
+}
+function openInvoice(doc) {
+  current = doc;
+  current.clientId=clientId||"";
+  const client=clients.find(c=>c.id===clientId);
+  if(!initial && client){current.client=client.name;current.email=client.email;}
+  if(clients.length && !window.editor.readOnly){
+    $("#clientPicker").hidden=false;
+    const picker=$("#clientSelect");
+    picker.add(new Option("No linked profile",""));
+    for(const c of clients)picker.add(new Option(c.name+" · "+c.email,c.id));
+    picker.value=current.clientId;
+    picker.onchange=()=>{
+      const c=clients.find(c=>c.id===picker.value);
+      current.clientId=picker.value;
+      if(c){
+        current.client=c.name;
+        current.email=c.email;
+        $('[data-field="client"]').value=c.name;
+        $('[data-field="email"]').value=c.email;
+        $('[data-field="billing"]').value=current.billing="";
+        fitAll();
+      }
+      persist();
+    };
+  }
+  for (const field of all("[data-field]")) field.value = current[field.dataset.field];
+  $("#items").replaceChildren();
+  current.items.forEach(addRow);
+  calculate();
+  showSignatures();
+  fitAll();
+  document.title = current.number + " - siteYeti";
+  window.scrollTo(0,0);
+}
+$("article").addEventListener("input", event => {
+  const field = event.target;
+  if (field.dataset.field === "due") current.customDue = true;
+  if (field.dataset.field === "issue" && field.value && !current.customDue) {
+    const due = new Date(field.value + "T00:00:00Z");
+    due.setUTCDate(due.getUTCDate() + 14);
+    current.due = due.toISOString().split("T")[0];
+    $('[data-field="due"]').value = current.due;
+  }
+  if (field.dataset.field) current[field.dataset.field] = field.value;
+  resizeField(field);
+  calculate();
+  persist();
+});
+$("#products").onclick = () => window.editor.pickProducts(current.currency,items=>{
+  if (!items.length || document.body.classList.contains("signed")) return;
+  const first=current.items[0];
+  if(current.items.length===1 && !first.name && !first.description && first.qty==="1"
+      && !first.rate && !first.discount && !first.required && !first.free && first.billing!=="monthly"){
+    current.items.length=0;
+    $("#items").replaceChildren();
+  }
+  current.items.push(...items);
+  items.forEach(addRow);
+  calculate();
+  fitAll();
+  persist();
+});
+$("#add").onclick = () => {
+  const item = blankItem();
+  current.items.push(item);
+  const row = addRow(item);
+  calculate();
+  persist();
+  $("textarea",row).focus();
+};
+$("#create").onclick = async () => {
+  if (!valid()) return;
+  const revision = edits;
+  $("#create").disabled = true;
+  $("#status").textContent = "Saving…";
+  try {
+    await save(structuredClone(current));
+    saved = revision;
+    $("#status").textContent = saved === edits ? "Saved" : "Unsaved changes";
+  } catch (error) {
+    $("#status").textContent = "Not saved";
+    alert(error.message);
+  } finally { $("#create").disabled = false; }
+};
+$("#library").onclick = () => {
+  if (!$("#create").disabled && (edits === saved || confirm("Discard unsaved changes?"))) {
+    window.onbeforeunload=null;
+    closeEditor();
+  }
+};
+window.onbeforeunload = event => {
+  if (edits !== saved) { event.preventDefault(); event.returnValue = true; }
+};
+window.addEventListener("resize",fitAll);
+document.fonts.ready.then(fitAll);
+
+function valid() {
+  for (const el of all("article input")) {
+    if (!el.reportValidity()) return false;
+  }
+  return true;
+}
+function showSignatures() {
+  const locked = window.editor.readOnly || Object.keys(current.signatures).length > 0;
+  $("#clientSelect").disabled=locked;
+  document.body.classList.toggle("signed",locked);
+  $("#locked").hidden = !locked || window.editor.readOnly;
+  $("#create").hidden = window.editor.readOnly;
+  for (const el of all("article input, article textarea, article select, .remove, #add, .discount, .save-product, #products")) el.disabled = locked;
+  for(const rate of all(".is-free .rate input")) rate.disabled=true;
+  for (const button of all(".sign")) {
+    button.disabled = window.editor.readOnly;
+    const sig = current.signatures[button.dataset.side];
+    button.innerHTML = icon("pen") + "<span>Sign here</span>";
+    button.nextElementSibling.textContent = "";
+    button.title = sig ? "Replace or remove signature" : "Draw or type a signature";
+    if (sig) {
+      const image = new Image();
+      image.src = sig.image;
+      image.alt = button.getAttribute("aria-label");
+      button.replaceChildren(image);
+      button.nextElementSibling.textContent = "Signed " + displayDate(sig.date);
+    }
+  }
+}
+$("#unlock").onclick = () => {
+  if (!confirm("Clear all signatures to edit this invoice?")) return;
+  current.signatures = {};
+  showSignatures();
+  persist();
+};
+const canvas = $("canvas"), ctx = canvas.getContext("2d"), typed = $("#typed");
+let side, drawing, hasInk;
+function updateSignActions() {
+  const empty = typed.hidden ? !hasInk : !typed.value.trim();
+  const removing = empty && !!current.signatures[side];
+  $("#apply").textContent = removing ? "Remove signature" : "Apply signature";
+  $("#apply").disabled = empty && !removing;
+}
+function clearPad() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  typed.value = "";
+  drawing = null;
+  hasInk = false;
+  updateSignActions();
+}
+function switchMode(draw) {
+  canvas.hidden = !draw;
+  typed.hidden = draw;
+  $("#draw").classList.toggle("active",draw);
+  $("#type").classList.toggle("active",!draw);
+  if (!draw) typed.focus();
+  updateSignActions();
+}
+for (const button of all(".sign")) button.onclick = () => {
+  if (!valid()) return;
+  side = button.dataset.side;
+  $("#signTitle").textContent = button.getAttribute("aria-label");
+  clearPad();
+  switchMode(true);
+  $("#signDialog").showModal();
+};
+$("#draw").onclick = () => switchMode(true);
+$("#type").onclick = () => switchMode(false);
+$("#clear").onclick = clearPad;
+typed.oninput = updateSignActions;
+function point(event) {
+  const rect = canvas.getBoundingClientRect();
+  return [(event.clientX-rect.left)*canvas.width/rect.width,(event.clientY-rect.top)*canvas.height/rect.height];
+}
+canvas.onpointerdown = e => {
+  if (e.button !== 0 || drawing !== null) return;
+  drawing = e.pointerId;
+  canvas.setPointerCapture(drawing);
+  ctx.lineWidth = 6;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.strokeStyle = "#163958";
+  ctx.beginPath();
+  ctx.moveTo(...point(e));
+};
+canvas.onpointermove = e => {
+  if (drawing !== e.pointerId) return;
+  const pos = point(e);
+  ctx.lineTo(...pos);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(...pos);
+  hasInk = true;
+  updateSignActions();
+};
+canvas.onlostpointercapture = () => { drawing = null; };
+$("#apply").onclick = () => {
+  if (typed.hidden ? !hasInk : !typed.value.trim()) {
+    if (!confirm("Remove this signature?")) return;
+    delete current.signatures[side];
+  } else {
+    if (!typed.hidden) {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = "#163958";
+      ctx.font = 'italic 145px "Segoe Script", "Brush Script MT", cursive';
+      ctx.textAlign = "center";
+      ctx.fillText(typed.value.trim(),600,225,1120);
+    }
+    current.signatures[side] = {image:canvas.toDataURL(),date:dateAfter()};
+  }
+  $("#signDialog").close();
+  showSignatures();
+  persist();
+};
+for (const button of all(".close")) button.onclick = () => button.closest("dialog").close();
+
+// Print plain text so long fields wrap and blank placeholders never appear on paper.
+function preparePrint() {
+  all(".printed").forEach(el => el.remove());
+  for (const el of all("article input, article textarea, article select")) {
+    if(el.type==="checkbox") continue;
+    const copy = document.createElement("span");
+    copy.className = "printed" + (el.classList.contains("name") ? " name" : "");
+    let value = el.value;
+    if(el.classList.contains("scope"))value=proposal?el.selectedOptions[0].textContent:"";
+    if(el.classList.contains("billing"))value=el.selectedOptions[0].textContent;
+    if (el.type === "date") value = displayDate(value);
+    if (el.dataset.key === "rate") value = format(Math.round(Number(value)*100));
+    copy.textContent = value;
+    el.after(copy);
+  }
+  $(".notes").classList.toggle("empty", !current.notes.trim());
+  $(".totals").style.gridColumn = "2";
+  $("#taxAmount").parentElement.classList.toggle("empty", !Number(current.tax));
+}
+window.addEventListener("beforeprint",preparePrint);
+window.addEventListener("afterprint",() => {
+  all(".printed").forEach(el => el.remove());
+  all(".empty").forEach(el => el.classList.remove("empty"));
+  $(".totals").style.gridColumn = "";
+});
+$("#print").onclick = () => { if (valid()) window.print(); };
+openInvoice(initial || nextInvoice());

@@ -1,0 +1,56 @@
+# siteYeti dashboard
+
+This source directory and its production output at `../dev/` belong to the same `dev` branch checkout. Only the production files are served at `https://siteyeti.dev/dev/`. The homepage is managed separately on `main`. The workspace-specific `firestore.rules` and `rules.test.mjs` contain real account addresses and are kept locally. Restore them from a private backup before testing or deploying access changes.
+
+## Connect the project
+
+1. Open [siteyeti-dev](https://console.firebase.google.com/project/siteyeti-dev/overview). Register a [Web app](https://firebase.google.com/docs/web/setup) in Project settings. Leave Firebase Hosting unchecked.
+2. Enable [Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) under Authentication → Sign-in method. Choose a support email. Under Authentication → Settings → Authorized domains, add `siteyeti.dev` and `localhost` for local testing. Add a www hostname only if you serve the dashboard there too.
+3. Create the [default Firestore database](https://firebase.google.com/docs/firestore/quickstart) in Native mode, with production rules. Pick the region for your team. The tests use the Standard edition emulator. No seed data is necessary.
+4. Review `firestore.rules` and run `npm test`. This uses the Firebase CLI and Java with the local emulator only. Publish the rules to this dedicated project in the Firestore Rules tab or with `firebase deploy --only firestore:rules --project siteyeti-dev`. Publishing replaces the existing default database rules. Merge first if the project already contains another app.
+5. Assign the Firebase Web app configuration object to `window.siteYetiFirebase` in `config.js`. Only use the public SDK values. Never include an OAuth client secret, service account, admin credentials or private key.
+6. Run `npm ci` after a fresh checkout, then `npm run build` here. The build writes `dist/` and copies the production files into `../dev/`. Run `npm run build:pages` from the repository root. Review and commit the source and output together on `dev`, then push to `origin dev`. GitHub Actions mounts that build at `https://siteyeti.dev/dev/` alongside the published homepage.
+7. Verify each staff account and an unrelated Google account before entering real information. The sign-in page and static code are public. Firestore rules govern all team data. Firebase Authentication may show a successful Google sign-in for a non-member, but the dashboard will deny access. Update the server rules and emulator tests together when membership changes.
+
+## Working with the dashboard
+
+### Branded email
+
+Open **Email** or **Email client** on a profile. Choose a starter or shared template. Use one recipient address and edit the subject, headline, body, button and signature. The preview substitutes `{{name}}` and `{{company}}`. With empty fields those become “there” and “your business”. The recipient fields stay in memory. Saving a template stores the text you entered, including any literal names you type into the subject or body. Use the placeholders when reusing content.
+
+Select **Review & send** to check the address and subject. **Authorize & send** opens Google and sends immediately after approval from `vgdevmail@gmail.com`. The dashboard checks the verified Google identity and sends through that exact Gmail mailbox. An incorrect account cannot send. The separate sign-in is in memory only. Your dashboard session stays signed in. Team access alone does not grant mailbox access. Do not share mailbox passwords or paste credentials into the app.
+
+Before the first live send, confirm that [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=siteyeti-dev) is enabled for the Firebase project and Google sign-in is active. In [Google Auth Platform](https://console.cloud.google.com/auth/overview?project=siteyeti-dev), configure app branding and the [Gmail send scope](https://developers.google.com/workspace/gmail/api/auth/scopes). If using the external testing audience, add the sending account as a test user and ensure any required dashboard sign-ins can use the app. No service account key or Gmail app password belongs in GitHub Pages.
+
+Publish the reviewed Firestore rules with the new staff-only emailTemplates collection before using this version. Run `node --test mail.test.mjs` for local tests using a simulated transport. Review the sender and recipient before a real send. Check Gmail’s Sent folder before retrying any ambiguous result. Messages are sent as HTML and plain text with the mascot embedded. Replies return to Gmail and are separate from portal chat.
+
+### Clients and access
+
+Create a profile under **Clients → New client**. Set the name, contact person and Google login email. Portal access starts disabled. Enable it and copy the portal link to share it. With a unique active profile, a client can also start at `/dev/` and sign in with Google. Google manages passwords. Changing the login transfers the linked history to the new account. Disabling access blocks new reads by the client, including direct links to linked proposals. Copies already downloaded cannot be recalled.
+
+Each profile has its own conversation. Standalone chat and proposal links cannot grant access. Use **Link invoice** to attach earlier invoices, and **Sites → Edit** to assign existing sites. Linked active sites and tools, shared proposals and issued or paid invoices are visible in the portal. Drafts stay with the team. Check the recipient and all contents, including notes and signatures, before linking an issued record.
+
+### Billing frequency and payment
+
+Products and individual lines default to one-time. Monthly lines count once on the first bill. The monthly amount thereafter includes monthly item discounts and tax. Document-wide discounts apply to the first bill only. This displays recurring prices without creating future bills or charging payment methods.
+
+**Issue** changes a draft to unpaid. Past-due unpaid invoices show as overdue. **Mark paid** records the full payment today. **Mark unpaid** reverses it and restores the outstanding balance. Revenue reflects paid invoices only.
+
+### Shared product library
+
+Open **Products → New product** to set a name, description, unit price, currency, default quantity, free status and whether the service is required on proposals. You can also select **Save as product** beside an existing line. This creates a separate product and leaves any line discount on the original document.
+
+Use **Add products** in an invoice or proposal, search the library and select one or more products. The picker shows matching currencies and free products. Each line is an editable copy. Updating or deleting a product never changes saved documents. The Firestore rules for `products` must be published with this build.
+
+### Proposals and invoices
+
+1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
+2. Save and close the draft. Select **Share proposal**, then copy the review link and send it to your client. Sharing grants access to the named account and sends no email. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires the currently invited Google account.
+3. The client decides on each optional item. They can change their selections before accepting or decline the whole proposal. The final response is locked. Declining creates no invoice.
+4. On acceptance, the open team dashboard (or the next staff session) creates one draft invoice. It recalculates discounts and tax for the approved lines. Free services remain visible. The draft starts with a 14-day payment window from conversion. Open the invoice to sign, print or issue. The original proposal and client decisions remain available separately.
+
+- Use **Save** before leaving the invoice editor. Saved invoices are shared between staff. The editor checks revisions on save. If another staff member edited the same record, keep a PDF copy of your changes before reopening it. Old offline browser records are not automatically uploaded.
+- Print the invoice as a PDF to send separately. Reporting separates currencies and excludes tax from paid revenue. Billing charts use payment dates in your local time zone. There is no bank, Stripe or visitor analytics connection.
+- **Sites** records the latest manual HTTPS HEAD result. Cross-origin restrictions may prevent reading a status. This is not unattended monitoring.
+- **Messages** creates a private conversation tied to an exact Google email. Share its link with the intended recipient. Only staff can list conversations. Closing one revokes the client's access, and reopening it restores the same history.
+- Rules tests use synthetic identities on the local emulator. They check staff membership and provider, isolation, required fields, invalid writes, revision and payment changes, and chat revocation. Sensitive invoice content is a bounded serialized document owned by the team. Only staff can write it, and the editor calculates totals. Review security rules and the trust placed in staff before expanding access.

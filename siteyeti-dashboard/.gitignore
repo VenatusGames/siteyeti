@@ -1,0 +1,8 @@
+node_modules/
+.firebase/
+*-debug.log
+test-build/
+dist/
+# Private workspace access policy and real-account fixtures
+firestore.rules
+rules.test.mjs

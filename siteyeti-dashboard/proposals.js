@@ -1,0 +1,198 @@
+import {doc,runTransaction,onSnapshot,updateDoc,serverTimestamp} from "firebase/firestore";
+import {amounts} from "./amounts.js";
+
+const status={draft:"Draft",sent:"Awaiting client",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
+const final=p=>p.state==="accepted"||p.state==="converted";
+const reference=(db,id)=>doc(db,"proposals",id);
+const stamp=revision=>({updated:serverTimestamp(),revision:revision+1});
+
+// Only optional lines get decision slots. Required lines are included as a group.
+function selected(offer,choices){
+  let index=0;
+  return {...offer,items:offer.items.filter(item=>item.required||choices[index++]==="A")};
+}
+export async function prepareProposal({db,data},offer,revision){
+  offer.number=offer.number.trim();
+  if(!offer.number)throw Error("Enter a proposal number.");
+  if(data.proposals.some(p=>p.id!==offer.id && JSON.parse(p.snapshot).number===offer.number))throw Error("This proposal number is already in use.");
+  offer.email=offer.email.trim().toLowerCase();
+  const linked=data.clients.find(c=>c.id===offer.clientId);
+  if(linked)offer.email=linked.email;
+  if(offer.email.length>254)throw Error("Check the client email address.");
+  offer.signatures={};
+  for(const item of offer.items){
+    if(item.free){item.rate="0";delete item.discount;}
+  }
+  const snapshot=JSON.stringify(offer);
+  if(new Blob([snapshot]).size>700000)throw Error("This proposal is too large to save.");
+  const ref=reference(db,offer.id);
+  await runTransaction(db,async tx=>{
+    const old=(await tx.get(ref)).data();
+    if((old?.revision||0)!==revision || (old && old.state!=="draft"))throw Error("This proposal has changed. Reopen the latest draft.");
+    tx.set(ref,{snapshot,email:offer.email,clientId:offer.clientId||"",count:offer.items.length,optional:offer.items.filter(i=>!i.required).length,
+      choices:"",active:false,state:"draft",...stamp(revision)});
+  });
+}
+export function proposalList({btn,escapeText:h,price},list){
+  if(!list.length)return '<p class="empty">Create a proposal to let a client choose their services.</p>';
+  return list.map(p=>{
+    const offer=JSON.parse(p.snapshot);
+    const total=amounts(final(p)?selected(offer,p.choices):offer).total;
+    return '<div class="row"><div><strong>'+h(offer.number)+' · '+h(offer.client||"No client")+'</strong><small>'+h(p.email)+'</small></div>'+
+      '<div class="tools"><strong>'+price(total,offer.currency)+'</strong><span class="tag '+(final(p)?"paid":p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span>'+
+      btn("Open","proposal-open",p.id)+'</div></div>';
+  }).join("");
+}
+function shareUrl(id){
+  const url=new URL(location.href);
+  url.hash="proposal/"+id;
+  return url.href;
+}
+export function proposalPage(ctx,p){
+  const {escapeText:h,btn,review,data,price}=ctx;
+  const offer=JSON.parse(p.snapshot);
+  const choosing=review && p.state==="sent";
+  const money=n=>price(n,offer.currency);
+  const all=amounts(offer);
+  let slot=0;
+  let buttons="";
+  const recipient=data.clients.find(c=>c.id===p.clientId && c.active);
+  if(!review){
+    if(p.state==="draft")buttons=btn("Edit","proposal-edit",p.id)+btn("Share proposal","proposal-share",p.id,"primary")+btn("Delete","proposal-delete",p.id,"link danger");
+    if(p.active && recipient)buttons+=btn("Copy review link","proposal-copy",p.id);
+    if(p.active)buttons+=btn(p.state==="sent"?"Withdraw":"Revoke link","proposal-revoke",p.id,"link danger");
+    if(p.state==="accepted")buttons+=btn("Create invoice","proposal-convert",p.id);
+    if(p.state==="converted" && data.invoices.some(i=>i.id===p.id))buttons+=btn("View invoice","edit",p.id,"primary");
+  }
+  const lines=offer.items.map((item,i)=>{
+    const line=all.lines[i];
+    const index=item.required?null:slot++;
+    const included=final(p)&&(item.required||p.choices[index]==="A");
+    let action="";
+    if(choosing&&!item.required)action='<div class="decision" role="group" aria-label="'+h(item.name)+'"><button data-slot="'+index+'" data-choice="A" aria-pressed="false">Approve</button><button data-slot="'+index+'" data-choice="D" aria-pressed="false">Decline</button></div>';
+    else if(final(p)||p.state==="declined")action='<span class="tag '+(included?"paid":"bad")+'">'+(included?"Approved":"Declined")+'</span>';
+    else if(item.required)action='<small>Included</small>';
+    return '<div class="row service"><div class="service-copy"><h3>'+h(item.name||"Untitled item")+' <span class="tag '+(item.required?"open":"")+'">'+(item.required?"Required":"Optional")+'</span></h3>'+
+      '<p class="description">'+h(item.description)+'</p><small>'+(item.billing==="monthly"?"Monthly":"One-time")+' · Qty '+h(item.qty)+(item.free?" · No charge":" × "+money(Math.round(Number(item.rate)*100)))+
+      (line.saved?" · "+h(item.discount.label||"Discount")+" −"+money(line.saved):"")+'</small></div>'+
+      '<div class="service-price"><strong>'+(item.free?"Free":money(line.net))+'</strong>'+action+'</div></div>';
+  }).join("");
+  let instruction="";
+  if(choosing)instruction=(p.count>p.optional?"Required items are included when you accept. ":"")+(p.optional?"Approve or decline every optional item. ":"")+"You can also decline the entire proposal.";
+  if(p.state==="draft")instruction="Check all items and the client’s Google email before sharing. Free items cost nothing.";
+  if(!review && p.state==="sent")instruction=recipient?"Send the private link to "+h(recipient.email)+". Withdraw the proposal before editing.":"Access is disabled. Enable the client's profile or withdraw and link an active profile.";
+  if(final(p))instruction=review?"Your selections are confirmed. Only approved items are included in your invoice.":"These are the client’s final selections.";
+  if(p.state==="declined")instruction="This proposal was declined. No invoice was created.";
+  const chosen=final(p)?selected(offer,p.choices):offer;
+  return '<section class="panel offer"><div class="split"><div><h2>'+h(offer.number)+' · '+h(offer.client)+'</h2><small>'+h(offer.sender)+' · '+h(offer.issue)+' · '+h(offer.currency)+'</small></div><div class="tools"><span class="tag">'+status[p.state]+'</span>'+buttons+'</div></div>'+
+    '<p class="instruction">'+instruction+'</p>'+(!review && p.active && recipient?'<input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'">':"")+
+    lines+(offer.notes?'<p class="description terms">'+h(offer.notes)+'</p>':"")+
+    (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,final(p)?"Approved total":"All items")+'</div>')+
+    (choosing?'<footer><button id="decline" class="danger">Decline proposal</button><button class="primary" id="accept" disabled>Accept proposal</button></footer>':"")+'</section>';
+}
+function summary({price,escapeText:h},offer,label){
+  const a=amounts(offer);
+  const row=(key,value)=>'<div class="split"><span>'+key+'</span><strong>'+price(value,offer.currency)+'</strong></div>';
+  return (a.hasMonthly?row("One-time",a.once)+row("First month",a.monthly):"")+
+    row("Subtotal",a.subtotal)+(a.discount?row(h(offer.discount.label||"Discount"),-a.discount):"")+
+    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.hasMonthly?"First bill":label,a.total)+
+    (a.hasMonthly?row("Monthly thereafter",a.renewal)+'<small>Item discounts repeat. Proposal discounts apply to the first bill only.</small>':"");
+}
+export function watchProposal(ctx){
+  const {db,review,blocked,toast}=ctx;
+  const ref=reference(db,review);
+  const content=document.querySelector("#content");
+  document.querySelector("#title").textContent="Your proposal";
+  return onSnapshot(ref,snap=>{
+    if(snap.metadata.hasPendingWrites)return;
+    const p=snap.data();
+    if(!p?.active)return blocked();
+    content.innerHTML=proposalPage(ctx,{...p,id:review});
+    if(p.state!=="sent")return;
+    const offer=JSON.parse(p.snapshot);
+    const choices=Array(p.optional).fill("");
+    const accept=content.querySelector("#accept");
+    const decline=content.querySelector("#decline");
+    const controls=[...content.querySelectorAll("[data-slot]")];
+    const refresh=()=>{
+      const items=selected(offer,choices);
+      const remaining=choices.filter(c=>!c).length;
+      content.querySelector("#proposal-total").innerHTML=summary(ctx,items,"Selected total");
+      accept.disabled=!!remaining || !items.items.length;
+      accept.textContent=remaining?remaining+" left to review":items.items.length?"Accept proposal":"No items selected";
+      for(const b of controls)b.setAttribute("aria-pressed",String(choices[b.dataset.slot]===b.dataset.choice));
+    };
+    for(const b of controls)b.onclick=()=>{choices[b.dataset.slot]=b.dataset.choice;refresh();};
+    async function respond(yes){
+      if(!confirm(yes?"Accept the selected items and confirm the total? Your choices will be final.":"Decline the entire proposal? No invoice will be created."))return;
+      for(const b of [accept,decline,...controls])b.disabled=true;
+      try{
+        await updateDoc(ref,{state:yes?"accepted":"declined",choices:yes?choices.join(""):"",...stamp(p.revision)});
+      }catch{
+        toast("Your response was not saved. Reload to check the latest proposal.");
+        decline.disabled=false;
+        controls.forEach(b=>b.disabled=false);
+        refresh();
+      }
+    }
+    accept.onclick=()=>respond(true);
+    decline.onclick=()=>respond(false);
+    refresh();
+  },blocked);
+}
+export async function proposalAction(ctx,action,id){
+  const {db,edit,open,data,toast}=ctx;
+  if(action==="proposal-new")return edit(null,true);
+  const p=data.proposals.find(x=>x.id===id);
+  const offer=JSON.parse(p.snapshot);
+  const ref=reference(db,id);
+  if(action==="proposal-open")return open(id);
+  if(action==="proposal-edit" && p.state==="draft")return edit({...p,invoice:offer},true);
+  if(action==="proposal-share"){
+    if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(p.email))return toast("Edit the proposal to add the client’s Google email.");
+    if(!offer.client.trim() || offer.items.some(i=>!i.name.trim()||(!i.free && !(Number(i.rate)>0))))return toast("Enter a client, name each item and set a positive rate or mark it free.");
+    const linked=data.clients.find(c=>c.id===p.clientId);
+    if(!linked?.active)return toast("Link a client profile and enable portal access before sharing.");
+    if(!confirm("Allow "+(linked?.email||p.email)+" to review this proposal, including the notes? You will need to send the link."))return;
+    await updateDoc(ref,{active:true,state:"sent",...stamp(p.revision)});
+    toast("Ready to share. Copy the review link and send it to the client.");
+  }
+  if(action==="proposal-copy"){
+    await navigator.clipboard.writeText(shareUrl(id));
+    toast("Private proposal link copied");
+  }
+  if(action==="proposal-revoke" && confirm("Remove the client’s access to this proposal?"))
+    await updateDoc(ref,{state:p.state==="sent"?"draft":p.state,active:false,...stamp(p.revision)});
+  if(action==="proposal-delete" && confirm("Delete this proposal draft?"))
+    await runTransaction(db,async tx=>{
+      if((await tx.get(ref)).data()?.revision!==p.revision)throw Error("Draft changed. Reload before deleting.");
+      tx.delete(ref);
+    });
+  if(action==="proposal-convert")await convert(ctx,id);
+}
+
+// The team authorizes invoice creation. Concurrent staff tabs converge on one invoice.
+async function convert({db,uid,today},id){
+  const ref=reference(db,id);
+  const invoiceRef=doc(db,"invoices",id);
+  await runTransaction(db,async tx=>{
+    const p=(await tx.get(ref)).data();
+    if(p?.state!=="accepted")return;
+    const invoice=selected(JSON.parse(p.snapshot),p.choices);
+    if(!invoice.items.length || (await tx.get(invoiceRef)).exists())throw Error("Check the existing invoice before converting.");
+    const due=new Date(today()+"T00:00:00Z");
+    due.setUTCDate(due.getUTCDate()+14);
+    invoice.proposalNumber=invoice.number;
+    invoice.number="INV-P-"+id.slice(0,8).toUpperCase();
+    invoice.issue=today();
+    invoice.due=due.toISOString().slice(0,10);
+    invoice.signatures={};
+    tx.set(invoiceRef,{snapshot:JSON.stringify(invoice),clientId:p.clientId||"",state:"draft",paidAt:null,by:uid,...stamp(0)});
+    tx.update(ref,{state:"converted",...stamp(p.revision)});
+  });
+}
+export function convertAccepted(ctx){
+  for(const p of ctx.data.proposals){
+    if(p.state==="accepted")convert(ctx,p.id).catch(()=>ctx.toast("Automatic conversion failed. Open the approved proposal to retry."));
+  }
+}

@@ -1,0 +1,451 @@
+import {initializeApp} from "firebase/app";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence} from "firebase/auth";
+import {getFirestore,doc,collection,addDoc,deleteDoc,updateDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
+import {amounts} from "./amounts.js";
+import editor from "./editor.html";
+import {emailPage,resetEmail,recipientFromClient} from "./email.js";
+import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
+import {productPage,productAction,pickProducts,productForm} from "./products.js";
+import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal} from "./proposals.js";
+
+const $=s=>document.querySelector(s);
+const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const invite=location.hash.match(/^#chat\/([A-Za-z0-9]{20})$/)?.[1];
+const review=location.hash.match(/^#proposal\/([a-f0-9-]{36})$/)?.[1];
+window.addEventListener("hashchange",()=>location.reload());
+const paths={
+ Overview:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+ Clients:"M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M16 4q7 3 0 7m2 4q4 1 4 6",
+ Sites:"M3 4h18v16H3zM3 9h18M7 6.5h1M11 6.5h1",
+ Proposals:"M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5",
+ Invoices:"M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6",
+ Products:"M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
+ Revenue:"M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 12h.5M18 12h-.5",
+ Messages:"M4 4h16v13H9l-5 4zM8 9h8m-8 4h5",
+ Email:"M3 5h18v14H3zM3 6l9 7 9-7",
+ Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
+};
+let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
+const data={invoices:[],sites:[],rooms:[],proposals:[],products:[]};
+data.clients=[];
+data.emailTemplates=[];
+let proposalId=null,clientId=null,portal=location.hash.match(/^#client\/([a-zA-Z0-9]{20})$/)?.[1];
+function showClient(id){section="Clients";clientId=id;roomId=id;render();}
+const context=()=>({db,data,btn,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,invoiceList,showClient,changeInvoice,open:id=>{
+  section="Proposals";proposalId=id;render();
+}});
+const subscriptions=[];
+const btn=(name,action,id="",style="")=>'<button class="'+style+'" data-action="'+action+'" data-id="'+escapeText(id)+'">'+escapeText(name)+'</button>';
+const empty=(title,body)=>'<div class="empty"><img alt="" src="assets/yeti-face.svg"><h3>'+title+'</h3><p>'+body+'</p></div>';
+const metric=(label,value,info)=>'<div class="metric"><small>'+label+'</small><strong>'+escapeText(value)+'</strong><small>'+info+'</small></div>';
+const stamp=()=>({by:user.uid,updated:serverTimestamp()});
+const price=(n,c=money)=>(n/100).toLocaleString("en-US",{style:"currency",currency:c});
+const when=t=>t?.toDate().toLocaleString() || "Saving…";
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+function toast(text){
+  clearTimeout(toastTimer);
+  $("#toast").textContent=text;
+  $("#toast").hidden=false;
+  toastTimer=setTimeout(()=>$("#toast").hidden=true,5000);
+}
+function gate(message,enabled=false){
+  $("#notice").textContent=message;
+  $("#login").disabled=!enabled;
+}
+function reset(){
+  resetEmail();
+  subscriptions.splice(0).forEach(stop=>stop());
+  stopChat?.();
+  $("iframe")?.remove();
+  document.querySelectorAll(".product-dialog").forEach(dialog=>dialog.remove());
+  $("dialog").close();
+  $("#workspace").hidden=true;
+  $("#gate").hidden=false;
+  $("#content").replaceChildren();
+  $("#fields").replaceChildren();
+  $("#who").textContent="";
+  roomId=invite;
+  proposalId=null;
+  clientId=null;
+  $("nav").replaceChildren();
+  $("#actions").replaceChildren();
+  section=invite?"Messages":"Overview";
+  $("#toast").hidden=true;
+  for(const key of Object.keys(data)) data[key]=[];
+  user=null;
+}
+async function logout(){
+  reset();
+  if(auth) await signOut(auth);
+  location.reload();
+}
+let denied=false;
+function blocked(){
+  reset();
+  denied=true;
+  gate("Access denied or connection lost. Use an authorized Google account. Clients need an enabled profile from siteYeti.",!!auth);
+  if(auth?.currentUser)signOut(auth).catch(()=>gate("Could not sign out. Close this tab and try again."));
+}
+async function start(){
+  if(portal){
+    $(".welcome h1").textContent="Client portal";
+    $(".welcome small").textContent="Private client access";
+  }
+  if(review){
+    document.body.classList.add("client-review");
+    $(".welcome h1").textContent="Review proposal";
+    $(".welcome small").textContent="Private client link";
+  }
+  if(invite){
+    $(".welcome h1").textContent="Client messages";
+    $(".welcome small").textContent="Private conversation";
+  }
+  if(EMULATOR_TEST){
+    const app=initializeApp({projectId:"demo-siteyeti"});
+    db=getFirestore(app);
+    const email=new URLSearchParams(location.search).get("test")||TEST_ADMIN;
+    connectFirestoreEmulator(db,"127.0.0.1",8787,{mockUserToken:{sub:email,email,email_verified:true,firebase:{sign_in_provider:"google.com"}}});
+    await authorize({uid:email,email});
+    return;
+  }
+  const config=window.siteYetiFirebase;
+  if(!config?.projectId || !config.authDomain || !config.apiKey || !config.appId)
+    return gate("Sign-in is locked until the Firebase project is connected.");
+  const app=initializeApp(config);
+  db=getFirestore(app);
+  auth=getAuth(app);
+  await setPersistence(auth,browserSessionPersistence);
+  const provider=new GoogleAuthProvider();
+  provider.setCustomParameters({prompt:"select_account"});
+  $("#login").onclick=async()=>{
+    denied=false;
+    gate("Waiting for Google…");
+    try{await signInWithPopup(auth,provider);}
+    catch(error){gate("Google sign-in did not finish. Try again. ("+error.code+")",true);}
+  };
+  onAuthStateChanged(auth,account=>{
+    reset();
+    if(!account && denied)return;
+    if(!account) return gate(review?"Use the Google account this proposal was sent to.":invite?"Sign in with the Google account invited to this chat.":"Sign in with your authorized Google account.",true);
+    authorize(account).catch(blocked);
+  },blocked);
+}
+async function authorize(account){
+  gate("Verifying access…");
+  // Ensure test-mode or globally open Firestore rules cannot unlock the UI.
+  try {await getDocFromServer(doc(db,"access/closed"));return gate("Access locked. Check Firestore rules.");}
+  catch(error){if(error.code!=="permission-denied")throw error;}
+  let permit;
+  try{
+    permit=await getDocFromServer(doc(db,portal?"clients/"+portal:review?"proposals/"+review:invite?"rooms/"+invite:"access/team"));
+  }catch(error){
+    if(portal||review||invite||error.code!=="permission-denied")throw error;
+    const own=await ownProfile(db,account.email);
+    if(!own || (auth && auth.currentUser!==account))throw error;
+    location.hash="client/"+own;
+    return;
+  }
+  if(auth && auth.currentUser!==account)return;
+  if((invite||review) && (!permit.data()?.active || !permit.data().clientId))return blocked();
+  user=account;
+  $("#who").textContent=user.email;
+  $("#logout").onclick=logout;
+  $("#gate").hidden=true;
+  $("#workspace").hidden=false;
+  if(portal){
+    if(!permit.data()?.active||permit.data().email!==account.email)return blocked();
+    document.body.classList.add("client-review","portal");
+    section="Clients";
+    clientId=roomId=portal;
+    data.clients=[{...permit.data(),id:portal}];
+    watchPortal(context(),portal,subscriptions,render);
+    return;
+  }
+  if(review){
+    subscriptions.push(watchProposal(context()));
+    return;
+  }
+  if(invite){
+    section="Messages";
+    data.rooms=[{...permit.data(),id:invite}];
+    subscriptions.push(onSnapshot(doc(db,"rooms",invite),d=>{
+      if(!d.exists() || !d.data().active)blocked();
+    },blocked));
+    render();
+    return;
+  }
+  $("#content").textContent="Loading workspace…";
+  const ready=new Set();
+  for(const key of Object.keys(data)){
+    subscriptions.push(onSnapshot(collection(db,key),snapshot=>{
+      if(!user)return;
+      data[key]=snapshot.docs.map(d=>{
+        const entry={...d.data(),id:d.id};
+        if(key==="invoices"){
+          entry.invoice=JSON.parse(entry.snapshot);
+          entry.amount=amounts(entry.invoice).total;
+        }
+        return entry;
+      }).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
+      ready.add(key);
+      if(key==="proposals" && !snapshot.metadata.hasPendingWrites)convertAccepted(context());
+      if(ready.size===Object.keys(data).length && !(section==="Messages" && roomId && key!=="rooms"))render();
+    },blocked));
+  }
+}
+start().catch(blocked);
+
+function invoiceList(list){
+  if(!list.length)return empty("No invoices yet","Create an invoice to start tracking payments.");
+  return list.map(({invoice:i,amount,state,id})=>{
+    const status=state==="open"?(i.due<today()?"overdue":"unpaid"):state;
+    const billing=amounts(i);
+    return '<div class="row"><div><strong>'+escapeText(i.number)+' · '+escapeText(i.client||"No client")+'</strong><small>Due '+escapeText(i.due)+' · '+escapeText(i.currency)+'</small></div>'+
+      '<div class="tools"><div><strong>'+price(amount,i.currency)+'</strong>'+(billing.hasMonthly?'<small>'+price(billing.renewal,i.currency)+'/mo after</small>':'')+'</div><span class="tag '+status+'">'+status+'</span>'+
+      btn(portal||state==="paid"?"View":"Edit","edit",id)+
+      (portal?"":state==="draft"?btn("Issue","issue",id):state==="paid"?btn("Mark unpaid","reopen",id):btn("Mark paid","pay",id))+
+      (state==="draft" && !i.proposalNumber?btn("Delete","delete",id,"link danger"):"")+'</div></div>';
+  }).join("");
+}
+function finance(){
+  const list=data.invoices.filter(x=>x.invoice.currency===money);
+  const paid=list.filter(x=>x.state==="paid");
+  const open=list.filter(x=>x.state==="open");
+  const overdue=open.filter(x=>x.invoice.due<today());
+  const sum=items=>items.reduce((n,x)=>n+x.amount,0);
+  const revenue=items=>items.reduce((n,x)=>n+x.amount-amounts(x.invoice).tax,0);
+  let html='<div class="stats">'+metric("Revenue",price(revenue(paid)),"Paid, excluding tax")+
+    metric("Outstanding",price(sum(open)),open.length+" open invoices")+
+    metric("Overdue",price(sum(overdue)),overdue.length+" past due")+
+    metric("Collected",price(sum(paid)),paid.length+" paid, including tax")+'</div>';
+  if(section==="Overview")return html;
+  const months=Array.from({length:6},(_,i)=>{
+    const date=new Date();date.setDate(1);date.setMonth(date.getMonth()-5+i);
+    return {label:date.toLocaleDateString("en-US",{month:"short",year:"numeric"}),value:revenue(paid.filter(x=>{
+      const d=x.paidAt?.toDate();
+      return d && d.getFullYear()===date.getFullYear() && d.getMonth()===date.getMonth();
+    }))};
+  });
+  const peak=Math.max(1,...months.map(m=>m.value));
+  html+='<section class="panel"><h2>Revenue by payment month</h2>'+months.map(m=>'<div class="row"><span>'+m.label+'</span><strong>'+price(m.value)+'</strong><div class="track"><div style="width:'+100*m.value/peak+'%"></div></div></div>').join("")+'</section>';
+  if(section==="Revenue") return html+'<section class="panel"><h2>Payments</h2>'+ (paid.map(x=>'<div class="row"><div>'+escapeText(x.invoice.client)+' · '+escapeText(x.invoice.number)+'<small>'+when(x.paidAt)+'</small></div><strong>'+price(x.amount)+'</strong></div>').join("")||'<p>No payments recorded in '+money+'.</p>')+'</section>';
+  return html+'<section class="panel"><h2>Billing analytics</h2>'+
+    [["Paid share of billed amount",sum(open)+sum(paid)?Math.round(sum(paid)/(sum(open)+sum(paid))*100)+"%":"—"],
+    ["Average payment",paid.length?price(sum(paid)/paid.length):"—"],["Tax collected",price(sum(paid)-revenue(paid))],
+    ["Drafts",list.length-open.length-paid.length]].map(([label,val])=>'<div class="row">'+label+'<strong>'+val+'</strong></div>').join("")+'</section>';
+}
+function sites(list){
+  return list.map(s=>'<div class="row"><div><a href="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer">'+escapeText(s.label||s.url.slice(8,-1))+' ↗</a><small>'+escapeText([s.kind||"Site",data.clients.find(c=>c.id===s.clientId)?.name,s.active===false?"Inactive":"",when(s.updated)].filter(Boolean).join(" · "))+'</small></div><div class="tools"><span class="tag '+(s.result.startsWith("HTTP 2")?"ok":s.result.startsWith("HTTP")?"bad":"")+'">'+escapeText(s.result)+'</span>'+
+  btn("Check","check",s.id)+(section==="Sites"?btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger"):"")+'</div></div>').join("")||empty("No sites yet","Add a site to check its latest response.");
+}
+function render(){
+  if(!user)return;
+  const draft=$("#compose textarea")?.value;
+  const sameRoom=$("#compose")?.dataset.room===roomId;
+  stopChat?.();
+  $("nav").innerHTML=invite||portal?"":Object.entries(paths).map(([name,path])=>'<button data-action="nav" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>'+name+'</button>').join("");
+  $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
+  $("#title").textContent=section;
+  const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
+  const currency='<select aria-label="Reporting currency" id="money">'+currencies.map(c=>'<option '+(money===c?"selected":"")+'>'+c+'</option>').join("")+'</select>';
+  const create=btn("+ New invoice","create","","primary");
+  $("#actions").innerHTML="";
+  let html="";
+  if(["Revenue","Analytics","Overview"].includes(section)){
+    $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):"");
+    $("#money").onchange=e=>{money=e.target.value;render()};
+    html=finance();
+    if(section==="Overview")html+='<section class="panel"><div class="split"><h2>Recent proposals</h2>'+btn("View all","nav","Proposals","link")+'</div>'+proposalList(context(),data.proposals.slice(0,3))+'</section>';
+    if(section==="Overview")html+='<div class="wide"><section class="panel"><div class="split"><h2>Recent invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
+  }else if(section==="Proposals"){
+    const selected=data.proposals.find(p=>p.id===proposalId);
+    $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals"):btn("+ New proposal","proposal-new","","primary");
+    html=selected?proposalPage(context(),selected):'<section class="panel"><h2>All proposals</h2><p>Save a draft, then share a private review link with your client.</p>'+proposalList(context(),data.proposals)+'</section>';
+  }else if(section==="Invoices"){
+    $("#actions").innerHTML=create;
+    html='<section class="panel"><h2>All invoices</h2><p>Issue an invoice to count it as outstanding. Send the PDF separately. Mark it paid when payment arrives.</p>'+invoiceList(data.invoices)+'</section>';
+  }else if(section==="Products"){
+    $("#actions").innerHTML=btn("+ New product","product-new","","primary");
+    productPage(context(),$("#content"));
+    return;
+  }else if(section==="Clients"){
+    const client=data.clients.find(c=>c.id===clientId);
+    $("#title").textContent=portal?"Client portal":client?"Client profile":"Clients";
+    $("#actions").innerHTML=portal?"":client?btn("All clients","nav","Clients"):btn("+ New client","client-new","","primary");
+    html=client?profile(context(),client,portal):directory(context());
+  }else if(section==="Sites"){
+    $("#actions").innerHTML=btn("+ Add site or tool","client-asset","","primary");
+    html='<section class="panel"><h2>Latest checks</h2><p>Run a check from this browser. Some sites hide their HTTP status, so a response alone cannot confirm the site is healthy.</p>'+sites(data.sites)+'</section>';
+  }else if(section==="Email"){
+    emailPage(context(),$("#content"),$("#actions"));
+    return;
+  }else if(section==="Messages"){
+    if(!invite)$("#actions").innerHTML=btn("+ Start chat","newRoom","","primary");
+    html=messages();
+  }
+  $("#content").innerHTML=html;
+  if($("#compose")){
+    $("#compose").dataset.room=roomId;
+    if(sameRoom&&draft)$("#compose textarea").value=draft;
+  }
+  if($(".thread")&&roomId)watchChat();
+}
+function messages(){
+  const room=data.rooms.find(x=>x.id===roomId);
+  if(!room)return '<section class="panel">'+(data.rooms.map(r=>{
+    const c=data.clients.find(client=>client.id===r.clientId);
+    return '<div class="row"><div>'+escapeText(c?c.name+" · "+c.email:r.email)+'<small>'+(c?(c.active?"Client portal":"Portal disabled"):"Archived")+'</small></div>'+btn("Open",c?"client-open":"room",r.id)+'</div>';
+  }).join("")||empty("No conversations","Create a client profile to start a private chat."))+'</section>';
+  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":room.email)+'</h2>'+
+    (invite?"":btn("All chats","room"))+
+    '</div><div class="thread" aria-live="polite"></div>'+(room.active&&room.clientId?'<form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form>':'<p>This conversation is closed.</p>')+'</section>';
+}
+function watchChat(){
+  const room=roomId;
+  const thread=$(".thread");
+  if(!thread)return;
+  const ref=collection(db,"rooms",room,"messages");
+  stopChat=onSnapshot(query(ref,orderBy("updated")),snapshot=>{
+    thread.innerHTML=snapshot.docs.map(d=>{
+      const m=d.data();
+      return '<div class="bubble '+(m.by===user.uid?"mine":"")+'"><small>'+(m.staff?"siteYeti":"Client")+' · '+when(m.updated)+'</small>'+escapeText(m.body)+'</div>';
+    }).join("")||'<p>No messages yet.</p>';
+    thread.scrollTop=thread.scrollHeight;
+  },blocked);
+  const form=$("#compose");
+  if(form)form.onsubmit=async e=>{
+    e.preventDefault();
+    const input=form.querySelector("textarea");
+    const body=input.value.trim();
+    if(!body)return;
+    input.disabled=true;
+    form.querySelector("button").disabled=true;
+    try{
+      await addDoc(ref,{body,staff:!invite&&!portal,...stamp()});
+      input.value="";
+    }catch{toast("Message could not be sent.");}
+    finally{input.disabled=false;form.querySelector("button").disabled=false;input.focus();}
+  };
+}
+function promptForm(title,fields,submit,button="Save"){
+  const modal=$("dialog");
+  $("#modal h2").textContent=title;
+  $("#fields").innerHTML=fields;
+  $("#modal .primary").textContent=button;
+  $("#cancel").onclick=()=>modal.close();
+  $("#modal").onsubmit=async e=>{
+    e.preventDefault();
+    const field=$("#fields input");
+    $("#modal .primary").disabled=true;
+    try{
+      await submit(field.value.trim());
+      modal.close();
+    }catch(error){
+      $("#fields p").textContent=error.message;
+    }finally{$("#modal .primary").disabled=false;}
+  };
+  modal.showModal();
+}
+async function checkSite(site){
+  let result="Unconfirmed · check connection";
+  for(const mode of ["cors","no-cors"]){
+    try{
+      const response=await fetch(site.url,{method:"HEAD",mode,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(8000)});
+      result=response.type==="opaque"?"Response · status hidden":"HTTP "+response.status;
+      break;
+    }catch(error){if(error.name==="TimeoutError"){result="Timed out";break;}}
+  }
+  await updateDoc(doc(db,"sites",site.id),{result,...stamp()});
+}
+function newRoom(){
+  promptForm("Start client chat",'<label>Client Google email<input type="email" required maxlength="254"></label><p>Enter an existing profile’s email. Add new clients under Clients first.</p>',async email=>{
+    email=email.toLowerCase();
+    const profile=data.clients.find(c=>c.email===email);
+    if(profile)return showClient(profile.id);
+    throw Error("No matching profile. Create one under Clients first.");
+  },"Open chat");
+}
+async function changeInvoice(id,revision,changes){
+  const ref=doc(db,"invoices",id);
+  return runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    if((snap.data()?.revision||0)!==revision) throw Error("Another team member changed this invoice. Close and reopen it before saving.");
+    if(!changes){tx.delete(ref);return;}
+    const next={state:"draft",paidAt:null,...snap.data(),...changes,revision:revision+1,...stamp()};
+    tx.set(ref,next);
+  });
+}
+function edit(record,proposal=false,client=null){
+  const frame=document.createElement("iframe");
+  frame.title=proposal?"Proposal editor":"Invoice editor";
+  let revision=record?.revision||0;
+  frame.onload=()=>{
+    const win=frame.contentWindow;
+    win.editor={
+      clients:portal?[]:data.clients.map(({name,email,id})=>({name,email,id})),
+      clientId:record?.clientId||client?.id||"",
+      payment:record?.state==="open"?(record.invoice.due<today()?"Unpaid · overdue":"Unpaid"):record?.state||"Draft",
+      pickProducts:(currency,add)=>pickProducts(context(),currency,add),
+      saveProduct:(item,currency)=>productForm(context(),{...item,currency}),
+      initial:record?structuredClone(record.invoice):null,
+      proposal,
+      invoices:proposal?data.proposals.map(x=>({number:JSON.parse(x.snapshot).number})):data.invoices.map(x=>({number:x.invoice.number})),
+      closeEditor:()=>{frame.remove();render();},
+      readOnly:!!portal||record?.state==="paid",
+      save:async invoice=>{
+        if(portal)throw Error("Read-only invoice.");
+        if(proposal){
+          if(!user)throw Error("Sign in again to save.");
+          await prepareProposal(context(),invoice,revision);
+          revision++;
+          proposalId=invoice.id;
+          section="Proposals";
+          return;
+        }
+        if(!user || record?.state==="paid") throw Error("Reopen this invoice before editing.");
+        if(!invoice.number.trim())throw Error("Enter an invoice number.");
+        if(data.invoices.some(x=>x.id!==invoice.id && x.invoice.number.trim()===invoice.number.trim()))throw Error("That invoice number is already in use.");
+        const snapshot=JSON.stringify(invoice);
+        if(new Blob([snapshot]).size>700000)throw Error("This invoice is too large. Shorten the descriptions or simplify signatures.");
+        const linked=data.clients.find(c=>c.id===invoice.clientId);
+        if(record?.state==="open" && linked && linked.id!==record.clientId &&
+          !confirm("Make this issued invoice visible in "+linked.name+"’s portal?"))throw Error("Link cancelled.");
+        await changeInvoice(invoice.id,revision,{snapshot,clientId:invoice.clientId});
+        revision++;
+      }
+    };
+    const script=win.document.createElement("script");
+    script.src=new URL("invoice.js",location.href).href;
+    win.document.body.append(script);
+  };
+  frame.srcdoc=editor;
+  document.body.append(frame);
+}
+document.addEventListener("click",async e=>{
+  const button=e.target.closest("[data-action]");
+  if(!button || !user || invite || review)return;
+  const {action,id}=button.dataset;
+  const invoice=data.invoices.find(x=>x.id===id);
+  button.disabled=true;
+  try{
+    if(portal){if(action==="edit"&&invoice)edit(invoice);return;}
+    if(action==="nav"){roomId=null;proposalId=null;clientId=null;section=id;render();}
+    if(action==="email-client"){
+      recipientFromClient(data.clients.find(c=>c.id===id));
+      section="Email";roomId=null;render();
+    }
+    if(action.startsWith("client-")||action==="asset-edit")await clientAction(context(),action,id);
+    if(action.startsWith("proposal-"))await proposalAction(context(),action,id);
+    if(action.startsWith("product-"))await productAction(context(),action,id);
+    if(action==="create" || action==="edit")edit(invoice);
+    if(action==="issue" && confirm("Mark this invoice unpaid and show it in the linked client portal? No email will be sent."))await changeInvoice(id,invoice.revision,{state:"open"});
+    if(action==="pay" && confirm("Record the full payment today?"))await changeInvoice(id,invoice.revision,{state:"paid",paidAt:serverTimestamp()});
+    if(action==="reopen" && confirm("Undo this payment and reopen the invoice?"))await changeInvoice(id,invoice.revision,{state:"open",paidAt:null});
+    if(action==="delete" && confirm("Permanently delete this draft for everyone?"))await changeInvoice(id,invoice.revision,null);
+    if(action==="check"){button.textContent="Checking…";await checkSite(data.sites.find(x=>x.id===id));}
+    if(action==="removeSite" && confirm("Remove this site from monitoring?"))await deleteDoc(doc(db,"sites",id));
+    if(action==="newRoom")newRoom();
+    if(action==="room"){section="Messages";roomId=id;render();}
+  }catch(error){toast(error.message);}
+  finally{button.disabled=false;if(action==="check")button.textContent="Check";}
+});
