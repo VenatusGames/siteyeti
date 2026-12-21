@@ -274,8 +274,65 @@ function pushSnowball(scene, reduced) {
   return () => cancelAnimationFrame(frame);
 }
 
+// The first two snowmen stay put. The paws follow the last head until it lands.
+function buildSnowFamily(scene, reduced) {
+  const body = scene.querySelector('.maker-body');
+  const face = scene.querySelector('.maker-head');
+  const snowball = scene.querySelector('.last-head');
+  const trim = snowball.lastElementChild;
+  const hat = trim.lastElementChild;
+  const leg = scene.querySelector('.maker-leg');
+  const sleeves = scene.querySelectorAll('.far-sleeve,.near-sleeve');
+  const paws = scene.querySelectorAll('.maker-paw');
+  const smooth = (t, a, b) => {
+    const u = Math.max(0, Math.min(1, (t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const start = performance.now();
+  let frame;
+  function draw(now) {
+    const t = reduced.matches ? 1 : Math.min(1, Math.max(0, now-start)/3200);
+    const lift = smooth(t,.12,.57);
+    const settle = smooth(t,.57,.66);
+    const release = smooth(t,.65,.88);
+    const dress = smooth(t,.74,.94);
+    const bounce = Math.sin(Math.PI*smooth(t,.84,1));
+    const lean = (1-release);
+    const dx = -(10 + 13*lift) * lean;
+    const dy = (7-9*lift+3*settle)*lean - 3*bounce;
+    const x = 272-57*lift;
+    const y = 131-71*lift+20.46*settle;
+
+    leg.setAttribute('d', `M${dx}-28L8-12Q23-3 34-12L${27+dx}-39Z`);
+    body.setAttribute('transform', `translate(${dx} ${dy})`);
+    face.setAttribute('transform', `rotate(${-8*lean+5*lift*lean+3*bounce} 0 -65)`);
+    snowball.setAttribute('transform', `translate(${(x-215)/.91} ${(y-166)/.91})`);
+    trim.setAttribute('opacity',smooth(t,.68,.76));
+    hat.setAttribute('transform', `translate(0 ${-18*(1-dress)+3*Math.sin(Math.PI*dress)}) rotate(8)`);
+
+    // Sleeve outlines start inside the coat, with the far shoulder behind it.
+    sleeves.forEach((sleeve, i) => {
+      const side = i ? 1 : -1;
+      const sx = side*(i ? 24-14*lean : 26), sy = -48;
+      const wx = (x+(i ? 11 : 26)-330-dx)*lean + side*41*release;
+      const wy = (y+(i ? 23 : -5)-166-dy)*lean - 30*release;
+      const length = Math.hypot(wx-sx,wy-sy) || 1;
+      const nx = (wy-sy)/length, ny = (sx-wx)/length;
+      const edge = (px,py,r) => [px+r*nx,py+r*ny].join(' ');
+      const cx = (sx+wx)/2 + side*9, cy = (sy+wy)/2 + 2 + 13*lean;
+      sleeve.setAttribute('d', `M${edge(sx,sy,12)} Q${edge(cx,cy,12)} ${edge(wx,wy,9)}
+        L${edge(wx,wy,-9)} Q${edge(cx,cy,-12)} ${edge(sx,sy,-12)}`);
+      paws[i].setAttribute('transform', `translate(${330+dx+wx} ${166+dy+wy}) rotate(${lean*(i?125:58)}) scale(.67)`);
+    });
+    if (t < 1) frame = requestAnimationFrame(draw);
+    else scene.classList.add('resting');
+  }
+  draw(start);
+  return () => cancelAnimationFrame(frame);
+}
+
 const mascotMotion = matchMedia('(prefers-reduced-motion: reduce)');
-for (const scene of document.querySelectorAll('.builder-yeti,.snow-push')) {
+for (const scene of document.querySelectorAll('.builder-yeti,.snow-push,.abom,.snow-family')) {
   const replay = scene.parentElement.querySelector('.scene-replay');
   let stop;
   function play() {
@@ -284,6 +341,7 @@ for (const scene of document.querySelectorAll('.builder-yeti,.snow-push')) {
     void scene.getBoundingClientRect();
     scene.classList.add('arriving');
     if (scene.matches('.snow-push')) stop = pushSnowball(scene, mascotMotion);
+    if (scene.matches('.snow-family')) stop = buildSnowFamily(scene, mascotMotion);
   }
   const observer = new IntersectionObserver(entries => {
     if (!entries.some(entry => entry.isIntersecting)) return;
@@ -291,5 +349,5 @@ for (const scene of document.querySelectorAll('.builder-yeti,.snow-push')) {
     if (!mascotMotion.matches) play();
   }, {rootMargin:'0px 0px 24px 0px'});
   observer.observe(scene);
-  replay.addEventListener('click', play);
+  replay?.addEventListener('click', play);
 }
