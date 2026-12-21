@@ -34,7 +34,7 @@ let proposalId=null,clientId=null,portal=location.hash.match(/^#client\/([a-zA-Z
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
 const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,invoiceList,showClient,changeInvoice,open:id=>{
-  section="Proposals";proposalId=id;render();
+  section="Proposals";proposalId=id;render();window.scrollTo(0,0);
 }});
 const subscriptions=[];
 const siteChecks=new Map();
@@ -317,7 +317,8 @@ function render(){
     if(section==="Overview")html+='<div class="wide"><section class="panel"><div class="split"><h2>Recent invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
   }else if(section==="Proposals"){
     const selected=data.proposals.find(p=>p.id===proposalId);
-    $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals"):btn("+ New proposal","proposal-new","","primary");
+    if(selected)$("#title").textContent="Proposal preview";
+    $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):btn("+ New proposal","proposal-new","","primary");
     html=selected?proposalPage(context(),selected):proposalList(context(),data.proposals,true);
   }else if(section==="Invoices"){
     $("#actions").innerHTML=create;

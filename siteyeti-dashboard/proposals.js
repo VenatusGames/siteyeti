@@ -58,24 +58,64 @@ function shareUrl(id){
   url.hash="proposal/"+id;
   return url.href;
 }
+// Keep workspace controls and private review links outside the printable document.
+function preview(ctx,p,offer,lines,chosen){
+  const {escapeText:h,btn,data}=ctx;
+  const recipient=data.clients.find(c=>c.id===p.clientId && c.active);
+  const shareable=p.active&&recipient;
+  const issued=offer.issue?new Date(offer.issue+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):"";
+  const party=(label,name,contact,address)=>'<div><h3>'+label+'</h3><strong>'+h(name)+'</strong>'+
+    [contact,address].filter(Boolean).map(value=>'<p>'+h(value)+'</p>').join("")+'</div>';
+  const totals=p.state==="declined"?'<strong class="sheet-declined">Proposal declined</strong>':
+    '<div class="sheet-totals">'+summary(ctx,chosen,final(p)?"Approved total":"Proposal total")+'</div>';
+  const actions=[
+    p.state==="draft"&&btn("Share proposal","proposal-share",p.id,"primary"),
+    shareable&&btn("Copy review link","proposal-copy",p.id,"primary"),
+    p.state==="accepted"&&btn("Create invoice","proposal-convert",p.id),
+    p.state==="converted"&&data.invoices.some(i=>i.id===p.id)&&btn("View invoice","edit",p.id),
+    (p.state==="draft"||p.state==="sent")&&btn("Edit","proposal-edit",p.id),
+    btn("Reuse","proposal-reuse",p.id),
+    p.active&&btn(p.state==="sent"?"Withdraw":"Revoke link","proposal-revoke",p.id,"link danger"),
+    p.state==="draft"&&btn("Delete","proposal-delete",p.id,"link danger")
+  ].filter(Boolean).join("");
+  return `<div class="proposal-preview">
+    <div class="sheet-tools">
+      <div class="split"><span class="tag ${final(p)?"ok":p.state==="declined"?"bad":"open"}">${status[p.state]}</span>
+        <div class="tools">${actions}</div>
+      </div>
+      ${shareable?'<details><summary>Private review link for '+h(recipient.email)+'</summary><input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'"></details>':""}
+      ${p.state==="sent"&&!recipient?'<p>Client access is disabled.</p>':""}
+    </div>
+    <article class="proposal-sheet" aria-label="Proposal ${h(offer.number)}">
+      <div class="sheet-hero">
+        <img class="sheet-hills" src="assets/alpine.svg" alt="">
+        <div><h2>Proposal</h2><strong>${h(offer.number)}</strong></div>
+        <img class="sheet-logo" src="assets/siteyeti.svg" alt="siteYeti">
+      </div>
+      <div class="sheet-body">
+        <div class="sheet-parties">
+          ${party("Prepared for",offer.client||"—",offer.email,offer.billing)}
+          ${party("Prepared by",offer.sender,offer.contact,offer.address)}
+          <div><h3>Issue date</h3><strong>${h(issued)}</strong><p>${h(offer.currency)}</p></div>
+        </div>
+        <div class="sheet-labels"><h3>Scope of work</h3><h3>Amount</h3></div>
+        ${lines}
+        <div class="sheet-summary">
+          <div class="sheet-terms">${offer.notes?"<h3>Notes &amp; terms</h3><p>"+h(offer.notes)+"</p>":""}</div>
+          ${totals}
+        </div>
+        <div class="sheet-foot"><img src="assets/yeti-face.svg" alt="">siteYeti <span>siteyeti.dev</span></div>
+      </div>
+    </article>
+  </div>`;
+}
 export function proposalPage(ctx,p){
-  const {escapeText:h,btn,review,data,price}=ctx;
+  const {escapeText:h,review,price}=ctx;
   const offer=JSON.parse(p.snapshot);
   const choosing=review && p.state==="sent";
   const money=n=>price(n,offer.currency);
   const all=amounts(offer);
   let slot=0;
-  let buttons="";
-  const recipient=data.clients.find(c=>c.id===p.clientId && c.active);
-  if(!review){
-    if(p.state==="draft")buttons=btn("Edit","proposal-edit",p.id)+btn("Share proposal","proposal-share",p.id,"primary")+btn("Delete","proposal-delete",p.id,"link danger");
-    if(p.state==="sent")buttons+=btn("Edit","proposal-edit",p.id);
-    buttons+=btn("Reuse","proposal-reuse",p.id);
-    if(p.active && recipient)buttons+=btn("Copy review link","proposal-copy",p.id);
-    if(p.active)buttons+=btn(p.state==="sent"?"Withdraw":"Revoke link","proposal-revoke",p.id,"link danger");
-    if(p.state==="accepted")buttons+=btn("Create invoice","proposal-convert",p.id);
-    if(p.state==="converted" && data.invoices.some(i=>i.id===p.id))buttons+=btn("View invoice","edit",p.id,"primary");
-  }
   const lines=offer.items.map((item,i)=>{
     const line=all.lines[i];
     const index=item.required?null:slot++;
@@ -83,31 +123,30 @@ export function proposalPage(ctx,p){
     let action="";
     if(choosing&&!item.required)action='<div class="decision" role="group" aria-label="'+h(item.name)+'"><button data-slot="'+index+'" data-choice="A" aria-pressed="false">Approve</button><button data-slot="'+index+'" data-choice="D" aria-pressed="false">Decline</button></div>';
     else if(final(p)||p.state==="declined")action='<span class="tag '+(included?"paid":"bad")+'">'+(included?"Approved":"Declined")+'</span>';
-    else if(item.required)action='<small>Included</small>';
+    else if(review&&item.required)action='<small>Included</small>';
     return '<div class="row service"><div class="service-copy"><h3>'+h(item.name||"Untitled item")+' <span class="tag '+(item.required?"open":"")+'">'+(item.required?"Required":"Optional")+'</span></h3>'+
       '<p class="description">'+h(item.description)+'</p><small>'+frequencyLabel(item.billing)+' · Qty '+h(item.qty)+(item.free?" · No charge":" × "+money(Math.round(Number(item.rate)*100)))+
       (line.saved?" · "+h(item.discount.label||"Discount")+" −"+money(line.saved):"")+'</small></div>'+
       '<div class="service-price"><strong>'+(item.free?"Free":money(line.net))+'</strong>'+action+'</div></div>';
   }).join("");
+  const chosen=final(p)?selected(offer,p.choices):offer;
+  if(!review)return preview(ctx,p,offer,lines,chosen);
   let instruction="";
   if(choosing)instruction=(p.count>p.optional?"Required items are included when you accept. ":"")+(p.optional?"Approve or decline every optional item. ":"")+"You can also decline the entire proposal.";
-  if(p.state==="draft")instruction="Check all items and the client’s Google email before sharing. Free items cost nothing.";
-  if(!review && p.state==="sent")instruction=recipient?"Send the private link to "+h(recipient.email)+". Withdraw the proposal before editing.":"Access is disabled. Enable the client's profile or withdraw and link an active profile.";
-  if(final(p))instruction=review?"Your selections are confirmed. Only approved items are included in your invoice.":"These are the client’s final selections.";
+  if(final(p))instruction="Your selections are confirmed. Only approved items are included in your invoice.";
   if(p.state==="declined")instruction="This proposal was declined. No invoice was created.";
-  const chosen=final(p)?selected(offer,p.choices):offer;
-  return '<section class="panel offer"><div class="split"><div><h2>'+h(offer.number)+' · '+h(offer.client)+'</h2><small>'+h(offer.sender)+' · '+h(offer.issue)+' · '+h(offer.currency)+'</small></div><div class="tools"><span class="tag">'+status[p.state]+'</span>'+buttons+'</div></div>'+
-    '<p class="instruction">'+instruction+'</p>'+(!review && p.active && recipient?'<input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'">':"")+
+  return '<section class="panel offer"><div class="split"><div><h2>'+h(offer.number)+' · '+h(offer.client)+'</h2><small>'+h(offer.sender)+' · '+h(offer.issue)+' · '+h(offer.currency)+'</small></div><span class="tag">'+status[p.state]+'</span></div>'+
+    '<p class="instruction">'+instruction+'</p>'+
     lines+(offer.notes?'<p class="description terms">'+h(offer.notes)+'</p>':"")+
     (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,final(p)?"Approved total":"All items")+'</div>')+
     (choosing?'<footer><button id="decline" class="danger">Decline proposal</button><button class="primary" id="accept" disabled>Accept proposal</button></footer>':"")+'</section>';
 }
 function summary({price,escapeText:h},offer,label){
   const a=amounts(offer);
-  const row=(key,value)=>'<div class="split"><span>'+key+'</span><strong>'+price(value,offer.currency)+'</strong></div>';
+  const row=(key,value,style="")=>'<div class="split '+style+'"><span>'+key+'</span><strong>'+price(value,offer.currency)+'</strong></div>';
   return (a.cycles.length?row("One-time",a.once)+a.cycles.map(c=>row(c.first,c.net)).join(""):"")+
     row("Subtotal",a.subtotal)+(a.discount?row(h(offer.discount.label||"Discount"),-a.discount):"")+
-    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.cycles.length?"First bill":label,a.total)+
+    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.cycles.length?"First bill":label,a.total,"bill-total")+
     (a.cycles.length?a.cycles.map(c=>row(c.label+" thereafter",c.renewal)).join("")+'<small>Item discounts repeat. Proposal discounts apply to the first bill only.</small>':"");
 }
 export function watchProposal(ctx){
@@ -155,6 +194,7 @@ export function watchProposal(ctx){
 export async function proposalAction(ctx,action,id){
   const {db,edit,open,data,toast}=ctx;
   if(action==="proposal-new")return edit(null,true);
+  if(action==="proposal-print")return window.print();
   const p=data.proposals.find(x=>x.id===id);
   const offer=JSON.parse(p.snapshot);
   const ref=reference(db,id);

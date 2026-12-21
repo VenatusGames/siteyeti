@@ -44,6 +44,8 @@ Use **Add products** in an invoice or proposal, search the library and select on
 
 ### Proposals and invoices
 
+**Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. Workspace actions and private review links stay off the printed page. Clients make selections through their separate review link.
+
 Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit and then share it again. **Reuse** opens a new draft with a new number and date. It copies all original items, their requirements, pricing, discounts, tax, currency and sender details. The client, billing address, notes, signatures and client decisions start blank. Check the item text before sharing with another client. Completed proposals keep their original decisions.
 
 1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
