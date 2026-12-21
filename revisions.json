@@ -4,7 +4,7 @@
     "subject": "about us"
   },
   "dev": {
-    "sha": "e6759c5ca611ee9893e2cc5eea2d7d0a9ac01e51",
-    "subject": "actions workflow to deploy to pages"
+    "sha": "026332f69736e7c832d2aba5c06b0743143dbf27",
+    "subject": "Publish the SiteYeti dashboard and profile-gated client portal under /dev/"
   }
 }
