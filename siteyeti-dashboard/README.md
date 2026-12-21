@@ -32,17 +32,19 @@ Each profile has its own conversation. Standalone chat and proposal links cannot
 
 ### Billing frequency and payment
 
-Products and individual lines default to one-time. Monthly lines count once on the first bill. The monthly amount thereafter includes monthly item discounts and tax. Document-wide discounts apply to the first bill only. This displays recurring prices without creating future bills or charging payment methods.
+Products and individual lines default to one-time. Each monthly, quarterly and annual charge appears once on the first bill. The renewal totals for each period include item discounts and tax. Document-wide discounts apply to the first bill only. The schedule does not create future bills or charge payment methods. The Firestore product rules must allow `quarterly` and `annual` before saving those defaults to the library.
 
 **Issue** changes a draft to unpaid. Past-due unpaid invoices show as overdue. **Mark paid** records the full payment today. **Mark unpaid** reverses it and restores the outstanding balance. Revenue reflects paid invoices only.
 
 ### Shared product library
 
-Open **Products → New product** to set a name, description, unit price, currency, default quantity, free status and whether the service is required on proposals. You can also select **Save as product** beside an existing line. This creates a separate product and leaves any line discount on the original document.
+Open **Products → New product** to set the name, description, unit price, currency, quantity, free status and billing frequency. A product added to a proposal starts as optional. Set **Required** on the individual proposal line. **Save as product** leaves the line discount and requirement on the original document.
 
 Use **Add products** in an invoice or proposal, search the library and select one or more products. The picker shows matching currencies and free products. Each line is an editable copy. Updating or deleting a product never changes saved documents. The Firestore rules for `products` must be published with this build.
 
 ### Proposals and invoices
+
+Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit and then share it again. **Reuse** opens a new draft with a new number and date. It copies all original items, their requirements, pricing, discounts, tax, currency and sender details. The client, billing address, notes, signatures and client decisions start blank. Check the item text before sharing with another client. Completed proposals keep their original decisions.
 
 1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
 2. Save and close the draft. Select **Share proposal**, then copy the review link and send it to your client. Sharing grants access to the named account and sends no email. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires the currently invited Google account.
@@ -51,6 +53,6 @@ Use **Add products** in an invoice or proposal, search the library and select on
 
 - Use **Save** before leaving the invoice editor. Saved invoices are shared between staff. The editor checks revisions on save. If another staff member edited the same record, keep a PDF copy of your changes before reopening it. Old offline browser records are not automatically uploaded.
 - Print the invoice as a PDF to send separately. Reporting separates currencies and excludes tax from paid revenue. Billing charts use payment dates in your local time zone. There is no bank, Stripe or visitor analytics connection.
-- **Sites** records the latest manual HTTPS HEAD result. Cross-origin restrictions may prevent reading a status. This is not unattended monitoring.
+- **Sites** shows sandboxed live previews. Some sites block embedding. Use the site link to open them directly. The browser checks saved public URLs automatically on Sites and the four displayed entries on Overview, refreshing every five minutes while visible. **Check** runs a manual refresh. **Online** means a confirmed 2xx response. **Reachable** means a response arrived but the browser hid the status. **Unreachable** and **Timed out** describe this browser’s connection. Checks stop when the dashboard is closed.
 - **Messages** creates a private conversation tied to an exact Google email. Share its link with the intended recipient. Only staff can list conversations. Closing one revokes the client's access, and reopening it restores the same history.
 - Rules tests use synthetic identities on the local emulator. They check staff membership and provider, isolation, required fields, invalid writes, revision and payment changes, and chat revocation. Sensitive invoice content is a bounded serialized document owned by the team. Only staff can write it, and the editor calculates totals. Review security rules and the trust placed in staff before expanding access.

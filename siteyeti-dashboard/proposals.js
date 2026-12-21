@@ -1,5 +1,5 @@
 import {doc,runTransaction,onSnapshot,updateDoc,serverTimestamp} from "firebase/firestore";
-import {amounts} from "./amounts.js";
+import {amounts,frequencyLabel} from "./amounts.js";
 
 const status={draft:"Draft",sent:"Awaiting client",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
 const final=p=>p.state==="accepted"||p.state==="converted";
@@ -33,15 +33,25 @@ export async function prepareProposal({db,data},offer,revision){
       choices:"",active:false,state:"draft",...stamp(revision)});
   });
 }
-export function proposalList({btn,escapeText:h,price},list){
+export function proposalList({btn,escapeText:h,price},list,cards=false){
   if(!list.length)return '<p class="empty">Create a proposal to let a client choose their services.</p>';
-  return list.map(p=>{
+  const entries=list.map(p=>{
     const offer=JSON.parse(p.snapshot);
     const total=amounts(final(p)?selected(offer,p.choices):offer).total;
+    if(cards){
+      const editable=p.state==="draft"||p.state==="sent";
+      const client=offer.client||"No client selected";
+      const count=final(p)?selected(offer,p.choices).items.length:p.count;
+      return '<article class="record-card proposal-card"><div class="split"><strong title="'+h(offer.number)+'">'+h(offer.number)+'</strong><span class="tag '+(final(p)?"ok":p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span></div>'+
+        '<div class="record-copy"><h2 title="'+h(client)+'">'+h(client)+'</h2><p>'+h(offer.issue)+' · '+count+(count===1?" item":" items")+'</p></div>'+
+        '<div><small>'+(final(p)?"Approved total":"All items")+'</small><strong class="record-price">'+price(total,offer.currency)+'</strong></div>'+
+        '<div class="record-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+'</div></article>';
+    }
     return '<div class="row"><div><strong>'+h(offer.number)+' · '+h(offer.client||"No client")+'</strong><small>'+h(p.email)+'</small></div>'+
       '<div class="tools"><strong>'+price(total,offer.currency)+'</strong><span class="tag '+(final(p)?"paid":p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span>'+
       btn("Open","proposal-open",p.id)+'</div></div>';
   }).join("");
+  return cards?'<section class="widget-grid">'+entries+'</section>':entries;
 }
 function shareUrl(id){
   const url=new URL(location.href);
@@ -59,6 +69,8 @@ export function proposalPage(ctx,p){
   const recipient=data.clients.find(c=>c.id===p.clientId && c.active);
   if(!review){
     if(p.state==="draft")buttons=btn("Edit","proposal-edit",p.id)+btn("Share proposal","proposal-share",p.id,"primary")+btn("Delete","proposal-delete",p.id,"link danger");
+    if(p.state==="sent")buttons+=btn("Edit","proposal-edit",p.id);
+    buttons+=btn("Reuse","proposal-reuse",p.id);
     if(p.active && recipient)buttons+=btn("Copy review link","proposal-copy",p.id);
     if(p.active)buttons+=btn(p.state==="sent"?"Withdraw":"Revoke link","proposal-revoke",p.id,"link danger");
     if(p.state==="accepted")buttons+=btn("Create invoice","proposal-convert",p.id);
@@ -73,7 +85,7 @@ export function proposalPage(ctx,p){
     else if(final(p)||p.state==="declined")action='<span class="tag '+(included?"paid":"bad")+'">'+(included?"Approved":"Declined")+'</span>';
     else if(item.required)action='<small>Included</small>';
     return '<div class="row service"><div class="service-copy"><h3>'+h(item.name||"Untitled item")+' <span class="tag '+(item.required?"open":"")+'">'+(item.required?"Required":"Optional")+'</span></h3>'+
-      '<p class="description">'+h(item.description)+'</p><small>'+(item.billing==="monthly"?"Monthly":"One-time")+' · Qty '+h(item.qty)+(item.free?" · No charge":" × "+money(Math.round(Number(item.rate)*100)))+
+      '<p class="description">'+h(item.description)+'</p><small>'+frequencyLabel(item.billing)+' · Qty '+h(item.qty)+(item.free?" · No charge":" × "+money(Math.round(Number(item.rate)*100)))+
       (line.saved?" · "+h(item.discount.label||"Discount")+" −"+money(line.saved):"")+'</small></div>'+
       '<div class="service-price"><strong>'+(item.free?"Free":money(line.net))+'</strong>'+action+'</div></div>';
   }).join("");
@@ -93,10 +105,10 @@ export function proposalPage(ctx,p){
 function summary({price,escapeText:h},offer,label){
   const a=amounts(offer);
   const row=(key,value)=>'<div class="split"><span>'+key+'</span><strong>'+price(value,offer.currency)+'</strong></div>';
-  return (a.hasMonthly?row("One-time",a.once)+row("First month",a.monthly):"")+
+  return (a.cycles.length?row("One-time",a.once)+a.cycles.map(c=>row(c.first,c.net)).join(""):"")+
     row("Subtotal",a.subtotal)+(a.discount?row(h(offer.discount.label||"Discount"),-a.discount):"")+
-    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.hasMonthly?"First bill":label,a.total)+
-    (a.hasMonthly?row("Monthly thereafter",a.renewal)+'<small>Item discounts repeat. Proposal discounts apply to the first bill only.</small>':"");
+    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.cycles.length?"First bill":label,a.total)+
+    (a.cycles.length?a.cycles.map(c=>row(c.label+" thereafter",c.renewal)).join("")+'<small>Item discounts repeat. Proposal discounts apply to the first bill only.</small>':"");
 }
 export function watchProposal(ctx){
   const {db,review,blocked,toast}=ctx;
@@ -147,7 +159,13 @@ export async function proposalAction(ctx,action,id){
   const offer=JSON.parse(p.snapshot);
   const ref=reference(db,id);
   if(action==="proposal-open")return open(id);
+  if(action==="proposal-reuse")return edit(null,true,null,offer);
   if(action==="proposal-edit" && p.state==="draft")return edit({...p,invoice:offer},true);
+  if(action==="proposal-edit" && p.state==="sent"){
+    if(!confirm("Withdraw this proposal to edit it? Your client will lose access until you share it again."))return;
+    await updateDoc(ref,{state:"draft",active:false,...stamp(p.revision)});
+    return edit({...p,revision:p.revision+1,state:"draft",invoice:offer},true);
+  }
   if(action==="proposal-share"){
     if(!offer.client.trim() || offer.items.some(i=>!i.name.trim()||(!i.free && !(Number(i.rate)>0))))return toast("Enter a client, name each item and set a positive rate or mark it free.");
     const linked=data.clients.find(c=>c.id===p.clientId);

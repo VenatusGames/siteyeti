@@ -160,7 +160,7 @@ function assetForm(ctx,c,site){
       if(url.protocol!=="https:"||url.port||url.search||url.hash||url.username||url.password||!/^[a-z0-9.-]+[.][a-z]+$/.test(url.hostname))throw Error("Use a public HTTPS address.");
       if(data.sites.some(s=>s.id!==site?.id&&s.url===url.href))throw Error("Address already saved. Edit the existing entry in Sites.");
       const entry={clientId:values.clientId,kind:values.kind,label:values.label.trim()||url.host,url:url.href,active:!!values.active,
-        result:site?.url===url.href?site.result:"Unchecked",by:uid,updated:serverTimestamp()};
+        result:site?.url===url.href?site.result:"Checking…",by:uid,updated:serverTimestamp()};
       if(site)await setDoc(doc(db,"sites",site.id),entry);
       else await addDoc(collection(db,"sites"),entry);
     });

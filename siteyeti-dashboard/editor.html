@@ -76,13 +76,11 @@
       </div>
       <div class="totals">
         <div class="cycle" hidden>One-time<output id="once"></output></div>
-        <div class="cycle" hidden>First month<output id="monthly"></output></div>
         <div>Subtotal<output id="subtotal"></output></div>
         <div class="invoice-discount"><button class="discount" id="invoiceDiscount"></button><output id="discountAmount"></output></div>
         <div><label>Tax <span class="percent"><input data-field="tax" aria-label="Tax percentage" type="number" min="0" max="100" step="0.001">%</span></label><output id="taxAmount"></output></div>
         <div class="total"><label>Total due <select data-field="currency" aria-label="Currency"><option>USD</option><option>CAD</option><option>GBP</option><option>EUR</option><option>AUD</option><option>NZD</option><option>INR</option><option>ZAR</option><option>PHP</option><option>SGD</option></select></label><output id="total" aria-live="polite"></output></div>
-        <div class="cycle" hidden>Monthly thereafter<output id="renewal"></output></div>
-        <small class="cycle" hidden>Includes one month now. Document discounts apply to the first bill only.</small>
+        <small class="cycle" hidden>Includes the first period of each recurring service. Item discounts repeat. Document discounts apply only to the first bill.</small>
       </div>
     </section>
     <section class="signatures" aria-label="Signatures">
@@ -98,7 +96,7 @@
       <textarea class="name" rows="1" data-key="name" placeholder="Item name" aria-label="Item name"></textarea>
       <textarea rows="1" data-key="description" placeholder="Add a description" aria-label="Item description"></textarea>
       <div class="item-flags">
-        <select class="billing" aria-label="Billing frequency"><option value="once">One-time</option><option value="monthly">Monthly</option></select>
+        <select class="billing" aria-label="Billing frequency"></select>
         <select class="scope" aria-label="Item requirement"><option value="optional">Optional</option><option value="required">Required</option></select>
         <label><input type="checkbox" class="free"> Free</label>
       </div>

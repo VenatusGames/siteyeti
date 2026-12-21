@@ -1,4 +1,4 @@
-import {amounts,savings} from "./amounts.js";
+import {amounts,savings,billingOptions,frequencies} from "./amounts.js";
 "use strict";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -68,12 +68,25 @@ function discountButton(button, discount, saved) {
   button.title = "Edit or remove discount";
   button.insertAdjacentHTML("beforeend",icon("pencil"));
 }
+$("#line").content.querySelector(".billing").innerHTML=billingOptions;
+const recurring=frequencies.filter(f=>f.first);
+for(const f of recurring){
+  $("#subtotal").parentElement.insertAdjacentHTML("beforebegin",'<div hidden>'+f.first+'<output id="'+f.key+'"></output></div>');
+  $("small.cycle").insertAdjacentHTML("beforebegin",'<div hidden>'+f.label+' thereafter<output id="renew-'+f.key+'"></output></div>');
+}
 function calculate() {
-  const {lines,subtotal,discount,tax,total,hasMonthly,monthly,once,renewal} = amounts(current);
-  for(const el of all(".cycle"))el.hidden=!hasMonthly;
+  const {lines,subtotal,discount,tax,total,cycles,once} = amounts(current);
+  for(const el of all(".cycle"))el.hidden=!cycles.length;
   $("#once").textContent=format(once);
-  $("#monthly").textContent=format(monthly);
-  $("#renewal").textContent=format(renewal);
+  for(const f of recurring){
+    const cycle=cycles.find(c=>c.key===f.key);
+    const first=$("#"+f.key),renewal=$("#renew-"+f.key);
+    first.parentElement.hidden=renewal.parentElement.hidden=!cycle;
+    if(cycle){
+      first.textContent=format(cycle.net);
+      renewal.textContent=format(cycle.renewal);
+    }
+  }
   const symbol = new Intl.NumberFormat("en-US",{style:"currency", currency:current.currency,currencyDisplay:"narrowSymbol"})
     .formatToParts(0).find(p => p.type === "currency").value;
   all(".row").forEach((row,i) => {
@@ -224,7 +237,7 @@ $("#products").onclick = () => window.editor.pickProducts(current.currency,items
   if (!items.length || document.body.classList.contains("signed")) return;
   const first=current.items[0];
   if(current.items.length===1 && !first.name && !first.description && first.qty==="1"
-      && !first.rate && !first.discount && !first.required && !first.free && first.billing!=="monthly"){
+      && !first.rate && !first.discount && !first.required && !first.free && (!first.billing||first.billing==="once")){
     current.items.length=0;
     $("#items").replaceChildren();
   }
@@ -409,4 +422,8 @@ window.addEventListener("afterprint",() => {
   $(".totals").style.gridColumn = "";
 });
 $("#print").onclick = () => { if (valid()) window.print(); };
-openInvoice(initial || nextInvoice());
+if(window.editor.reuse){
+  const {sender,contact,address,currency,items,discount,tax}=window.editor.reuse;
+  openInvoice({...nextInvoice(),sender,contact,address,currency,items,discount,tax});
+  persist();
+}else openInvoice(initial || nextInvoice());

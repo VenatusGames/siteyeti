@@ -1,7 +1,8 @@
 import {initializeApp} from "firebase/app";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence} from "firebase/auth";
-import {getFirestore,doc,collection,addDoc,deleteDoc,updateDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
+import {getFirestore,doc,collection,addDoc,deleteDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
 import {amounts} from "./amounts.js";
+import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
 import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
@@ -36,6 +37,8 @@ const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,revie
   section="Proposals";proposalId=id;render();
 }});
 const subscriptions=[];
+const siteChecks=new Map();
+const checkInterval=5*60*1000;
 const btn=(name,action,id="",style="")=>'<button class="'+style+'" data-action="'+action+'" data-id="'+escapeText(id)+'">'+escapeText(name)+'</button>';
 const empty=(title,body)=>'<div class="empty"><img alt="" src="assets/yeti-face.svg"><h3>'+title+'</h3><p>'+body+'</p></div>';
 const metric=(label,value,info)=>'<div class="metric"><small>'+label+'</small><strong>'+escapeText(value)+'</strong><small>'+info+'</small></div>';
@@ -57,7 +60,8 @@ function reset(){
   resetEmail();
   subscriptions.splice(0).forEach(stop=>stop());
   stopChat?.();
-  $("iframe")?.remove();
+  $(".document-editor")?.remove();
+  siteChecks.clear();
   document.querySelectorAll(".product-dialog").forEach(dialog=>dialog.remove());
   $("dialog").close();
   $("#workspace").hidden=true;
@@ -202,7 +206,7 @@ function invoiceList(list){
     const status=state==="open"?(i.due<today()?"overdue":"unpaid"):state;
     const billing=amounts(i);
     return '<div class="row"><div><strong>'+escapeText(i.number)+' · '+escapeText(i.client||"No client")+'</strong><small>Due '+escapeText(i.due)+' · '+escapeText(i.currency)+'</small></div>'+
-      '<div class="tools"><div><strong>'+price(amount,i.currency)+'</strong>'+(billing.hasMonthly?'<small>'+price(billing.renewal,i.currency)+'/mo after</small>':'')+'</div><span class="tag '+status+'">'+status+'</span>'+
+      '<div class="tools"><div><strong>'+price(amount,i.currency)+'</strong>'+billing.cycles.map(c=>'<small>'+price(c.renewal,i.currency)+'/'+c.unit+' after</small>').join("")+'</div><span class="tag '+status+'">'+status+'</span>'+
       btn(portal||state==="paid"?"View":"Edit","edit",id)+
       (portal?"":state==="draft"?btn("Issue","issue",id):state==="paid"?btn("Mark unpaid","reopen",id):btn("Mark paid","pay",id))+
       (state==="draft" && !i.proposalNumber?btn("Delete","delete",id,"link danger"):"")+'</div></div>';
@@ -244,8 +248,10 @@ function sites(list){
     const address=s.url.slice(8).replace(/\/$/,"");
     const name=s.label||address;
     const client=names.get(s.clientId);
-    const status=s.result.startsWith("HTTP 2")?"ok":s.result.startsWith("HTTP")?"bad":"";
-    const badge='<span class="tag '+status+'">'+escapeText(s.result)+'</span>';
+    const checkState=siteChecks.get(s.id);
+    const local=checkState?.url===s.url?checkState:null;
+    const [label,status]=siteStatus(!navigator.onLine?"Browser offline":local?.running?"Checking…":local?.unsaved||s.result);
+    const badge='<span class="tag '+status+'" title="Updated '+escapeText(when(s.updated))+'">'+escapeText(label)+'</span>';
     const link='<a class="out-link" href="'+escapeText(s.url)+'" title="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer"><span>'+escapeText(name)+'</span>'+arrowOut+'</a>';
     const check=btn("Check","check",s.id);
     if(!cards){
@@ -254,14 +260,41 @@ function sites(list){
     }
     const icon=kind==="Tool"?"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z":paths.Sites;
     const owner=client||"Unassigned";
-    return '<article class="site-card" aria-label="'+escapeText(name)+'">'+
-      '<div class="site-top"><span class="site-kind '+(kind==="Tool"?"tool":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>'+escapeText(kind)+'</span>'+badge+'</div>'+
+    return '<article class="site-card" data-site="'+escapeText(s.id)+'" aria-label="'+escapeText(name)+'">'+
+      '<a class="site-preview" href="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-label="Open '+escapeText(name)+'">'+
+      '<iframe title="Preview of '+escapeText(name)+'" loading="lazy" sandbox="allow-scripts" credentialless referrerpolicy="no-referrer" tabindex="-1" inert src="'+escapeText(s.url)+'"></iframe></a>'+
+      '<div class="site-details"><div class="site-top"><span class="site-kind '+(kind==="Tool"?"tool":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>'+escapeText(kind)+'</span>'+badge+'</div>'+
       '<div class="site-info"><h2>'+link+'</h2><small title="'+escapeText(address)+'">'+escapeText(address)+'</small>'+
       '<div class="site-owner">'+(s.active===false?'<span class="tag">Inactive</span>':"")+'<span title="'+escapeText(owner)+'">'+escapeText(owner)+'</span></div></div>'+
-      '<div class="site-bottom"><small>Updated '+escapeText(when(s.updated))+'</small>'+
       '<div class="site-controls">'+check+btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger")+'</div></div></article>';
   }).join("");
   return cards?'<div class="site-grid">'+items+'</div>':items;
+}
+// Keep live preview frames mounted when Firestore updates a status or another record.
+function renderContent(html){
+  const grid=$(".site-grid");
+  if(section!=="Sites"||!grid||!data.sites.length){
+    $("#content").innerHTML=html;
+    return;
+  }
+  const next=document.createElement("template");
+  next.innerHTML=html;
+  const previous=new Map([...grid.children].map(card=>[card.dataset.site,card]));
+  for(const card of next.content.querySelectorAll(".site-card")){
+    const old=previous.get(card.dataset.site);
+    previous.delete(card.dataset.site);
+    if(!old)grid.prepend(card);
+    else if(old.querySelector(".site-preview").href!==card.querySelector(".site-preview").href)old.replaceWith(card);
+    else{
+      old.setAttribute("aria-label",card.getAttribute("aria-label"));
+      old.querySelector("iframe").title=card.querySelector("iframe").title;
+      old.querySelector(".site-preview").setAttribute("aria-label",card.querySelector(".site-preview").getAttribute("aria-label"));
+      const details=old.querySelector(".site-details");
+      const updated=card.querySelector(".site-details");
+      if(!details.isEqualNode(updated))details.replaceWith(updated);
+    }
+  }
+  for(const removed of previous.values())removed.remove();
 }
 function render(){
   if(!user)return;
@@ -285,7 +318,7 @@ function render(){
   }else if(section==="Proposals"){
     const selected=data.proposals.find(p=>p.id===proposalId);
     $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals"):btn("+ New proposal","proposal-new","","primary");
-    html=selected?proposalPage(context(),selected):'<section class="panel"><h2>All proposals</h2><p>Save a draft, then share a private review link with your client.</p>'+proposalList(context(),data.proposals)+'</section>';
+    html=selected?proposalPage(context(),selected):proposalList(context(),data.proposals,true);
   }else if(section==="Invoices"){
     $("#actions").innerHTML=create;
     html='<section class="panel"><h2>All invoices</h2><p>Issue an invoice to count it as outstanding. Send the PDF separately. Mark it paid when payment arrives.</p>'+invoiceList(data.invoices)+'</section>';
@@ -300,7 +333,7 @@ function render(){
     html=client?profile(context(),client,portal):directory(context());
   }else if(section==="Sites"){
     $("#actions").innerHTML=btn("+ Add site or tool","client-asset","","primary");
-    html=sites(data.sites)+(data.sites.length?'<p>Checks run in this browser. If a site hides its HTTP status, open it to verify that it works.</p>':"");
+    html=sites(data.sites)+(data.sites.length?'<p>Checks refresh every five minutes while this page is open. Reachable means the server responded but hid its HTTP status. If a preview is blocked, open the site directly.</p>':"");
   }else if(section==="Email"){
     emailPage(context(),$("#content"),$("#actions"));
     return;
@@ -308,7 +341,8 @@ function render(){
     if(!invite)$("#actions").innerHTML=btn("+ Start chat","newRoom","","primary");
     html=messages();
   }
-  $("#content").innerHTML=html;
+  renderContent(html);
+  refreshSites();
   if($("#compose")){
     $("#compose").dataset.room=roomId;
     if(sameRoom&&draft)$("#compose textarea").value=draft;
@@ -371,16 +405,51 @@ function promptForm(title,fields,submit,button="Save"){
   };
   modal.showModal();
 }
-async function checkSite(site){
-  let result="Unconfirmed · check connection";
-  for(const mode of ["cors","no-cors"]){
-    try{
-      const response=await fetch(site.url,{method:"HEAD",mode,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(8000)});
-      result=response.type==="opaque"?"Response · status hidden":"HTTP "+response.status;
-      break;
-    }catch(error){if(error.name==="TimeoutError"){result="Timed out";break;}}
+function refreshSites(){
+  if(!user||portal||review||invite||document.hidden||!navigator.onLine)return;
+  const visible=section==="Sites"?data.sites:section==="Overview"?data.sites.slice(0,4):[];
+  let available=4-[...siteChecks.values()].filter(x=>x.running).length;
+  for(const site of visible){
+    const last=siteChecks.get(site.id);
+    if(last?.url===site.url&&(last.running||Date.now()-last.time<checkInterval))continue;
+    if(available--<=0)break;
+    checkSite(site).catch(()=>toast("Could not save the site status."));
   }
-  await updateDoc(doc(db,"sites",site.id),{result,...stamp()});
+}
+setInterval(refreshSites,30000);
+document.addEventListener("visibilitychange",refreshSites);
+function connectivityChanged(){
+  if(user&&!portal&&!review&&!invite&&(section==="Sites"||section==="Overview"))render();
+}
+window.addEventListener("online",connectivityChanged);
+window.addEventListener("offline",connectivityChanged);
+async function checkSite(site){
+  if(!site)return;
+  if(!navigator.onLine)return toast("Reconnect to check this site.");
+  const {id,url}=site;
+  const last=siteChecks.get(id);
+  if(last?.url===url&&last.running)return;
+  const state={url,running:true};
+  siteChecks.set(id,state);
+  try{
+    const result=await probeSite(url);
+    if(siteChecks.get(id)!==state||!navigator.onLine)return;
+    state.unsaved=result;
+    const ref=doc(db,"sites",id);
+    await runTransaction(db,async tx=>{
+      const current=(await tx.get(ref)).data();
+      if(siteChecks.get(id)!==state||current?.url!==url)return;
+      if(current.result!==result||Date.now()-(current.updated?.toMillis()||0)>=checkInterval)
+        tx.update(ref,{result,...stamp()});
+    });
+    state.unsaved=null;
+  }finally{
+    if(siteChecks.get(id)===state){
+      state.running=false;
+      state.time=navigator.onLine?Date.now():0;
+      if(section==="Sites"||section==="Overview")render();
+    }
+  }
 }
 function newRoom(){
   promptForm("Start client chat",'<label>Client Google email<input type="email" required maxlength="254"></label><p>Enter an existing profile’s email. Add new clients under Clients first.</p>',async email=>{
@@ -400,8 +469,9 @@ async function changeInvoice(id,revision,changes){
     tx.set(ref,next);
   });
 }
-function edit(record,proposal=false,client=null){
+function edit(record,proposal=false,client=null,reuse=null){
   const frame=document.createElement("iframe");
+  frame.className="document-editor";
   frame.title=proposal?"Proposal editor":"Invoice editor";
   let revision=record?.revision||0;
   frame.onload=()=>{
@@ -413,6 +483,7 @@ function edit(record,proposal=false,client=null){
       pickProducts:(currency,add)=>pickProducts(context(),currency,add),
       saveProduct:(item,currency)=>productForm(context(),{...item,currency}),
       initial:record?structuredClone(record.invoice):null,
+      reuse:reuse?structuredClone(reuse):null,
       proposal,
       invoices:proposal?data.proposals.map(x=>({number:JSON.parse(x.snapshot).number})):data.invoices.map(x=>({number:x.invoice.number})),
       closeEditor:()=>{frame.remove();render();},
