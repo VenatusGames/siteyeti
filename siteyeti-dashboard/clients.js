@@ -71,13 +71,13 @@ export function profile(ctx,c,portal){
   const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2>'+(portal?"":'<div class="tools">'+controls+'</div>')+'</div>';
   return '<section class="panel profile"><div class="split">'+identity(c,h)+(portal?"":access(c))+'</div>'+actions+'</section>'+
     '<section class="panel">'+head("Sites & tools",btn("+ Add site or tool","client-asset",c.id))+
-    (projects.map(s=>'<div class="row"><div><a target="_blank" rel="noopener noreferrer" href="'+h(s.url)+'">'+h(s.label) +' ↗</a><small>'+h(s.kind)+' · '+h(new URL(s.url).host)+'</small></div><div class="tools"><span class="tag '+(s.active?"paid":"")+'">'+(s.active?"Active":"Inactive")+'</span>'+
+    (projects.map(s=>'<div class="row"><div><a class="out-link" target="_blank" rel="noopener noreferrer" href="'+h(s.url)+'"><span>'+h(s.label)+'</span>'+ctx.arrowOut+'</a><small>'+h(s.kind)+' · '+h(new URL(s.url).host)+'</small></div><div class="tools"><span class="tag '+(s.active?"paid":"")+'">'+(s.active?"Active":"Inactive")+'</span>'+
     (portal?"":btn("Edit","asset-edit",s.id))+'</div></div>').join("")||'<p>No sites or tools yet.</p>')+'</section>'+
     '<section class="panel">'+head("Invoices",btn("Link invoice","client-assign",c.id)+btn("+ New invoice","client-invoice",c.id,"primary"))+
     (bills.length?invoiceList(bills):'<p>No invoices yet.</p>')+'</section>'+
     '<section class="panel">'+head("Proposals",btn("+ New proposal","client-offer",c.id))+
     (proposals.map(p=>'<div class="row"><strong>'+h(JSON.parse(p.snapshot).number)+'</strong><div class="tools"><span class="tag">'+h(p.state)+'</span>'+
-      (portal?'<a href="#proposal/'+encodeURIComponent(p.id)+'">Review ↗</a>':btn("Open","proposal-open",p.id))+'</div></div>').join("")||'<p>No proposals yet.</p>')+'</section>'+
+      (portal?'<a class="out-link" href="#proposal/'+encodeURIComponent(p.id)+'">Review '+ctx.arrowOut+'</a>':btn("Open","proposal-open",p.id))+'</div></div>').join("")||'<p>No proposals yet.</p>')+'</section>'+
     '<section class="panel">'+head("Correspondence")+
     (!portal&&old.length?'<div class="tools">'+old.map(r=>btn("Earlier chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';

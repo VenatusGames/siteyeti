@@ -31,7 +31,8 @@ data.clients=[];
 data.emailTemplates=[];
 let proposalId=null,clientId=null,portal=location.hash.match(/^#client\/([a-zA-Z0-9]{20})$/)?.[1];
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
-const context=()=>({db,data,btn,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,invoiceList,showClient,changeInvoice,open:id=>{
+const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
+const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,invoiceList,showClient,changeInvoice,open:id=>{
   section="Proposals";proposalId=id;render();
 }});
 const subscriptions=[];
@@ -235,8 +236,32 @@ function finance(){
     ["Drafts",list.length-open.length-paid.length]].map(([label,val])=>'<div class="row">'+label+'<strong>'+val+'</strong></div>').join("")+'</section>';
 }
 function sites(list){
-  return list.map(s=>'<div class="row"><div><a href="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer">'+escapeText(s.label||s.url.slice(8,-1))+' ↗</a><small>'+escapeText([s.kind||"Site",data.clients.find(c=>c.id===s.clientId)?.name,s.active===false?"Inactive":"",when(s.updated)].filter(Boolean).join(" · "))+'</small></div><div class="tools"><span class="tag '+(s.result.startsWith("HTTP 2")?"ok":s.result.startsWith("HTTP")?"bad":"")+'">'+escapeText(s.result)+'</span>'+
-  btn("Check","check",s.id)+(section==="Sites"?btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger"):"")+'</div></div>').join("")||empty("No sites yet","Add a site to check its latest response.");
+  if(!list.length)return empty("No sites yet","Add a site to check its latest response.");
+  const cards=section==="Sites";
+  const names=new Map(data.clients.map(c=>[c.id,c.name]));
+  const items=list.map(s=>{
+    const kind=s.kind||"Site";
+    const address=s.url.slice(8).replace(/\/$/,"");
+    const name=s.label||address;
+    const client=names.get(s.clientId);
+    const status=s.result.startsWith("HTTP 2")?"ok":s.result.startsWith("HTTP")?"bad":"";
+    const badge='<span class="tag '+status+'">'+escapeText(s.result)+'</span>';
+    const link='<a class="out-link" href="'+escapeText(s.url)+'" title="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer"><span>'+escapeText(name)+'</span>'+arrowOut+'</a>';
+    const check=btn("Check","check",s.id);
+    if(!cards){
+      const details=[kind,client,s.active===false?"Inactive":"",when(s.updated)].filter(Boolean);
+      return '<div class="row"><div>'+link+'<small>'+escapeText(details.join(" · "))+'</small></div><div class="tools">'+badge+check+'</div></div>';
+    }
+    const icon=kind==="Tool"?"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z":paths.Sites;
+    const owner=client||"Unassigned";
+    return '<article class="site-card" aria-label="'+escapeText(name)+'">'+
+      '<div class="site-top"><span class="site-kind '+(kind==="Tool"?"tool":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>'+escapeText(kind)+'</span>'+badge+'</div>'+
+      '<div class="site-info"><h2>'+link+'</h2><small title="'+escapeText(address)+'">'+escapeText(address)+'</small>'+
+      '<div class="site-owner">'+(s.active===false?'<span class="tag">Inactive</span>':"")+'<span title="'+escapeText(owner)+'">'+escapeText(owner)+'</span></div></div>'+
+      '<div class="site-bottom"><small>Updated '+escapeText(when(s.updated))+'</small>'+
+      '<div class="site-controls">'+check+btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger")+'</div></div></article>';
+  }).join("");
+  return cards?'<div class="site-grid">'+items+'</div>':items;
 }
 function render(){
   if(!user)return;
@@ -275,7 +300,7 @@ function render(){
     html=client?profile(context(),client,portal):directory(context());
   }else if(section==="Sites"){
     $("#actions").innerHTML=btn("+ Add site or tool","client-asset","","primary");
-    html='<section class="panel"><h2>Latest checks</h2><p>Run a check from this browser. Some sites hide their HTTP status, so a response alone cannot confirm the site is healthy.</p>'+sites(data.sites)+'</section>';
+    html=sites(data.sites)+(data.sites.length?'<p>Checks run in this browser. If a site hides its HTTP status, open it to verify that it works.</p>':"");
   }else if(section==="Email"){
     emailPage(context(),$("#content"),$("#actions"));
     return;
