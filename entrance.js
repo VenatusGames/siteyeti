@@ -1,5 +1,6 @@
 // Positions share the 800 × 267 coordinate system of the original drawing.
 const scene = document.querySelector('.yeti-scene');
+const logoByline = document.querySelector('.logo-byline');
 const taglineEnd = document.querySelector('.tagline-end');
 const punchline = taglineEnd.querySelector('em');
 const underline = punchline.querySelector('path');
@@ -304,6 +305,7 @@ function setExpression(pull, bounce) {
 // Impact coincides with the final stop. Use the same clock for replays
 // and the reduced-motion end pose, with the lettering's space reserved.
 function drawPunchline(ms) {
+  logoByline.style.opacity = ease(ms, 45, 390);
   const drop = Math.min(1, Math.max(0, (ms + 210) / 210)) ** 2;
   const squash = ease(ms, 0, 62) * (1 - ease(ms, 62, 165));
   const rebound = ease(ms, 90, 175) * (1 - ease(ms, 175, 325));

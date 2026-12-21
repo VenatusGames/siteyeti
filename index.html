@@ -34,20 +34,12 @@
           <stop offset=".51" stop-color="#a1e2fc"/><stop offset=".63" stop-color="#61c0ef"/>
           <stop offset=".88" stop-color="#93dafa"/><stop offset="1" stop-color="#d3f5ff"/>
         </linearGradient>
-        <linearGradient id="frost-rim" x1="0" y1="0" x2="0" y2="1">
-          <stop stop-color="#31658c"/><stop offset=".56" stop-color="#31658c"/>
-          <stop offset=".84" stop-color="#31658c" stop-opacity=".12"/><stop offset="1" stop-color="#31658c" stop-opacity="0"/>
-        </linearGradient>
         <radialGradient id="ice-depth" cx=".55" cy=".46" r=".62">
           <stop stop-color="#74c8f3" stop-opacity="0"/>
           <stop offset=".64" stop-color="#5bbbeb" stop-opacity=".13"/>
           <stop offset=".89" stop-color="#2d93d1" stop-opacity=".36"/>
           <stop offset="1" stop-color="#c4f2ff" stop-opacity=".18"/>
         </radialGradient>
-        <linearGradient id="melt" x2="0" y2="1">
-          <stop stop-color="#f8fcff"/><stop offset=".48" stop-color="#e3f5ff" stop-opacity=".95"/>
-          <stop offset="1" stop-color="#bee9ff" stop-opacity=".05"/>
-        </linearGradient>
         <linearGradient id="ice-light" x1="0" y1=".15" x2=".92" y2=".84">
           <stop stop-color="#fbfeff" stop-opacity=".9"/><stop offset=".35" stop-color="#e3f9ff" stop-opacity=".4"/>
           <stop offset=".8" stop-color="#c5efff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".66"/>
@@ -76,12 +68,6 @@
         <linearGradient id="ground" x2="0" y2="1">
           <stop stop-color="#a5d4f1" stop-opacity=".67"/><stop offset="1" stop-color="#68aadb" stop-opacity=".31"/>
         </linearGradient>
-        <path id="cap-y" d="M260 110C254 104 265 85 280 79C301 70 319 84 322 96Q324 105 318 104Q312 106 304 101Q297 111 285 104Q279 110 272 107Q266 117 260 110ZM340 98C340 89 351 74 365 75C384 74 402 84 402 99Q402 112 393 102Q387 108 378 101Q368 110 361 105L354 98Q343 106 340 98Z"/>
-        <path id="cap-e" d="M369 151C369 139 389 122 410 122Q430 123 440 138Q447 151 435 146Q429 151 418 143Q410 139 404 144Q399 141 391 147Q386 151 381 148Q369 157 369 151Z"/>
-        <path id="cap-t" d="M454 114C451 102 463 93 478 94Q500 94 500 110Q498 117 491 111Q485 116 481 112Q475 118 466 111Q456 119 454 114Z"/>
-        <path id="cap-i" d="M511 109C511 97 523 86 536 88Q551 88 557 103Q561 116 552 112L548 109Q544 115 537 108Q529 115 521 109Q513 115 511 109Z"/>
-        <path id="cap-stem" d="M514 147Q514 131 533 131Q554 129 558 144Q558 153 550 148Q545 154 536 149Q527 154 523 150Q514 158 514 147Z"/>
-        <g id="snow-caps"><use href="#cap-y"/><use href="#cap-e"/><use href="#cap-t"/><use href="#cap-i"/><use href="#cap-stem"/></g>
         <path id="icy-y" d="M268 103L311 92L330 133L347 91L395 101L349 162L348 218Q348 228 339 228H320Q306 228 308 217L314 162Z"/>
         <path id="icy-e" fill-rule="evenodd" d="M391 187C393 204 411 208 424 197C438 185 453 203 442 216Q431 231 405 230C375 229 358 214 359 185C360 157 378 133 408 133C434 132 449 155 445 174Q444 181 434 182ZM392 171L420 167C419 145 397 147 392 171Z"/>
         <path id="icy-t" d="M460 107L492 106L490 130C506 121 515 130 511 146Q510 159 500 159H487L485 190Q486 201 494 196C508 186 514 203 507 216Q500 230 481 230Q452 230 456 198L460 159Q447 160 447 149L446 139Q446 123 460 130Z"/>
@@ -191,11 +177,17 @@
           <path d="M310 218L347 182M360 199L393 178M395 219L426 196M459 192L486 163M520 186L549 157" stroke="#fff" stroke-width="1.25" fill="none" opacity=".65"/>
         </g>
         <use href="#letter-faces" stroke="#d9f8ff" stroke-width="1.4" fill="none"/>
-        <use href="#snow-caps" fill="#61abd4" opacity=".62" transform="translate(0 2.5)"/>
-        <use href="#snow-caps" fill="url(#snow)" stroke="url(#frost-rim)" stroke-width="3.8"/>
-        <path d="M445 140Q441 132 451 127Q455 125 461 130Q466 133 469 144Q463 148 457 141Q451 140 448 146Z M490 130Q507 121 512 135Q512 149 504 147L496 142Q492 145 483 145Q488 140 490 130Z" fill="url(#melt)"/>
-        <path d="M444 139Q442 126 455 125M497 125Q511 123 514 136" fill="none" stroke="#2a5a80" stroke-width="3.7"/>
-        <path d="M265 99Q275 76 301 81M346 94Q357 72 385 82M376 140Q394 121 415 126M461 105Q471 94 485 99M519 102Q528 88 544 94M521 141Q531 131 548 137" fill="none" stroke="white" stroke-width="3.2"/>
+        <!-- Snow on the ice lettering -->
+        <g fill="url(#snow)" stroke="#28587c" stroke-width="3.6">
+          <path d="M258 106C258 92 276 76 292 76C308 76 322 86 322 99C322 105 314 107 305 102Q296 110 286 105Q279 112 272 108C266 116 258 114 258 106Z"/>
+          <path d="M340 97C340 85 353 75 368 75C388 75 403 86 403 99C403 107 398 110 391 103Q384 109 377 103Q366 112 356 101C348 106 340 105 340 97Z"/>
+          <path d="M368 150C368 138 386 121 409 121C426 121 442 134 442 144C442 149 438 150 433 147Q427 151 417 145Q410 141 404 146Q398 143 392 148Q387 152 381 150C374 155 368 156 368 150Z"/>
+          <path d="M453 111C453 100 463 93 477 93C492 93 501 99 501 109C501 116 497 118 491 113Q486 118 480 114Q474 119 466 113C458 119 453 118 453 111Z"/>
+          <path d="M509 109C509 96 520 86 534 86C549 86 559 96 559 109C559 116 553 117 548 112Q542 117 535 111Q528 117 521 112C515 117 509 116 509 109Z"/>
+          <path d="M512 147C512 136 522 130 535 130C550 130 559 136 559 146C559 152 555 154 549 150Q544 155 536 150Q529 155 523 151C517 156 512 154 512 147Z"/>
+        </g>
+        <path d="M444 137Q444 126 454 126M497 125Q512 123 514 138" fill="none" stroke="#28587c" stroke-width="3.6"/>
+        <path d="M265 99Q274 82 292 82 M347 93Q355 78 376 82 M376 140Q389 126 408 127 M460 106Q466 98 479 99 M517 102Q525 89 541 93 M520 141Q527 134 541 136" fill="none" stroke="white" stroke-width="3"/>
         <circle cx="561" cy="224" r="10.5" stroke="#163e61" stroke-width="3.6" fill="#6ec9f5"/>
         <circle cx="561" cy="224" r="5.8" fill="#154a71"/>
         <path d="M559 226Q555 248 535 250L20 251Q6 251 11 240Q13 235 25 235H530Q550 235 554 224Z" fill="#409bd3" stroke="#184368" stroke-width="3.5"/>
@@ -205,9 +197,9 @@
       <g id="snow-flakes" stroke="#82b9da" stroke-width=".8" aria-hidden="true"></g>
       <g id="grip" fill="url(#paw)" stroke="#203955" stroke-width="3.3">
         <path d="M699 165l3.5-6M707 163l3.5-6M715 161l3.5-6" fill="none" stroke="#74a7cf" stroke-width="2.1"/>
-        <path id="near-paw" d="M662 158C665 145 687 144 694 154Q704 168 693 170Q690 176 684 174Q679 180 674 177Q670 180 665 174Q672 171 664 168L659 168Z"/>
-        <path id="far-paw" d="M718 156Q718 145 730 144Q745 145 747 158Q748 169 741 170Q738 174 733 171Q727 173 724 169Q715 169 715 162Z"/>
-        <path d="M680 166Q683 172 678 177M688 161Q693 165 688 174M728 157Q727 164 722 166M737 160Q735 168 730 170M743 162Q742 169 738 171" stroke-width="2.1" fill="none"/>
+        <path id="near-paw" d="M662 158C665 145 687 144 694 154C701 163 697 170 690 170Q686 178 679 176Q670 181 665 174Q672 171 664 168L659 168Z"/>
+        <path id="far-paw" d="M718 155C719 148 724 144 731 144C741 144 748 151 747 160C746 168 741 172 736 169Q730 175 725 169C719 171 713 167 715 161Z"/>
+        <path d="M680 166Q683 172 679 176M688 161Q693 165 690 170M728 157Q729 164 725 169M738 160Q739 166 736 169" stroke-width="2.1" fill="none"/>
         <clipPath id="inside-paws"><use href="#near-paw"/><use href="#far-paw"/></clipPath>
         <path clip-path="url(#inside-paws)" d="M677 153Q682 151 687 154M724 150Q730 147 736 151" stroke="#d6f5ff" stroke-width="2.2" fill="none"/>
         <path d="M642 154Q651 140 665 145Q681 142 680 148Q677 152 668 153Q674 155 662 162Q670 163 664 168Q658 172 652 169Q657 175 646 174Q633 173 634 165" fill="url(#coat-fur)" stroke="none"/>
@@ -215,8 +207,9 @@
 
       </g>
     </svg>
+    <small class="logo-byline">by <strong>VGDev</strong></small>
   </div>
-  <h1 id="hero-title"><span>You don't know how good</span> <span class="tagline-end">things could be... <em>yet!<svg aria-hidden="true" viewBox="0 0 84 13" fill="none"><path pathLength="100" stroke-dasharray="100 110" d="M3 10Q37 -1 81 5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></em></span></h1>
+  <h1 id="hero-title"><span>You don't know how good</span> <span class="tagline-end">things can be... <em>yet!<svg aria-hidden="true" viewBox="0 0 84 13" fill="none"><path pathLength="100" stroke-dasharray="100 110" d="M3 10Q37 -1 81 5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></em></span></h1>
   <div class="actions">
     <a href="#contact" class="button glass ice contact">CONTACT US</a>
     <button class="replay circle glass" aria-label="Replay the yeti entrance" title="Replay entrance"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9a7.5 7.5 0 1 1-.5 5M5 4v5h5"/></svg></button></div>
@@ -411,7 +404,13 @@
   </form>
 </section>
 </main>
-<footer class="wrap"><strong>siteYeti <small>by VGDev</small></strong><a href="#main">Back to top <svg class="arrow arrow-up" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg></a></footer>
+<footer class="wrap footer-base">
+  <small>© <span id="copyright-year">2026</span> siteYeti by VGDev. <span>All rights reserved.</span></small>
+  <a class="back-to-top" href="#main">Back to top <svg class="arrow arrow-up" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg></a>
+  <a class="siteyeti-credit" href="https://siteyeti.dev/">
+    Made by <img src="assets/yeti-face.svg" width="38" height="38" alt=""> <strong>siteYeti</strong>
+  </a>
+</footer>
 <dialog id="consultation" class="glass" aria-labelledby="consult-title" aria-describedby="consult-note">
   <button type="button" class="close circle glass" aria-label="Close consultation form">×</button>
   <h2 id="consult-title">Schedule a consult<span>.</span></h2>

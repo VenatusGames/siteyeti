@@ -1,3 +1,5 @@
+document.querySelector('#copyright-year').textContent = new Date().getFullYear();
+
 const panel = document.querySelector('#panel');
 const body = document.querySelector('#panel-body');
 const details = {
