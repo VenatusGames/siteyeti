@@ -284,10 +284,6 @@ function buildSnowFamily(scene, reduced) {
   const snowball = scene.querySelector('.last-head');
   const sleeves = maker.querySelectorAll('.maker-arm');
   const paws = scene.querySelectorAll('.maker-paw');
-  const twig = scene.querySelector('.maker-twig');
-  // Carry the head in front of the twig, then withdraw both paws behind it.
-  snowball.parentElement.before(twig);
-  let twigInFront = false;
   const smooth = (t, a, b) => {
     const u = Math.max(0, Math.min(1, (t-a)/(b-a)));
     return u*u*(3-2*u);
@@ -299,22 +295,19 @@ function buildSnowFamily(scene, reduced) {
     const reach = smooth(t,.2,.54);
     const settle = smooth(t,.54,.66);
     const release = smooth(t,.68,.91);
-    if (!twigInFront && release > 0) {
-      paws[1].after(twig);
-      twigInFront = true;
-    }
     const lift = smooth(t,.08,.49);
     const carry = 1-release;
     const bounce = Math.sin(Math.PI*smooth(t,.87,1));
     const travel = reach*carry;
     const step = Math.sin(Math.PI*travel);
-    const x = 278-63*reach;
-    const y = 129-60*lift+11.46*settle;
-    const mx = x + 52 + 11*lift + 52*release;
+    const x = 284-69*reach;
+    const y = 115-46*lift+11.46*settle;
+    // Stop short of the branch and lean in for the last part of the lift.
+    const mx = 330 + 12*(1-lift) - 22*travel;
     const my = 166 + (4-9*lift)*carry - 3*step - 3*bounce;
     maker.setAttribute('transform', `translate(${mx} 166)`);
     body.setAttribute('transform', `translate(0 ${my-166})`);
-    face.setAttribute('transform', `rotate(${14*lift*carry+4*bounce} 0 -60)`);
+    face.setAttribute('transform', `translate(${-7*travel} 0) rotate(${14*lift*carry+4*bounce} 0 -60)`);
     snowball.setAttribute('transform', `translate(${(x-215)/.91} ${(y-166)/.91})`);
 
     feet.forEach((foot,i) => {
@@ -325,10 +318,12 @@ function buildSnowFamily(scene, reduced) {
 
     sleeves.forEach((arm,i) => {
       const side = i ? 1 : -1;
-      const sx = i ? 5+19*release : -24;
+      const sx = i ? 5 + 19*release - 16*travel : -24 - 7*travel;
       const sy = -57;
-      const wx = (x+(i?28:12)-mx)*carry + side*43*release;
-      const wy = (y+(i?5:23)-my)*carry - 20*release;
+      // Tuck the lower paw in and keep it high until it has cleared the twig.
+      const arc = i ? 0 : 4*release*carry;
+      const wx = (x+(i?29:12+5*reach)-mx)*carry + side*38*release + 8*arc;
+      const wy = (y+(i?5:23)-my)*carry - 22*release - 15*arc;
       const dx = wx-sx, dy = wy-sy;
       const length = Math.hypot(dx,dy);
       const bend = side*Math.sqrt(Math.max(0,27*27-length*length/4))/length;
