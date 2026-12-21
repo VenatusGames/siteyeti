@@ -4,7 +4,7 @@
     "subject": "Update index.html"
   },
   "dev": {
-    "sha": "026332f69736e7c832d2aba5c06b0743143dbf27",
-    "subject": "Publish the SiteYeti dashboard and profile-gated client portal under /dev/"
+    "sha": "996f93cb52259cadd983ebded3321b4933dee781",
+    "subject": "dev"
   }
 }
