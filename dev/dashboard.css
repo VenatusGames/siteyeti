@@ -18,6 +18,24 @@ button.primary:hover{background:#005fa9}
 a,.link{color:var(--blue);font-weight:600;text-decoration:none}
 .link{background:transparent;border:none;padding:5px}
 .danger{color:#ac3c39}
+.mail-grid{display:grid;grid-template-columns:minmax(350px,.95fr) minmax(380px,1.05fr);align-items:start;gap:24px}
+#mailForm fieldset{display:grid;gap:14px;margin:0;padding:0;border:none;min-width:0;grid-template-columns:minmax(0,1fr)}
+#mailForm label{display:grid;gap:5px;min-width:0;font-size:14px;font-weight:600}
+#mailForm :is(input,select,textarea){width:100%;font-weight:400;padding:9px 10px;font-size:14px}
+#mailForm textarea{line-height:1.5}
+#mailForm small{font-size:13px;margin-top:-8px}
+#mailForm .address-book{margin-top:-9px;background:#f4f9fc;color:#325f81}
+.mail-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.template-tools{margin-top:-6px;gap:6px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.template-tools button{font-size:13px;padding:6px 10px}
+.mail-status:not(:empty){margin:14px 0 0;overflow-wrap:anywhere}
+.mail-preview{position:sticky;top:18px;min-width:0;max-height:calc(100dvh - 36px);overflow:auto}
+.mail-preview>p{margin:8px 0 16px;overflow-wrap:anywhere;font-weight:600}
+.mail-body{overflow-wrap:anywhere}
+#mailConfirm{overflow-wrap:anywhere}
+@media(max-width:1080px) and (min-width:781px){.mail-grid{grid-template-columns:minmax(0,1fr)}.mail-preview{position:static;max-height:none}}
+@media(max-width:800px){.mail-grid{grid-template-columns:minmax(0,1fr)}.mail-preview{position:static;max-height:none}}
+@media(max-width:430px){.mail-fields{grid-template-columns:minmax(0,1fr)}}
 #gate{min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#f9fdff 2%,transparent 68%),linear-gradient(140deg,#e3f4ff,#cde6f5);padding:18px}
 .welcome{max-width:480px;width:100%;text-align:center;background:white;border:1px solid white;box-shadow:0 22px 64px #2353701a,0 2px 8px #2353700d;border-radius:24px;overflow:hidden;padding-bottom:32px}
 .summit{height:165px;display:grid;place-items:center;background:url(assets/alpine.svg) center/cover}

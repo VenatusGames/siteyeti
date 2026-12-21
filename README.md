@@ -1,6 +1,6 @@
 # SiteYeti
 
-SiteYeti's public studio website is a static site. Run `npm run build:pages` to generate `dist/` with content-versioned scripts, CSS, fonts, and images. The build uses the checked-in `assets/glass-controls.js` bundle. After editing `glass-controls.jsx` or its dependencies, run `npm ci` and `npm run build:glass` and commit the updated bundle with the source changes.
+The `dev` branch publishes the SiteYeti dashboard. Run `npm run build:pages` to prepare and check the production files in `dev/` for deployment under `/dev/`. Keep test builds, Firestore rules, credentials and client data outside the public repository. Firebase enforces data access independently of Pages.
 
 ## Publish on GitHub Pages
 
@@ -12,7 +12,7 @@ SiteYeti's public studio website is a static site. Run `npm run build:pages` to 
 ## Release from a branch
 
 1. Push to `dev` and look for the run titled `dev: <commit message>` in Actions. When it succeeds, test `https://siteyeti.dev/dev/`.
-2. Merge the tested changes into `main` to update `https://siteyeti.dev/`.
+2. Publish homepage changes separately from `main`. Keep the dashboard build script on `dev` so the two entry points stay independent.
 
 Each run builds only the pushed branch. It copies the other path's files byte-for-byte from the last successful deployment snapshot. The workflow tracks snapshots with the internal `siteyeti-pages-state` Git tag and leaves Git branches untouched. Keep **GitHub Actions** as the Pages source and allow its token to update that tag.
 
