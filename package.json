@@ -1,0 +1,9 @@
+{
+  "name": "siteyeti",
+  "private": true,
+  "scripts": {
+    "build:glass": "esbuild glass-controls.jsx --bundle --minify --jsx=automatic --outfile=assets/glass-controls.js"
+  },
+  "dependencies": { "react": "19.2.3", "react-dom": "19.2.3" },
+  "devDependencies": { "esbuild": "0.25.12" }
+}
