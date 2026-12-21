@@ -536,11 +536,11 @@
       <ellipse cx="137" cy="194" rx="78" ry="6" fill="url(#ground)"/>
       <g stroke="#203955" stroke-width="4.4" fill="url(#coat-fur)">
         <g class="wave">
-          <g transform="translate(7.8 23.25) scale(.85)">
+          <g transform="translate(19.5 42) scale(.85)">
             <g class="wave-hand">
               <use href="#paw-shape" transform="translate(29 84) rotate(-6) scale(1.06 -1.18)"/>
             </g>
-            <path d="M103 138Q73 144 58 118L55 122Q48 111 47 95Q40 99 35 96Q30 101 23 97Q18 99 12 95Q11 116 22 135L16 132Q21 152 39 162L32 163Q55 183 93 174Z"/>
+            <path d="M91 115Q71 130 59 114L57 118Q49 110 47 95Q40 99 35 96Q30 101 23 97Q18 99 12 95Q14 114 25 126L20 125Q26 142 43 147L38 150Q55 162 84 154Z"/>
           </g>
         </g>
         <path d="M100 116Q80 139 79 158L75 154Q71 167 77 179L72 177Q70 194 92 194Q135 200 186 194L192 152Q184 121 163 113Z"/>
@@ -574,8 +574,9 @@
       <svg class="snow-family" viewBox="0 0 400 180" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <defs>
           <linearGradient id="maker-fur" href="#coat-fur" gradientUnits="userSpaceOnUse" x1="-28" y1="-65" x2="14" y2="-6"/>
+          <path id="snow-right-twig" d="M38-47L51-57M46-53L55-51" fill="none" stroke="#855d41" stroke-width="4.5"/>
           <g id="snow-base">
-            <path d="M-33-43L-53-64M-45-56L-55-55M-46-57L-45-67M33-43L51-57M46-53L55-51" fill="none" stroke="#855d41" stroke-width="4.5"/>
+            <path d="M-33-43L-53-64M-45-56L-55-55M-46-57L-45-67" fill="none" stroke="#855d41" stroke-width="4.5"/>
             <path d="M-40-31C-40-53-23-75 0-75S40-53 40-31Q40 0 0 0T-40-31Z" fill="url(#packed-snow)" stroke="#315677" stroke-width="3.5"/>
             <g fill="#29435b"><circle cy="-42" r="4.5"/><circle cy="-24" r="4.5"/></g>
           </g>
@@ -622,6 +623,7 @@
           </g>
         </g>
         <g class="snow-friend" transform="translate(55 166)" color="#3e9cf4">
+          <use href="#snow-right-twig"/>
           <use href="#snow-base"/>
           <g transform="translate(0 -94)">
             <circle r="32" fill="url(#packed-snow)" stroke="#315677" stroke-width="3.5"/>
@@ -629,6 +631,7 @@
           </g>
         </g>
         <g class="snow-friend" transform="translate(137 168) scale(.71)" color="#40cead">
+          <use href="#snow-right-twig"/>
           <use href="#snow-base"/>
           <g transform="translate(0 -94)">
             <circle r="32" fill="url(#packed-snow)" stroke="#315677" stroke-width="3.5"/>
@@ -651,6 +654,8 @@
         </g>
         <use class="maker-paw" href="#gripping-paw" transform="translate(287 146) scale(.68)"/>
         <use class="maker-paw" href="#gripping-paw" transform="translate(373 146) scale(.68)"/>
+        <!-- Abom reaches behind the last snowman's twig. -->
+        <use class="maker-twig" href="#snow-right-twig" transform="translate(215 166) scale(.91)"/>
         <use href="#snowdrift" x="11" y="165"/><use href="#snowdrift" x="79" y="168"/>
         <use href="#snowdrift" x="181" y="167"/><use href="#snowdrift" x="232" y="164"/>
       </svg>
