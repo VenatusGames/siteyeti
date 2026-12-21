@@ -74,12 +74,33 @@ textarea.name{font-size:16px;color:var(--navy);font-weight:600}
 input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:none;margin:0}
 input[type=number]{appearance:textfield}
 .row output{font-weight:600;padding-top:5px;overflow-wrap:anywhere}
+.item-flags,.item-flags label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.item-flags{gap:12px;margin:5px 12px 0 0}
+.item-flags input.free{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+.item-flags select{border:1px solid var(--line);padding:4px;color:var(--ink)}
+#clientPicker{display:flex;align-items:center;gap:12px;margin:0 0 16px;font-weight:600}
+#clientSelect{padding:9px;background:white;border:1px solid var(--line);max-width:68%}
+#payment{color:#116595;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+small.cycle{display:block;padding:4px 12px;font-size:12px;color:var(--muted)}
+body:not(.proposal) .scope,.is-free .discount{display:none}
+.is-free .rate{visibility:hidden}
+.is-free output{color:#13735f}
+.proposal h1{font-size:clamp(28px,6.6vw,48px)}
+@media print{
+ .item-flags label,#clientPicker{display:none}
+ .proposal .item-flags{font-weight:600;color:#0969b2}
+}
 .icon{background:none;border:0;min-height:32px;width:32px;padding:0;color:#8197a8}
 .remove{margin-left:10px}
 .remove svg{width:16px}
 .remove:hover,.delete:hover{background:#fff1ee;color:#bd3630}
 .link{margin-top:12px;min-height:36px;background:#f2f9ff;color:var(--blue);border-color:#c5e2f8;padding:0 13px;gap:6px}
 .link:hover{background:#e5f4ff}
+#products{margin-left:5px}
+.save-product{min-height:26px;padding:2px 4px;background:none;border:0;font-size:13px;font-weight:500;color:var(--muted)}
+.save-product:hover{color:var(--blue);background:var(--ice)}
+.signed :is(.save-product,#products){display:none}
+@media print{.save-product,#products{display:none!important}}
 .discount{color:var(--blue);font-size:13px;gap:4px;min-height:27px;padding:2px 0;border:none;white-space:normal;text-align:left;overflow-wrap:anywhere;justify-content:flex-start}
 .discount svg{width:14px;height:14px}
 .discount.applied,#discountAmount,#discountPreview{color:#13735f}

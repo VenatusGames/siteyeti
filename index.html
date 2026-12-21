@@ -17,10 +17,40 @@
   <symbol id="action-arrow" viewBox="0 0 24 24">
     <path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
+  <g id="studio-head" stroke-linecap="round" stroke-linejoin="round" stroke="none">
+    <g stroke="#203955" stroke-width="5">
+      <g fill="url(#paw)">
+        <circle cx="21" cy="89" r="17"/><circle cx="159" cy="89" r="17"/>
+      </g>
+      <path d="M13 90Q14 81 23 86M167 90Q166 81 157 86" fill="none" stroke="#396789" stroke-width="3.6"/>
+      <path fill="url(#coat-fur)" d="M91 26Q89 19 80 14C75 10 83 10 90 12Q104 15 109 28
+        C118 25 137 30 130 34L124 36Q144 43 154 60Q158 67 148 63
+        Q161 76 163 93Q164 99 157 94Q164 112 158 125Q156 129 152 122
+        Q149 140 135 149Q131 151 132 144Q122 156 107 158Q103 159 105 154
+        Q90 165 75 154Q77 159 73 158Q58 156 48 144Q49 151 45 149
+        Q31 140 28 122Q24 129 22 125Q16 112 23 94Q16 99 17 93
+        Q19 76 32 63Q22 67 26 60Q37 42 57 36L50 33Q44 30 57 27Q74 22 91 26Z"/>
+    </g>
+    <path d="M31 116Q40 134 50 133Q64 148 76 145Q91 153 104 145Q118 148 130 133Q141 132 149 116Q146 133 132 140L130 138Q116 152 103 151Q90 159 77 151Q64 152 50 138L48 140Q34 133 31 116Z" fill="#e5d8c9"/>
+    <path fill="url(#face)" d="M35 102C35 79 52 62 72 65C80 66 83 69 90 69C97 69 100 66 108 65C128 62 145 79 145 102C145 126 121 141 90 141S35 126 35 102Z"/>
+    <path d="M60 49Q58 58 79 48Q83 55 96 45M106 48Q110 53 116 45" stroke="#d5c9bb" stroke-width="3.5" fill="none"/>
+    <g fill="#f6b5a7">
+      <ellipse cx="50" cy="116" rx="6.6" ry="4.6"/><ellipse cx="130" cy="116" rx="6.6" ry="4.6"/>
+    </g>
+    <path d="M80 104C82 113 98 113 100 104" fill="none" stroke="#192f41" stroke-width="4.2"/>
+  </g>
+  <g id="studio-eyes"><use href="#yeti-eye" x="58" y="100"/><use href="#yeti-eye" x="122" y="100"/></g>
 </svg>
 <a class="skip" href="#main">Skip to content</a>
 <header class="header wrap at-home">
   <nav class="glass" aria-label="Main navigation"><a href="#main" aria-current="location">Home</a><a href="#services">Services</a><a href="#process">Process</a><a href="#our-work">Our Work</a><a href="#contact">Contact</a></nav>
+  <a class="button glass client-login" href="dev/index.html">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="7.5" r="4"/>
+      <path d="M4.5 21v-1.5a7.5 5 0 0 1 15 0V21"/>
+    </svg>
+    <span>Client <span>Portal</span></span>
+  </a>
   <a class="button glass primary" href="#contact">Start a project <svg class="arrow arrow-right" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg></a>
 </header>
 <main id="main">
@@ -232,17 +262,54 @@
         <li><strong>Simple editing tools</strong> so you can update your own content.</li>
       </ul>
     </article>
-    <article class="card glass">
-      <span class="tile glass"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3" width="6.5" height="6.5" rx="1.8"/><rect x="15" y="14.5" width="6.5" height="6.5" rx="1.8"/><path d="M6 10v5a3 3 0 0 0 3 3h5m-2.5-3 3 3-3 3"/></svg></span>
-      <h3><button type="button" data-detail="tools" aria-haspopup="dialog">Workflow tools<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg></button></h3>
-      <ul>
-        <li><strong>Custom dashboards</strong> for your team’s tasks and deadlines.</li>
-        <li><strong>Less busywork</strong> with automated data entry and reminders.</li>
-        <li><strong>Smarter forms</strong> that catch missing details before submission.</li>
-        <li><strong>Automatic routing</strong> to send requests to the right person for approval.</li>
-        <li><strong>Custom analytics portals</strong> to track trends and download reports.</li>
-      </ul>
-    </article>
+    <div class="workflow">
+      <article class="card glass">
+        <span class="tile glass"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3" width="6.5" height="6.5" rx="1.8"/><rect x="15" y="14.5" width="6.5" height="6.5" rx="1.8"/><path d="M6 10v5a3 3 0 0 0 3 3h5m-2.5-3 3 3-3 3"/></svg></span>
+        <h3><button type="button" data-detail="tools" aria-haspopup="dialog">Workflow tools<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg></button></h3>
+        <ul>
+          <li><strong>Custom dashboards</strong> for your team’s tasks and deadlines.</li>
+          <li><strong>Less busywork</strong> with automated data entry and reminders.</li>
+          <li><strong>Smarter forms</strong> that catch missing details before submission.</li>
+          <li><strong>Automatic routing</strong> to send requests to the right person for approval.</li>
+          <li><strong>Custom analytics portals</strong> to track trends and download reports.</li>
+        </ul>
+      </article>
+      <svg class="builder-yeti" viewBox="0 0 210 186" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+        <defs>
+          <linearGradient id="helmet-gold" x2=".25" y2="1">
+            <stop stop-color="#fff080"/><stop offset=".48" stop-color="#ffcb36"/><stop offset="1" stop-color="#f69712"/>
+          </linearGradient>
+          <clipPath id="card-edge"><path d="M0 0H210V163H0Z"/></clipPath>
+          <g id="gripping-paw">
+            <path d="M-22 1C-20-13-7-18 4-16C20-14 26 1 19 10Q15 16 8 12Q2 20-6 14C-17 20-25 12-22 1Z" fill="url(#paw)" stroke="#203955" stroke-width="4.6"/>
+            <path d="M-6 14Q-9 7-6 1M8 12Q11 7 8 1" fill="none" stroke="#203955" stroke-width="3"/>
+            <path d="M-12-6Q-7-11 2-10" fill="none" stroke="#d8f9ff" stroke-width="3"/>
+          </g>
+        </defs>
+        <g clip-path="url(#card-edge)">
+          <g class="peek">
+            <g transform="translate(15 20) rotate(-6 90 110)">
+              <use href="#studio-head"/>
+              <use class="mascot-eyes" href="#studio-eyes"/>
+              <g stroke="#203955" stroke-width="5" fill="url(#helmet-gold)">
+                <path d="M20 58C21 22 48 1 90 1S159 22 160 58Z"/>
+                <path d="M34 43Q38 24 55 17" stroke="#fff4a0" stroke-width="6" fill="none"/>
+                <path d="M54 40L59 19M126 40L121 19" stroke="#d88712" stroke-width="5"/>
+                <path d="M71 42L74 4Q75-3 82-3H98Q105-3 106 4L109 42"/>
+                <path d="M81 28L83 5H96" stroke="#fff48a" stroke-width="4" fill="none"/>
+                <path d="M15 54C47 37 133 37 165 54C175 59 170 74 160 70C123 56 57 56 20 70C10 74 5 59 15 54Z"/>
+                <path d="M20 58Q52 45 100 46" stroke="#fff4ae" stroke-width="3.5" fill="none"/>
+              </g>
+            </g>
+          </g>
+        </g>
+        <use href="#gripping-paw" x="39" y="162"/>
+        <use href="#gripping-paw" x="171" y="162"/>
+      </svg>
+      <button type="button" class="scene-replay glass circle" aria-label="Replay the hard-hat peek" title="Replay the hard-hat peek">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9a7.5 7.5 0 1 1-.5 5M5 4v5h5"/></svg>
+      </button>
+    </div>
   </div>
 </section>
 <section class="process wrap" id="process" aria-labelledby="process-heading">
@@ -346,6 +413,59 @@
         <span class="product-status">In progress</span>
       </div>
     </article>
+    <article class="product glass">
+      <div class="preview"><img src="assets/orbital-drums.webp" alt="Orbital Drumline development preview showing the homepage, About Us, and Gallery" width="1200" height="4114" loading="lazy" decoding="async"></div>
+      <div class="product-info">
+        <h3>Orbital Drumline</h3>
+        <span class="product-status">In progress</span>
+      </div>
+    </article>
+    <svg class="snow-push" viewBox="0 0 360 208" aria-hidden="true" stroke="#203955" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+      <defs>
+        <radialGradient id="packed-snow" cx=".34" cy=".26" r=".78">
+          <stop stop-color="white"/><stop offset=".5" stop-color="#f5fcff"/><stop offset=".82" stop-color="#ceedff"/><stop offset="1" stop-color="#99cff1"/>
+        </radialGradient>
+        <g id="pushing-boot" transform="scale(-.72 .72) translate(-26 0)">
+          <use href="#blue-foot"/><use href="#toe-lines"/>
+        </g>
+      </defs>
+      <g class="rolling">
+        <ellipse cx="174" cy="197" rx="167" ry="7" fill="url(#ground)" stroke="none"/>
+        <use href="#snowdrift" x="297" y="196"/>
+        <g fill="url(#coat-fur)">
+          <g class="snow-step" transform="translate(18 0)">
+            <use href="#pushing-boot" transform="translate(249 196)"/>
+            <path d="M251 146L239 178Q249 187 261 184L279 153Z"/>
+          </g>
+          <g class="snow-step" transform="translate(18 0)">
+            <use href="#pushing-boot" transform="translate(306 196)"/>
+            <path d="M262 155L294 185Q308 186 316 177L291 142Z"/>
+          </g>
+          <g class="snow-effort">
+            <path d="M267 107Q245 97 228 98L231 94Q214 91 192 93L192 114Q215 124 234 119L232 123Q250 128 267 120Z"/>
+            <g transform="translate(18 0)">
+              <path d="M238 103Q217 127 231 152L226 151Q230 167 251 170Q259 176 276 169L274 174Q296 170 301 151Q305 157 306 151Q310 115 281 103Z"/>
+              <path d="M266 156Q268 163 277 155Q282 160 287 151" stroke="#dbcab9" fill="none" stroke-width="2.7"/>
+            </g>
+            <path d="M275 126Q264 121 250 126L252 122Q235 121 224 129L224 125Q213 125 200 131L197 147Q212 154 226 152L224 156Q237 160 252 155Q275 155 282 142"/>
+            <path d="M251 147Q265 149 272 140" stroke="#dfd0be" stroke-width="2.5" fill="none"/>
+            <g class="push-head">
+              <g transform="translate(211 22) scale(.68) rotate(10 90 100)">
+                <use href="#studio-head"/><use class="mascot-eyes" href="#studio-eyes"/>
+              </g>
+            </g>
+          </g>
+        </g>
+        <circle cx="100" cy="102" r="94" fill="url(#packed-snow)" stroke="#386687" stroke-width="4"/>
+        <use href="#snowdrift" x="19" y="196"/>
+        <use href="#snowdrift" x="130" y="196"/>
+        <use href="#gripping-paw" transform="translate(194 103) rotate(86) scale(.68)"/>
+        <use href="#gripping-paw" transform="translate(188 138) rotate(109) scale(.82)"/>
+      </g>
+    </svg>
+    <button type="button" class="scene-replay glass circle" aria-label="Replay the snowball push" title="Replay the snowball push">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9a7.5 7.5 0 1 1-.5 5M5 4v5h5"/></svg>
+    </button>
   </div>
 </section>
 <section id="contact" class="contact-section wrap" aria-labelledby="contact-title">

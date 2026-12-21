@@ -233,3 +233,63 @@ for (const product of document.querySelectorAll('.product')) {
     if (!entry.isIntersecting) reset();
   }).observe(frame);
 }
+
+// Roll in with alternate planted steps. Both shoulders move with the torso.
+function pushSnowball(scene, reduced) {
+  const group = scene.querySelector('.rolling');
+  const body = scene.querySelector('.snow-effort');
+  const head = scene.querySelector('.push-head');
+  const legs = [...scene.querySelectorAll('.snow-step')];
+  const box = scene.getBoundingClientRect();
+  const space = (document.documentElement.clientWidth - box.right) * 360 / box.width;
+  const steps = box.width > 180 && space >= 148 ? 4 : 2;
+  const stride = Math.min(44, Math.max(0, space - 4) / steps);
+  const start = performance.now();
+  let frame;
+  function draw(now) {
+    const time = Math.min(1, (now - start) / (steps * 500));
+    const progress = reduced.matches ? 1 : time * time * (3 - 2 * time);
+    const phase = progress * steps;
+    const remaining = (steps - phase) * stride;
+    const lift = Math.sin(Math.PI * (phase % 1));
+    const lean = Math.sin(Math.PI * progress);
+    group.setAttribute('transform', `translate(${remaining} 0)`);
+    body.setAttribute('transform', `rotate(${1.6 * lean - 2.5 * lift} 194 103)`);
+    head.setAttribute('transform', `rotate(${5 * lean - 3 * lift} 275 113)`);
+
+    const travel = stride * (1 - Math.abs(1 - phase % 2));
+    legs.forEach((leg, i) => {
+      const raised = Math.floor(phase) % 2 !== i;
+      const x = i ? 306 - travel : 249 + travel;
+      const y = raised ? 196 - lift * 12 : 196;
+      leg.firstElementChild.setAttribute('transform', `translate(${x} ${y}) rotate(${raised ? -lift * 12 : 0})`);
+      leg.lastElementChild.setAttribute('d', i
+        ? `M262 155L${x-12} ${y-11}q14 1 22-8L291 142Z`
+        : `M251 146L${x-10} ${y-18}q10 9 22 6L279 153Z`);
+    });
+    if (progress < 1) frame = requestAnimationFrame(draw);
+    else scene.classList.add('resting');
+  }
+  draw(start);
+  return () => cancelAnimationFrame(frame);
+}
+
+const mascotMotion = matchMedia('(prefers-reduced-motion: reduce)');
+for (const scene of document.querySelectorAll('.builder-yeti,.snow-push')) {
+  const replay = scene.parentElement.querySelector('.scene-replay');
+  let stop;
+  function play() {
+    stop?.();
+    scene.classList.remove('arriving', 'resting');
+    void scene.getBoundingClientRect();
+    scene.classList.add('arriving');
+    if (scene.matches('.snow-push')) stop = pushSnowball(scene, mascotMotion);
+  }
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    if (!mascotMotion.matches) play();
+  }, {rootMargin:'0px 0px 24px 0px'});
+  observer.observe(scene);
+  replay.addEventListener('click', play);
+}
