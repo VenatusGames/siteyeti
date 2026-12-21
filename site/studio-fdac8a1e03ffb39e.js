@@ -274,15 +274,15 @@ function pushSnowball(scene, reduced) {
   return () => cancelAnimationFrame(frame);
 }
 
-// The first two snowmen stay put. The paws follow the last head until it lands.
+// Carry a finished head to the third snowman. Abom steps in and out;
+// the elbow is the intersection of two equal-length arm segments.
 function buildSnowFamily(scene, reduced) {
-  const body = scene.querySelector('.maker-body');
-  const face = scene.querySelector('.maker-head');
+  const maker = scene.querySelector('.snow-maker');
+  const body = maker.querySelector('.maker-body');
+  const face = maker.querySelector('.maker-head');
+  const feet = maker.querySelectorAll('.maker-boot');
   const snowball = scene.querySelector('.last-head');
-  const trim = snowball.lastElementChild;
-  const hat = trim.lastElementChild;
-  const leg = scene.querySelector('.maker-leg');
-  const sleeves = scene.querySelectorAll('.far-sleeve,.near-sleeve');
+  const sleeves = maker.querySelectorAll('.maker-arm');
   const paws = scene.querySelectorAll('.maker-paw');
   const smooth = (t, a, b) => {
     const u = Math.max(0, Math.min(1, (t-a)/(b-a)));
@@ -291,38 +291,45 @@ function buildSnowFamily(scene, reduced) {
   const start = performance.now();
   let frame;
   function draw(now) {
-    const t = reduced.matches ? 1 : Math.min(1, Math.max(0, now-start)/3200);
-    const lift = smooth(t,.12,.57);
-    const settle = smooth(t,.57,.66);
-    const release = smooth(t,.65,.88);
-    const dress = smooth(t,.74,.94);
-    const bounce = Math.sin(Math.PI*smooth(t,.84,1));
-    const lean = (1-release);
-    const dx = -(10 + 13*lift) * lean;
-    const dy = (7-9*lift+3*settle)*lean - 3*bounce;
-    const x = 272-57*lift;
-    const y = 131-71*lift+20.46*settle;
-
-    leg.setAttribute('d', `M${dx}-28L8-12Q23-3 34-12L${27+dx}-39Z`);
-    body.setAttribute('transform', `translate(${dx} ${dy})`);
-    face.setAttribute('transform', `rotate(${-8*lean+5*lift*lean+3*bounce} 0 -65)`);
+    const t = reduced.matches ? 1 : Math.min(1, Math.max(0, now-start)/3400);
+    const reach = smooth(t,.2,.54);
+    const settle = smooth(t,.54,.66);
+    const release = smooth(t,.68,.91);
+    const lift = smooth(t,.08,.49);
+    const carry = 1-release;
+    const bounce = Math.sin(Math.PI*smooth(t,.87,1));
+    const travel = reach*carry;
+    const step = Math.sin(Math.PI*travel);
+    const x = 278-63*reach;
+    const y = 129-60*lift+11.46*settle;
+    const mx = x + 52 + 11*lift + 52*release;
+    const my = 166 + (4-9*lift)*carry - 3*step - 3*bounce;
+    maker.setAttribute('transform', `translate(${mx} 166)`);
+    body.setAttribute('transform', `translate(0 ${my-166})`);
+    face.setAttribute('transform', `rotate(${14*lift*carry+4*bounce} 0 -60)`);
     snowball.setAttribute('transform', `translate(${(x-215)/.91} ${(y-166)/.91})`);
-    trim.setAttribute('opacity',smooth(t,.68,.76));
-    hat.setAttribute('transform', `translate(0 ${-18*(1-dress)+3*Math.sin(Math.PI*dress)}) rotate(8)`);
 
-    // Sleeve outlines start inside the coat, with the far shoulder behind it.
-    sleeves.forEach((sleeve, i) => {
+    feet.forEach((foot,i) => {
+      const swing = Math.sin(Math.PI*2*travel)*(i ? 1 : -1);
+      const up = (t < .68 ? swing : -swing);
+      foot.setAttribute('transform', `translate(${(i?21:-21)+8*swing} ${-Math.max(0,up)*6}) scale(${i?-1:1} 1)`);
+    });
+
+    sleeves.forEach((arm,i) => {
       const side = i ? 1 : -1;
-      const sx = side*(i ? 24-14*lean : 26), sy = -48;
-      const wx = (x+(i ? 11 : 26)-330-dx)*lean + side*41*release;
-      const wy = (y+(i ? 23 : -5)-166-dy)*lean - 30*release;
-      const length = Math.hypot(wx-sx,wy-sy) || 1;
-      const nx = (wy-sy)/length, ny = (sx-wx)/length;
-      const edge = (px,py,r) => [px+r*nx,py+r*ny].join(' ');
-      const cx = (sx+wx)/2 + side*9, cy = (sy+wy)/2 + 2 + 13*lean;
-      sleeve.setAttribute('d', `M${edge(sx,sy,12)} Q${edge(cx,cy,12)} ${edge(wx,wy,9)}
-        L${edge(wx,wy,-9)} Q${edge(cx,cy,-12)} ${edge(sx,sy,-12)}`);
-      paws[i].setAttribute('transform', `translate(${330+dx+wx} ${166+dy+wy}) rotate(${lean*(i?125:58)}) scale(.67)`);
+      const sx = i ? 5+19*release : -24;
+      const sy = -57;
+      const wx = (x+(i?28:12)-mx)*carry + side*43*release;
+      const wy = (y+(i?5:23)-my)*carry - 20*release;
+      const dx = wx-sx, dy = wy-sy;
+      const length = Math.hypot(dx,dy);
+      const bend = side*Math.sqrt(Math.max(0,27*27-length*length/4))/length;
+      const ex = (sx+wx)/2 + dy*bend;
+      const ey = (sy+wy)/2 - dx*bend;
+      const path = `M${sx} ${sy}Q${ex} ${ey} ${wx} ${wy}`;
+      arm.firstElementChild.setAttribute('d',path);
+      arm.lastElementChild.setAttribute('d',path);
+      paws[i].setAttribute('transform', `translate(${mx+wx} ${my+wy}) rotate(${carry*(i?92:135)}) scale(.68)`);
     });
     if (t < 1) frame = requestAnimationFrame(draw);
     else scene.classList.add('resting');

@@ -9,8 +9,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/yeti-face-32-641804bddcbe3925.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/yeti-face-8672691ef0f99797.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/yeti-touch-c325fe7985b8f304.png">
-  <link rel="stylesheet" href="style-befa6d81fccaa62e.css">
-  <script defer src="studio-2ab0c0b0190f4f6a.js"></script><script defer src="entrance-31ea7b92e9ae0f58.js"></script><script defer src="glass-e706fdd68da9f0cc.js"></script><script defer src="assets/glass-controls-9035e380c184bf92.js"></script>
+  <link rel="stylesheet" href="style-9af18e993713dc6c.css">
+  <script defer src="studio-fdac8a1e03ffb39e.js"></script><script defer src="entrance-31ea7b92e9ae0f58.js"></script><script defer src="glass-e706fdd68da9f0cc.js"></script><script defer src="assets/glass-controls-9035e380c184bf92.js"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -280,8 +280,10 @@
           </linearGradient>
           <clipPath id="card-edge"><path d="M0 0H210V163H0Z"/></clipPath>
           <g id="gripping-paw">
-            <path d="M-22 1C-20-13-7-18 4-16C20-14 26 1 19 10Q15 16 8 12Q2 20-6 14C-17 20-25 12-22 1Z" fill="url(#paw)" stroke="#203955" stroke-width="4.6"/>
-            <path d="M-6 14Q-9 7-6 1M8 12Q11 7 8 1" fill="none" stroke="#203955" stroke-width="3"/>
+            <g id="paw-shape">
+              <path d="M-22 1C-20-13-7-18 4-16C20-14 26 1 19 10Q15 16 8 12Q2 20-6 14C-17 20-25 12-22 1Z" fill="url(#paw)" stroke="#203955" stroke-width="4.6"/>
+              <path d="M-6 14Q-9 7-6 1M8 12Q11 7 8 1" fill="none" stroke="#203955" stroke-width="3"/>
+            </g>
             <path d="M-12-6Q-7-11 2-10" fill="none" stroke="#d8f9ff" stroke-width="3"/>
           </g>
         </defs>
@@ -530,21 +532,24 @@
       <h2 id="about-title">About us<span>.</span></h2>
       <p><strong>siteYeti</strong> by VGDev was created by</p>
     </div>
-    <svg class="abom" viewBox="0 0 212 188" role="img" aria-label="Abom waving, wearing a small Hello, my name is Abom badge" stroke-linejoin="round" stroke-linecap="round">
-      <ellipse cx="113" cy="179" rx="88" ry="6" fill="url(#ground)"/>
-      <g stroke="#203955" stroke-width="4" fill="url(#coat-fur)">
+    <svg class="abom" viewBox="0 0 240 204" role="img" aria-label="Abom waving, wearing a small Hello, my name is Abom badge" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="137" cy="194" rx="78" ry="6" fill="url(#ground)"/>
+      <g stroke="#203955" stroke-width="4.4" fill="url(#coat-fur)">
         <g class="wave">
-          <path d="M80 118Q53 123 45 99L42 103L37 89Q16 86 13 100Q10 124 24 140L18 140Q24 158 60 160L79 153Z"/>
-          <use href="#gripping-paw" transform="translate(24 90) rotate(151) scale(.88)"/>
+          <g class="wave-hand">
+            <use href="#paw-shape" transform="translate(29 84) rotate(-6) scale(1.06 -1.18)"/>
+            <path d="M13 81Q11 74 16 73" fill="none" stroke="#d8f9ff" stroke-width="2.7"/>
+          </g>
+          <path d="M103 138Q73 144 58 118L55 122Q48 111 47 95Q40 99 35 96Q30 101 23 97Q18 99 12 95Q11 116 22 135L16 132Q21 152 39 162L32 163Q55 183 93 174Z"/>
         </g>
-        <path d="M64 106Q45 121 50 147L45 144Q41 156 48 167L44 166Q43 174 52 177Q110 184 174 177L177 150Q185 126 158 107Z"/>
-        <path d="M160 114Q181 116 193 140L187 138Q200 157 192 173Q187 180 166 177Q168 156 158 147"/>
-        <path d="M122 151Q124 158 134 150Q141 154 144 146" stroke="#d7cabb" stroke-width="3" fill="none"/>
+        <path d="M100 116Q80 139 79 158L75 154Q71 167 77 179L72 177Q70 194 92 194Q135 200 186 194L192 152Q184 121 163 113Z"/>
+        <path d="M178 132Q202 136 208 161L203 157Q214 176 203 190Q199 196 185 194Q188 180 179 167"/>
+        <path d="M94 167Q100 175 107 167Q113 172 117 164" stroke="#d7cabb" stroke-width="3.6" fill="none"/>
       </g>
-      <g transform="translate(44 -4) scale(.78) rotate(5 90 100)">
+      <g transform="translate(54 -6) scale(.94) rotate(5 90 100)">
         <use href="#studio-head"/><use class="mascot-eyes" href="#studio-eyes"/>
       </g>
-      <g transform="translate(55 128) rotate(-7 31 20)">
+      <g transform="translate(123 151) rotate(4 22 14) scale(.70)">
         <rect width="63" height="41" rx="5" fill="white" stroke="#174b76" stroke-width="2.4"/>
         <path d="M1 5Q1 1 5 1H58Q62 1 62 5V19H1Z" fill="#176bcc"/>
         <g text-anchor="middle" font-family="Fredoka, sans-serif" fill="white">
@@ -556,9 +561,9 @@
     </svg>
   </div>
   <div class="team">
-    <figure><div><img src="assets/team-jack-1996205241401c85.webp" width="860" height="1290" loading="lazy" alt="Jack holding his dog upside down"></div><figcaption>Jack</figcaption></figure>
-    <figure><div><img src="assets/team-gavin-679b8c94d33c6386.webp" width="819" height="1024" loading="lazy" alt="Gavin wearing a blue shirt and black jacket"></div><figcaption>Gavin</figcaption></figure>
-    <figure><div><img src="assets/team-steve-427c2656b37b6080.webp" width="653" height="871" loading="lazy" alt="Steve waving at a museum"></div><figcaption>Steve</figcaption></figure>
+    <figure><div><img draggable="false" src="assets/team-jack-1996205241401c85.webp" width="860" height="1290" loading="lazy" alt="Jack holding his dog upside down"></div><figcaption>Jack</figcaption></figure>
+    <figure><div><img draggable="false" src="assets/team-gavin-679b8c94d33c6386.webp" width="819" height="1024" loading="lazy" alt="Gavin wearing a blue shirt and black jacket"></div><figcaption>Gavin</figcaption></figure>
+    <figure><div><img draggable="false" src="assets/team-steve-427c2656b37b6080.webp" width="653" height="871" loading="lazy" alt="Steve waving at a museum"></div><figcaption>Steve</figcaption></figure>
   </div>
   <div class="about-message">
     <p>When you’re working with us, you’re working with <strong>REAL</strong> people who treat <strong>YOU</strong> like a real person.</p>
@@ -594,14 +599,20 @@
         </defs>
         <ellipse cx="199" cy="166" rx="194" ry="8" fill="url(#ground)"/>
         <g class="snow-maker" transform="translate(330 166)" stroke="#203955" stroke-width="3.2" fill="url(#coat-fur)">
-          <use href="#pushing-boot" transform="translate(-21 0)"/>
-          <use href="#pushing-boot" transform="translate(21 0) scale(-1 1)"/>
-          <path class="maker-leg" d="M0-28L8-12Q23-3 34-12L27-39Z"/>
+          <use class="maker-boot" href="#pushing-boot" transform="translate(-21 0)"/>
+          <use class="maker-boot" href="#pushing-boot" transform="translate(21 0) scale(-1 1)"/>
+          <path d="M-30-32L-29-13Q-21-8-9-11L0-25L9-11Q21-8 29-13L30-32Z"/>
           <g class="maker-body" fill="url(#maker-fur)">
-            <path class="far-sleeve" d="M-19-64Q-53-62-50-30L-31-30Q-31-40-19-42Z"/>
-            <path d="M-26-72Q-40-64-36-45L-39-47Q-44-35-38-27L-41-29Q-42-9-18-10L-20-7Q-9-6 0-12Q20-6 30-11L28-14Q44-19 36-46L39-44Q42-72 23-76Z"/>
+            <g class="maker-arm" fill="none">
+              <path d="M-24-57Q-49-46-43-20" stroke-width="23"/>
+              <path d="M-24-57Q-49-46-43-20" stroke="#fff9ef" stroke-width="16.6"/>
+            </g>
+            <path d="M-27-72Q-45-65-40-47L-43-49Q-43-39-36-32L-39-33Q-36-16-22-12L-24-9Q-13-8 0-12Q13-8 24-9L22-12Q36-16 39-33L36-32Q43-39 43-49L40-47Q45-65 27-72Z"/>
             <path d="M-13-26Q-9-19-2-25Q4-20 10-30" stroke="#d6c8ba" fill="none" stroke-width="2.6"/>
-            <path class="near-sleeve" d="M23-65Q52-58 50-30L31-30Q31-42 21-44"/>
+            <g class="maker-arm" fill="none">
+              <path d="M24-57Q49-46 43-20" stroke-width="23"/>
+              <path d="M24-57Q49-46 43-20" stroke="#fff9ef" stroke-width="16.6"/>
+            </g>
             <g class="maker-head">
               <g transform="translate(-62 -157) scale(.66) rotate(-7 90 100)">
                 <use href="#studio-head"/><use class="mascot-eyes" href="#studio-eyes"/>
@@ -633,11 +644,12 @@
           <use href="#snow-base"/>
           <g class="last-head" transform="translate(0 -94)">
             <circle r="32" fill="url(#packed-snow)" stroke="#315677" stroke-width="3.5"/>
-            <g><use href="#snow-smile"/><use href="#winter-scarf"/><use href="#winter-hat" transform="rotate(8)"/></g>
+            <use href="#snow-smile"/><use href="#winter-hat" transform="rotate(8)"/>
           </g>
+          <use href="#winter-scarf" transform="translate(0 -94)"/>
         </g>
-        <use class="maker-paw" href="#gripping-paw" transform="translate(289 136) scale(.67)"/>
-        <use class="maker-paw" href="#gripping-paw" transform="translate(371 136) scale(.67)"/>
+        <use class="maker-paw" href="#gripping-paw" transform="translate(287 146) scale(.68)"/>
+        <use class="maker-paw" href="#gripping-paw" transform="translate(373 146) scale(.68)"/>
         <use href="#snowdrift" x="11" y="165"/><use href="#snowdrift" x="79" y="168"/>
         <use href="#snowdrift" x="181" y="167"/><use href="#snowdrift" x="232" y="164"/>
       </svg>

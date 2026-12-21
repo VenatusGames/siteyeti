@@ -911,10 +911,10 @@ nav a { font-size:clamp(12px,3.4vw,15px); }
 }
 .team figure:nth-child(2) { --tint:#c8f5eb; }
 .team figure:nth-child(3) { --tint:#e6dcff; }
-.team figure div { overflow:hidden; border-radius:18px; aspect-ratio:.86; }
-.team img { width:100%; height:100%; display:block; object-fit:cover; object-position:50% 25%; }
+.team figure div { overflow:hidden; border-radius:18px; aspect-ratio:1; }
+.team img { user-select:none; -webkit-user-drag:none; width:100%; height:100%; display:block; object-fit:cover; object-position:50% 17%; }
 .team figure:nth-child(2) img { object-position:50% 5%; }
-.team figure:nth-child(3) img { transform:scale(1.52); transform-origin:84% 50%; }
+.team figure:nth-child(3) img { transform:scale(1.47); transform-origin:84% 53%; }
 .team figcaption { text-align:center; padding:9px 0 11px; font:600 clamp(22px,3svh,29px)/1 Fredoka,sans-serif; }
 .about-message { text-align:center; text-wrap:balance; }
 .about-message p:first-child { font:500 clamp(19px,2.7svh,27px)/1.25 Fredoka,sans-serif; }
@@ -930,7 +930,7 @@ nav a { font-size:clamp(12px,3.4vw,15px); }
   .about-intro p { margin-top:8px; font-size:clamp(15px,3.9vw,18px); text-wrap:balance; line-height:1.35; }
   .team { gap:clamp(6px,2vw,14px); }
   .team figure { padding:4px 4px 0; border-radius:16px; }
-  .team figure div { border-radius:12px; aspect-ratio:.77; }
+  .team figure div { border-radius:12px; }
   .team figcaption { font-size:clamp(17px,4.6vw,22px); padding-block:8px; }
   .about-message p:first-child { font-size:clamp(18px,4.9vw,22px); }
   .family-scene { width:min(73%,300px); }
@@ -938,11 +938,30 @@ nav a { font-size:clamp(12px,3.4vw,15px); }
 }
 @media(max-height:520px) and (orientation:landscape) {
   .about { max-width:600px; }
-  .team figure div { aspect-ratio:1; }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .team figure { transition:translate .32s var(--spring),box-shadow .32s; }
+  .team img { transition:scale .55s cubic-bezier(.2,.7,.25,1); }
+  .team figure:hover {
+    translate:0 -5px;
+    box-shadow:inset 0 2px 3px white,inset 0 -5px 12px #2578b718,0 18px 28px -12px #175e9460,0 1px 2px #296d9926;
+  }
+  .team figure:hover img { scale:1.055; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .abom .wave { transform-origin:64px 135px; }
-  .abom.arriving .wave { animation:wave-hello .52s ease-in-out .2s 3; }
+  .abom .wave { transform-origin:89px 155px; }
+  .abom .wave-hand { transform-origin:30px 101px; }
+  .abom.arriving .wave { animation:wave-hello 3s ease-in-out infinite; }
+  .abom.arriving .wave-hand { animation:wave-wrist 3s ease-in-out infinite; }
   .snow-family.resting .maker-head { transform-origin:0 -60px; animation:quiet-nod 4.8s ease-in-out infinite; }
-  @keyframes wave-hello { 50% { rotate:-14deg; } }
+  @keyframes wave-hello {
+    0%,54%,100% { rotate:0deg; }
+    10%,32% { rotate:-10deg; }
+    21%,43% { rotate:0deg; }
+  }
+  @keyframes wave-wrist {
+    0%,58%,100% { rotate:0deg; }
+    13%,35% { rotate:-13deg; }
+    24%,46% { rotate:1deg; }
+  }
 }
