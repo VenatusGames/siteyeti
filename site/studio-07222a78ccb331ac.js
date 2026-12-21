@@ -284,6 +284,10 @@ function buildSnowFamily(scene, reduced) {
   const snowball = scene.querySelector('.last-head');
   const sleeves = maker.querySelectorAll('.maker-arm');
   const paws = scene.querySelectorAll('.maker-paw');
+  const twig = scene.querySelector('.maker-twig');
+  // Carry the head in front of the twig, then withdraw both paws behind it.
+  snowball.parentElement.before(twig);
+  let twigInFront = false;
   const smooth = (t, a, b) => {
     const u = Math.max(0, Math.min(1, (t-a)/(b-a)));
     return u*u*(3-2*u);
@@ -295,6 +299,10 @@ function buildSnowFamily(scene, reduced) {
     const reach = smooth(t,.2,.54);
     const settle = smooth(t,.54,.66);
     const release = smooth(t,.68,.91);
+    if (!twigInFront && release > 0) {
+      paws[1].after(twig);
+      twigInFront = true;
+    }
     const lift = smooth(t,.08,.49);
     const carry = 1-release;
     const bounce = Math.sin(Math.PI*smooth(t,.87,1));
