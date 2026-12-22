@@ -3,7 +3,7 @@ run-name: '${{ github.ref_name }}: ${{ github.event.head_commit.message || githu
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, demo, main]
   workflow_dispatch:
 
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/demo'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -152,7 +152,7 @@ jobs:
               summary.push('', env.PUBLISHED === 'true' ? '#### Published revisions' : '#### Candidate revisions');
               const revisions = JSON.parse(readFileSync(metadata, 'utf8'));
               for (const [branch, revision] of Object.entries(revisions)) {
-                const url = branch === 'main' ? 'https://siteyeti.dev/' : 'https://siteyeti.dev/dev/';
+                const url = branch === 'main' ? 'https://siteyeti.dev/' : `https://siteyeti.dev/${branch}/`;
                 const subject = revision.subject.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
                 summary.push(`- [${branch}](${url}) at ${revision.sha} <code>${subject}</code>`);
               }
