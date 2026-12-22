@@ -66,6 +66,7 @@
     <section aria-label="Line items">
       <div class="grid headings"><span>Item &amp; description</span><span>Qty</span><span>Rate</span><span>Amount</span></div>
       <div id="items"></div>
+      <div id="order-status" role="status"></div>
       <button class="link" id="add"><svg><use href="#plus"/></svg>Add item</button>
       <button class="link" id="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Add products</button>
     </section>
@@ -93,6 +94,9 @@
 <template id="line">
   <div class="grid row">
     <div>
+      <button type="button" class="grip" aria-label="Reorder item" aria-keyshortcuts="ArrowUp ArrowDown" title="Drag to reorder or use the up and down keys">
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:4"><path d="M8 5h0m8 0h0M8 12h0m8 0h0M8 19h0m8 0h0"/></svg>
+      </button>
       <textarea class="name" rows="1" data-key="name" placeholder="Item name" aria-label="Item name"></textarea>
       <textarea rows="1" data-key="description" placeholder="Add a description" aria-label="Item description"></textarea>
       <div class="item-flags">

@@ -92,6 +92,9 @@ function calculate() {
   all(".row").forEach((row,i) => {
     $(".rate span",row).textContent = symbol;
     const item=current.items[i];
+    const grip=$(".grip",row);
+    grip.disabled=current.items.length<2||document.body.classList.contains("signed");
+    grip.setAttribute("aria-label","Reorder "+(item.name||"item")+", position "+(i+1)+" of "+current.items.length);
     row.classList.toggle("is-free",!!item.free);
     $(".rate input",row).disabled=!!item.free || document.body.classList.contains("signed");
     $("output",row).textContent = item.free ? "Free" : format(lines[i].net);
@@ -157,6 +160,96 @@ function resizeField(el) {
   }
 }
 function fitAll() { all("textarea,.number input").forEach(resizeField); }
+const items=$("#items");
+function moveRow(row,to){
+  const from=[...items.children].indexOf(row);
+  if(from<0||from===to||!items.children[to]||document.body.classList.contains("signed"))return;
+  const [item]=current.items.splice(from,1);
+  current.items.splice(to,0,item);
+  items.insertBefore(row,items.children[to+(from<to?1:0)]||null);
+  calculate();
+  persist();
+  $(".grip",row).focus({preventScroll:true});
+  $("#order-status").textContent=(item.name||"Item")+" moved to position "+(to+1)+" of "+current.items.length;
+}
+
+// Only move the real inputs on drop. Until then the original order stays intact,
+// so cancelling a touch or pressing Escape does not modify the document.
+let dragging=false;
+items.addEventListener("pointerdown",event=>{
+  const grip=event.target.closest(".grip");
+  if(!grip||grip.disabled||dragging||event.button!==0||!event.isPrimary)return;
+  const row=grip.closest(".row");
+  const rows=[...items.children];
+  const from=rows.indexOf(row);
+  const bounds=rows.map(el=>el.getBoundingClientRect());
+  const start=event.pageY;
+  const id=event.pointerId;
+  const top=$(".toolbar").getBoundingClientRect().bottom;
+  let y=event.clientY,to=from,frame;
+  grip.setPointerCapture(id);
+  dragging=true;
+  const listeners=new AbortController();
+  const on=(el,type,fn)=>el.addEventListener(type,fn,{signal:listeners.signal});
+  function preview(){
+    const dy=y+window.scrollY-start;
+    if(!row.classList.contains("dragging")){
+      if(Math.abs(dy)<4)return;
+      items.classList.add("sorting");
+      row.classList.add("dragging");
+    }
+    const {top,bottom,height}=bounds[from];
+    row.style.transform="translateY("+Math.max(bounds[0].top-top,Math.min(bounds.at(-1).bottom-bottom,dy))+"px)";
+    let target=from;
+    while(dy<0&&target>0&&top+dy<bounds[target-1].top+bounds[target-1].height/2)target--;
+    while(dy>0&&target<rows.length-1&&bottom+dy>bounds[target+1].top+bounds[target+1].height/2)target++;
+    if(target===to)return;
+    to=target;
+    rows.forEach((el,i)=>{
+      if(i===from)return;
+      const shift=i>=to&&i<from?height:i>from&&i<=to?-height:0;
+      el.style.transform=shift?"translateY("+shift+"px)":"";
+    });
+  }
+  function scroll(){
+    if(!row.classList.contains("dragging"))return;
+    const speed=Math.max(-16,Math.min(16,Math.min(0,y-top-50)+Math.max(0,y-innerHeight+50)));
+    if(!speed)return;
+    const before=window.scrollY;
+    window.scrollBy(0,speed);
+    if(window.scrollY===before)return;
+    preview();
+    frame=requestAnimationFrame(scroll);
+  }
+  function finish(drop){
+    listeners.abort();
+    cancelAnimationFrame(frame);
+    dragging=false;
+    if(grip.hasPointerCapture(id))grip.releasePointerCapture(id);
+    items.classList.remove("sorting");
+    row.classList.remove("dragging");
+    rows.forEach(el=>el.style.transform="");
+    if(drop)moveRow(row,to);
+  }
+  on(grip,"pointermove",e=>{
+    if(e.pointerId!==id)return;
+    y=e.clientY;
+    preview();
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(scroll);
+  });
+  on(grip,"pointerup",e=>{if(e.pointerId===id){y=e.clientY;preview();finish(true);}});
+  for(const type of ["lostpointercapture","pointercancel"])on(grip,type,e=>{if(e.pointerId===id)finish(false);});
+  on(window,"keydown",e=>{if(e.key==="Escape")finish(false);});
+  for(const type of ["blur","resize","beforeprint"])on(window,type,()=>finish(false));
+});
+items.addEventListener("keydown",e=>{
+  if(!e.target.matches(".grip")||dragging||!["ArrowUp","ArrowDown"].includes(e.key))return;
+  e.preventDefault();
+  const row=e.target.closest(".row");
+  moveRow(row,[...items.children].indexOf(row)+(e.key==="ArrowUp"?-1:1));
+  e.target.scrollIntoView({block:"nearest"});
+});
 function addRow(item) {
   const row = $("#line").content.firstElementChild.cloneNode(true);
   $(".scope",row).value=item.required?"required":"optional";
@@ -291,6 +384,7 @@ function showSignatures() {
   const locked = window.editor.readOnly || Object.keys(current.signatures).length > 0;
   $("#clientSelect").disabled=locked;
   document.body.classList.toggle("signed",locked);
+  for(const grip of all(".grip"))grip.disabled=locked||current.items.length<2;
   $("#locked").hidden = !locked || window.editor.readOnly;
   $("#create").hidden = window.editor.readOnly;
   for (const el of all("article input, article textarea, article select, .remove, #add, .discount, .save-product, #products")) el.disabled = locked;

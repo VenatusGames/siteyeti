@@ -7,7 +7,7 @@ const reference=(db,id)=>doc(db,"proposals",id);
 const stamp=revision=>({updated:serverTimestamp(),revision:revision+1});
 
 // Only optional lines get decision slots. Required lines are included as a group.
-function selected(offer,choices){
+export function selected(offer,choices){
   let index=0;
   return {...offer,items:offer.items.filter(item=>item.required||choices[index++]==="A")};
 }

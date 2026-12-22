@@ -1,18 +1,37 @@
 import {siteStatus} from "./site-health.js";
+import {amounts,frequencies} from "./amounts.js";
+import {selected} from "./proposals.js";
 
 export const portalSections=["Overview","Sites","Analytics","Proposals","Invoices","Messages"];
 const status={sent:"Needs review",accepted:"Approved",declined:"Declined",converted:"Invoiced"};
 const go=(label,section,style="link")=>'<button class="'+style+'" data-action="portal-nav" data-id="'+section+'">'+label+'</button>';
 
-function proposals({escapeText:h,arrowOut},list){
-  return list.map(p=>{
-    const offer=JSON.parse(p.snapshot);
-    const pending=p.state==="sent";
-    return '<div class="row"><div><strong>'+h(offer.number)+'</strong><small>'+h(offer.items[0]?.name)+
-      (p.count>1?" + "+(p.count-1)+" more":"")+'</small></div><div class="tools">'+
-      '<span class="tag '+(pending?"open":p.state==="declined"?"bad":"paid")+'">'+status[p.state]+'</span>'+
-      '<a class="out-link" href="#proposal/'+encodeURIComponent(p.id)+'">'+(pending?"Review":"View")+arrowOut+'</a></div></div>';
-  }).join("")||"<p>No proposals awaiting your review.</p>";
+function proposals({escapeText:h,arrowOut,price},list){
+  if(!list.length)return "<p>No proposals awaiting your review.</p>";
+  const cards=list.map(p=>{
+    const original=JSON.parse(p.snapshot);
+    const approved=p.state==="accepted"||p.state==="converted";
+    const offer=approved?selected(original,p.choices):original;
+    const {lines,total}=amounts(offer);
+    const money=n=>price(n,offer.currency);
+    const action=p.state==="sent"?"Review":"View";
+    const issued=offer.issue?new Date(offer.issue+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
+    const preview=offer.items.slice(0,3).map((item,i)=>{
+      const unit=frequencies.find(f=>f.key===item.billing)?.unit;
+      const amount=item.free?"Free":money(lines[i].net)+(unit?"/"+unit:"");
+      return '<div><span title="'+h(item.name)+'">'+h(item.name)+'</span><b>'+amount+'</b></div>';
+    }).join("");
+    const extra=offer.items.length-3;
+    const summary=p.state==="declined"?"<small>No invoice created</small>":
+      '<div><small>'+(approved?"Approved total":"All items")+'</small><strong>'+money(total)+'</strong></div>';
+    return `<a class="offer-tile ${p.state}" href="#proposal/${encodeURIComponent(p.id)}" aria-label="${action} proposal ${h(offer.number)} · ${status[p.state]}">
+      <div class="offer-banner"><div><h3>Proposal</h3><span title="${h(offer.number)}">${h(offer.number)}</span></div><img src="assets/siteyeti.svg" alt=""></div>
+      <div class="offer-meta"><span class="tag">${status[p.state]}</span><small>${h(issued)}</small></div>
+      <div class="offer-lines">${preview}${extra>0?"<small>+ "+extra+" more</small>":""}</div>
+      <div class="offer-bottom">${summary}<span class="offer-action">${action}${arrowOut}</span></div>
+    </a>`;
+  });
+  return '<div class="offer-grid">'+cards.join("")+'</div>';
 }
 
 function analytics({data,escapeText:h,arrowOut},id){
@@ -48,14 +67,17 @@ export function portalPage(ctx,section,selectedSite){
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
   const pending=data.proposals.filter(p=>p.state==="sent");
   const open=data.invoices.filter(i=>i.state==="open");
-  if(section==="Proposals")return panel("Ready for review",proposals(ctx,pending))+
-    (pending.length<data.proposals.length?panel("Past proposals",proposals(ctx,data.proposals.filter(p=>p.state!=="sent"))):"");
+  const group=(title,list,more=false)=>list.length?
+    '<section class="offer-group"><div class="split"><h2>'+title+'</h2>'+(more?go("View all","Proposals"):"")+'</div>'+proposals(ctx,list)+'</section>':
+    panel(title,proposals(ctx,list),more?"Proposals":"");
+  if(section==="Proposals")return group("Ready for review",pending)+
+    (pending.length<data.proposals.length?group("Past proposals",data.proposals.filter(p=>p.state!=="sent")):"");
   if(section==="Invoices")return panel("Your invoices",bills(data.invoices));
   const metrics=[["Active sites & tools",data.sites.length,"Sites"],["Proposals to review",pending.length,"Proposals"],["Unpaid invoices",open.length,"Invoices"]];
   return '<section class="portal-hero"><div><small>'+h(client.name)+'</small><h2>Welcome'+(client.contact?", "+h(client.contact):"")+'!</h2>'+
     go("Message siteYeti","Messages","primary")+'</div><img src="assets/yeti-face.svg" alt=""></section>'+
     '<div class="portal-counts">'+metrics.map(([label,count,target])=>go('<strong>'+count+'</strong>'+label,target,"portal-count")).join("")+'</div>'+
     panel("Sites & tools",projects(data.sites.slice(0,3)),"Sites")+
-    '<div class="wide">'+panel("Ready for review",proposals(ctx,pending.slice(0,3)),"Proposals")+
+    '<div class="'+(pending.length>1?"offer-stack":"wide")+'">'+group("Ready for review",pending.slice(0,3),true)+
     panel("Recent invoices",bills(data.invoices.slice(0,3)),"Invoices")+'</div>';
 }

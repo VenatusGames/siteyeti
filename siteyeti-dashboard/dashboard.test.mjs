@@ -17,17 +17,24 @@ test("login help distinguishes service failures without exposing credentials or 
 });
 
 test("client dashboard separates review, history and empty analytics by site",()=>{
-  const snapshot=JSON.stringify({number:"P-1",items:[{name:"Hosting"}]});
-  const ctx={escapeText:v=>String(v??""),arrowOut:"",data:{
+  const snapshot=JSON.stringify({number:"P-1",items:[{name:"Hosting",qty:1,rate:150,billing:"quarterly"},{name:"Design",qty:1,rate:250,required:true},{name:"Training",qty:1,free:true}]});
+  const ctx={escapeText:v=>String(v??""),price:n=>"$"+n/100,arrowOut:"",sites:()=>"",data:{
     clients:[{name:"Sample"}],invoices:[],
     sites:[{id:"a",label:"First",url:"https://one.example/",result:"HTTP 404"},
            {id:"b",label:"Second",url:"https://two.example/",result:"HTTP 200"}],
-    proposals:[{id:"one",count:1,state:"sent",snapshot},{id:"two",count:1,state:"declined",snapshot}]
+    proposals:[{id:"one",state:"sent",snapshot},{id:"two",state:"declined",snapshot},{id:"three",state:"converted",choices:"DA",snapshot}]
   }};
   assert.deepEqual(portalSections,["Overview","Sites","Analytics","Proposals","Invoices","Messages"]);
   const offers=portalPage(ctx,"Proposals");
-  assert.match(offers,/#proposal\/one">Review/);
-  assert.match(offers,/Past proposals.*Declined.*#proposal\/two">View/);
+  assert.match(offers,/#proposal\/one" aria-label="Review proposal P-1/);
+  assert.match(offers,/Past proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);
+  assert.match(offers,/No invoice created/);
+  const approved=offers.split('#proposal/three')[1];
+  assert.doesNotMatch(approved,/Hosting/);
+  assert.match(approved,/Design.*Training.*Free.*Approved total.*\$250/s);
+  const overview=portalPage(ctx,"Overview");
+  assert.match(overview,/offer-tile sent.*Hosting.*\$150\/quarter.*All items.*\$400/s);
+  assert.doesNotMatch(overview,/#proposal\/(two|three)/);
   const analytics=portalPage(ctx,"Analytics","b");
   assert.match(analytics,/two.example.*Online · 200/);
   assert.doesNotMatch(analytics,/HTTP 404/);
