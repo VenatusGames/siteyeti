@@ -249,6 +249,11 @@ header{margin-bottom:28px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:5;max-width:90%;background:var(--ink);color:white;box-shadow:0 4px 24px #10344d20;border-radius:10px;padding:12px 20px}
 .product-dialog{width:min(570px,95%);max-height:92dvh}
 .product-dialog>p{margin-top:10px}
+.removal-dialog{width:min(460px,94%)}
+.removal-dialog strong{display:block;margin-top:18px;overflow-wrap:anywhere}
+.removal-dialog p{line-height:1.55}
+.removal-dialog .remove{background:#b42c35;border-color:#b42c35;color:white}
+.removal-dialog .remove:hover{background:#94202a}
 .product-copy{min-width:0;flex:1 1 180px}
 .product-copy p{white-space:pre-wrap;line-height:1.4;margin:3px 0}
 .product-copy small{font-weight:400;font-size:13px}
@@ -545,6 +550,15 @@ textarea{flex:1;resize:vertical}
 .chat-card{position:relative;container-type:inline-size;padding:16px;gap:10px}
 .chat-card:hover,.chat-card:focus-within{border-color:#83bee9;box-shadow:0 5px 16px #1232480a}
 .chat-card .avatar{width:40px;height:40px;border-radius:13px;font-size:17px}
+.unread-count{display:inline-flex;justify-content:center;align-items:center;flex:none;min-width:21px;height:21px;padding:0 6px;background:#c82d49;color:white;border-radius:20px;font:bold 12px/1 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.chat-avatar{position:relative}
+.chat-avatar .unread-count{position:absolute;top:-6px;right:-9px;box-shadow:0 0 0 2px white}
+.chat-card.has-unread{border-color:#79bcef;box-shadow:0 3px 12px #086fc211}
+nav .unread-count{margin-left:auto}
+@media(min-width:781px) and (max-width:1000px){
+ nav button:has(.unread-count:not([hidden])){gap:8px;padding-inline:10px}
+}
+@media(max-width:780px){nav .unread-count{margin-left:0}}
 .chat-client small,.chat-preview strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .chat-client h2{font-size:clamp(19px,8cqi,24px);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .chat-client small{margin-top:2px;font-size:13px}
