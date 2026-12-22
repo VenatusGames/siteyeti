@@ -67,10 +67,11 @@ aside{height:100dvh;display:flex;flex-direction:column;padding:24px 16px;backgro
 .drawer{position:sticky;top:0;align-self:start;min-width:0;z-index:3}
 .drawer-closed .drawer{height:100dvh}
 .client-review .drawer{position:static}
-#drawer-toggle{position:absolute;left:100%;top:50%;transform:translateY(-50%);background:#10344d;border:0;border-radius:0 11px 11px 0;padding:0;width:20px;height:64px;box-shadow:3px 2px 6px #10344d1c;color:#a3cbe3}
-#drawer-toggle:before{content:"";height:23px;width:3px;border-radius:3px;background:currentColor}
-#drawer-toggle:after{content:"";position:absolute;inset:-3px -6px -3px 0}
-#drawer-toggle:hover,#drawer-toggle:focus-visible{background:#1569a8;color:white}
+#drawer-toggle{position:absolute;right:1px;top:50%;transform:translateY(-50%);background:transparent;border:0;border-radius:8px;padding:0;width:24px;height:54px;color:#a3cbe3;outline-offset:-2px}
+#drawer-toggle:before{content:"";height:30px;width:12px;background:radial-gradient(circle,currentColor 1.5px,transparent 1.9px) 0 0/6px 6px}
+#drawer-toggle[aria-expanded=false]{right:auto;left:0;color:#37647f}
+#drawer-toggle:hover,#drawer-toggle:focus-visible{background:#2779ad44;color:#62bcf8}
+#drawer-toggle[aria-expanded=false]:hover,#drawer-toggle[aria-expanded=false]:focus-visible{color:#075fa7}
 @media print{#drawer-toggle,body:has(.proposal-sheet) .drawer{display:none}}
 .brand{display:flex;align-items:center;padding:0 10px;font-size:30px;font-weight:650;letter-spacing:-1px}
 .brand img{width:46px;margin-right:9px}
@@ -211,7 +212,12 @@ header{margin-bottom:28px}
 .client-dialog input[type=checkbox]{flex:none}
 .client-dialog p{overflow-wrap:anywhere}
 .client-dialog .danger:empty{display:none}
-@media(min-width:781px){aside{overflow:auto}nav{margin-top:24px}}
+@media(min-width:781px){
+ aside{overflow:auto}
+ nav{margin-top:24px}
+ body:not(.client-review) aside:has(nav button){padding-right:26px}
+ body:not(.client-review) nav:not(:empty){overflow:auto;min-height:90px;flex-shrink:1;scrollbar-width:thin;scrollbar-color:#47738b transparent}
+}
 @media(min-width:781px) and (max-height:840px){
  .drawer aside{padding-block:16px}
  .drawer nav{margin-top:16px;gap:3px}
@@ -262,8 +268,9 @@ body:has(>.document-editor){overflow:hidden}
 .bubble small{display:block;margin-bottom:3px;font-size:12px}
 #compose{display:flex;align-items:center;gap:10px}
 textarea{flex:1;resize:vertical}
-.track{width:100%;background:#edf5fb;border-radius:8px;height:10px;overflow:hidden}
-.track div{background:#1283ce;height:100%;border-radius:8px}
+.invoice-analytics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr));gap:18px}
+.invoice-analytics .row{padding-block:12px}
+.invoice-analytics .row:last-child{padding-bottom:0}
 .income-key,.spend-key{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
 .income-key:before,.spend-key:before{content:"";width:9px;height:9px;border-radius:50%;background:#1283ce}
 .spend-key:before{background:#db8327}
@@ -336,17 +343,55 @@ textarea{flex:1;resize:vertical}
 .expense-browser{padding:16px 20px}
 .expense-filters{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,.85fr) auto;gap:10px}
 .expense-filters input,.expense-filters select{width:100%}
-#expense-count{display:block;margin-top:10px}
+.expense-browser>.split{margin-top:10px}
+#expense-history{scroll-margin-top:16px}
+#expense-history>small{display:block;margin:6px 0}
+#expense-history-month{max-width:100%}
 .expense-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(135px,1fr) minmax(0,.8fr) 220px;gap:14px;align-items:center;padding:17px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .expense-row:last-child{border-bottom:0}
 .expense-row small{display:block;margin-top:4px}
 .expense-row .expense-note{font-size:13px;white-space:pre-wrap}
 .expense-price{text-align:right;font:550 19px Fredoka,sans-serif}
 .expense-row .tools{justify-content:flex-end;gap:6px}
-.expense-row button{padding:8px 10px}
+.expense-row button{padding:8px}
+.expense-row button.danger{border-color:#f1cfcb}
+.expense-row button.danger:hover{background:#fff1ee}
+.expense-confirm{margin-top:18px;padding:16px;border-radius:12px;background:#f2f7fb;overflow-wrap:anywhere}
+.expense-confirm small,.expense-removal label small{display:block;font-weight:400;margin:4px 0}
+.expense-removal input[type=radio]{width:18px;height:18px;flex:none;accent-color:var(--blue)}
+.expense-removal button.primary{background:#b4383e}
+.expense-removal button.primary:hover{background:#95252b}
 .expense-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .expense-fields label{margin:0;min-width:0}
 .expense-dialog .schedule-note{padding:10px 12px;border-radius:10px;color:#285671;background:var(--ice)}
+.billing-notice{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.billing-notice .tag{font-weight:650}
+.billing-overview{background:linear-gradient(100deg,#e5f5ff 0%,#e5f5fff7 42%,#eef9ff80 100%),url(assets/alpine.svg) center/cover;border-color:#cde5f6;overflow-wrap:anywhere}
+.billing-overview select{max-width:min(100%,320px)}
+.billing-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:22px}
+.billing-numbers>div+div{border-left:1px solid #bad8e9;padding-left:12%}
+.billing-numbers small{display:block;font-weight:600;color:#345870}
+.billing-numbers strong{display:block;font:580 clamp(21px,2.1vw,30px)/1.2 Fredoka,sans-serif;margin-top:5px}
+.billing-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,314px),1fr));gap:18px}
+.recurring-bill{display:flex;flex-direction:column;gap:19px;min-width:0;overflow-wrap:anywhere}
+.bill-service h2{margin:3px 0 6px}
+.bill-service small{color:var(--blue);font-weight:600}
+.bill-service p{white-space:pre-wrap}
+.bill-amount{margin-top:auto}
+.bill-amount strong{font:580 27px Fredoka,sans-serif}
+.recurring-bill .tools{border-top:1px solid var(--line);padding-top:14px;gap:6px}
+.recurring-bill .tools button{flex:auto;font-size:13px;padding:9px 7px}
+.billing-empty button{margin-top:10px}
+.billing-dialog textarea{font-weight:400;resize:vertical}
+.billing-dialog .billing-hint{background:var(--ice);padding:12px 14px;border-radius:10px;color:#315771}
+.billing-dialog label{min-width:0}
+@media(max-width:540px){
+ .billing-overview select{width:100%;max-width:none}
+ .billing-numbers{grid-template-columns:1fr;gap:10px;margin-top:14px}
+ .billing-numbers>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+ .billing-numbers>div+div{border:0;padding:0}
+ .billing-numbers strong{margin:0;font-size:19px;text-align:right}
+}
 @media(max-width:1080px){
  .expense-row{grid-template-columns:minmax(0,1fr) minmax(135px,.7fr) minmax(0,.65fr)}
  .expense-row .tools{grid-column:1/-1;justify-content:flex-start}
@@ -557,9 +602,10 @@ textarea{flex:1;resize:vertical}
 @media(max-width:1000px){.wide{grid-template-columns:1fr}#workspace{grid-template-columns:212px minmax(0,1fr)}}
 @media(max-width:780px){
  .drawer,.drawer-closed .drawer{position:relative;height:auto}
- #drawer-toggle{top:100%;left:50%;transform:translateX(-50%);width:64px;height:19px;border-radius:0 0 11px 11px;box-shadow:0 3px 6px #10344d1c}
- #drawer-toggle:before{height:3px;width:23px}
- #drawer-toggle:after{inset:0 -3px -6px}
+ #drawer-toggle,#drawer-toggle[aria-expanded=false]{top:auto;bottom:0;left:50%;right:auto;transform:translateX(-50%);width:62px;height:26px}
+ #drawer-toggle[aria-expanded=false]{top:0;bottom:auto}
+ #drawer-toggle:before{height:12px;width:30px}
+ body:not(.client-review) aside:has(nav button){padding-bottom:26px}
  body:not(.client-review) .drawer+main{padding-top:32px}
  #workspace{display:block}aside{position:static;height:auto;padding:14px 4%;display:grid;grid-template-columns:1fr auto;gap:12px}
  .brand{padding:0;font-size:26px}.brand img{width:36px}
@@ -570,6 +616,7 @@ textarea{flex:1;resize:vertical}
  .portal nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
  .portal nav button{justify-content:center;padding:9px 2px;gap:5px;font-size:clamp(12px,3.45vw,14px)}
  .portal nav svg{width:16px;height:16px}
+ .portal nav button:last-child:nth-child(7){grid-column:1/-1}
  .account{border:none;padding:0;display:flex;align-items:center;margin:0}.account small{display:none}
  .account button{padding:8px;font-size:13px}
  #admin-name{display:block;max-width:26vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}

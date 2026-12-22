@@ -6,8 +6,22 @@ import {portalPage,portalSections} from "./portal.js";
 import {loginError} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
-import {revenueReport} from "./revenue.js";
+import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes} from "./planning.js";
+import {billingPreview,visibleBills} from "./billing.js";
+
+test("billing previews are temporary and client examples never contain admin drafts",()=>{
+  const view=billingPreview(),date="2026-12-22";
+  view.bills.push({client:"a",date,paused:true},{client:"b",date,paused:false},{client:"a",date,paused:false});
+  view.client="a";
+  assert.deepEqual(visibleBills(view,false,date),[view.bills[2],view.bills[0]]);
+  assert.deepEqual(visibleBills(view,true,date),[]);
+  view.example=true;
+  const example=visibleBills(view,true,date);
+  assert.equal(example.length,1);
+  assert.equal(example[0].name,"Website hosting");
+  assert.deepEqual(billingPreview().bills,[]);
+});
 import {proposalBadges,proposalPage,needsSignature,convertAccepted} from "./proposals.js";
 
 test("proposal signatures gate approval and legacy conversion, with separate badges and print evidence",()=>{
@@ -60,6 +74,26 @@ test("net income uses paid amounts excluding tax and separates clients, overhead
   assert.equal(revenueReport(data,"USD","2027-01-01","year").net,0);
 });
 
+test("overview and merged analytics use the same net and keep invoice status independent of period",()=>{
+  const paid=(month,amount)=>({state:"paid",invoice:{currency:"USD",items:[{qty:1,rate:amount/100}]},amount,
+    paidAt:{toDate:()=>new Date(2026,month,5),toMillis:()=>month}});
+  const open={state:"open",invoice:{currency:"USD",due:"2026-12-01"},amount:10000};
+  const data={clients:[],invoices:[paid(0,4000),paid(11,6000),open,{...open,state:"draft"},
+    {...open,invoice:{currency:"EUR",due:"2026-12-01"}}],
+    expenses:[{paid:true,date:"2026-12-10",category:"Hosting",currency:"USD",cents:15000}]};
+  const report=period=>revenueReport(data,"USD","2026-12-21",period);
+  const ctx={price:n=>String(n/100),escapeText:String,metric:(label,value)=>label+" "+value,btn:()=>"",when:()=>""};
+  assert.match(overviewMetrics(ctx,report("all")),/negative.*-50.*Revenue 100.*Expenses 150.*Outstanding 100/);
+  assert.doesNotMatch(overviewMetrics({...ctx,expenseError:true},report("all")),/negative|positive/);
+  const month=report("month");
+  assert.equal(month.net,-9000);
+  assert.deepEqual(month.invoices,{paid:10000,open:1,outstanding:10000,overdue:1,pastDue:10000,drafts:1});
+  const html=revenuePage(ctx,month,{range:"month",chart:"compare"});
+  assert.match(html,/Billing analytics.*Average payment<strong>60.*Tax collected<strong>0.*Paid share of billed amount<strong>50%.*Drafts<strong>1/s);
+  data.invoices=[];
+  assert.match(overviewMetrics(ctx,report("all")),/negative.*-150/);
+});
+
 test("renewals preserve the original calendar day, including leap years",()=>{
   const due=(date,billing,anchor=31)=>nextCharge({date,billing,anchor});
   assert.equal(due("2026-01-31","monthly"),"2026-02-28");
@@ -69,6 +103,18 @@ test("renewals preserve the original calendar day, including leap years",()=>{
   assert.equal(due("2026-08-31","semiannual"),"2027-02-28");
   assert.equal(due("2026-12-30","weekly"),"2027-01-06");
   assert.equal(due("2026-12-30","once"),"");
+});
+
+test("removing one monthly entry corrects only that month and preserves the renewal estimate",()=>{
+  const monthly={name:"Backups",currency:"USD",cents:2500,billing:"monthly",category:"Hosting",clientId:""};
+  const rows=["2026-10-31","2026-11-30","2026-12-20","2027-01-31"].map((date,i)=>({...monthly,date,paid:i<3,id:i}));
+  const remaining=rows.filter(x=>x.id!==1);
+  const summary=expenseSummary(remaining,"2026-12-22");
+  assert.equal(summary.annual,30000);
+  assert.equal(summary.spent,5000);
+  assert.deepEqual(summary.due,[rows[3]]);
+  const report=revenueReport({invoices:[],clients:[],expenses:remaining},"USD","2026-12-22","3");
+  assert.deepEqual(report.months.map(m=>m.net),[-2500,0,-2500]);
 });
 
 test("expense filters and totals separate currencies, overhead, actual payments and recurring estimates",()=>{
@@ -134,7 +180,7 @@ test("client dashboard separates review, history and empty analytics by site",()
            {id:"b",label:"Second",url:"https://two.example/",result:"HTTP 200"}],
     proposals:[{id:"one",state:"sent",snapshot},{id:"two",state:"declined",snapshot},{id:"three",state:"converted",clientSignature:{name:"Sam"},choices:"DA",snapshot}]
   }};
-  assert.deepEqual(portalSections,["Overview","Sites","Analytics","Proposals","Invoices","Messages"]);
+  assert.deepEqual(portalSections,["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages"]);
   const offers=portalPage(ctx,"Proposals");
   assert.match(offers,/#proposal\/one" aria-label="Review proposal P-1/);
   assert.match(offers,/Past proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);

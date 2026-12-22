@@ -68,7 +68,7 @@ export function profile(ctx,c){
   const projects=linked(data.sites);
   const proposals=linked(data.proposals);
   const old=data.rooms.filter(r=>!r.clientId&&r.email===c.email);
-  const actions='<div class="tools">'+btn("Edit profile","client-edit",c.id)+btn("View expenses","expense-client",c.id)+
+  const actions='<div class="tools">'+btn("Edit profile","client-edit",c.id)+btn("Billing","billing-client",c.id)+btn("View expenses","expense-client",c.id)+
     (c.email?btn("Email client","email-client",c.id):btn("Add login email","client-add-email",c.id))+
     btn(c.username?"Manage username":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
     (c.active?btn("Copy portal link","client-link",c.id):"")+

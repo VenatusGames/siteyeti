@@ -3,7 +3,7 @@ import {amounts} from "./amounts.js";
 import {documentBanner,previewLines} from "./document-cards.js";
 import {selected,needsSignature,proposalBadges,proposalStatus} from "./proposals.js";
 
-export const portalSections=["Overview","Sites","Analytics","Proposals","Invoices","Messages"];
+export const portalSections=["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages"];
 const go=(label,section,style="link")=>'<button class="'+style+'" data-action="portal-nav" data-id="'+section+'">'+label+'</button>';
 
 function proposals({escapeText:h,arrowOut,price},list){

@@ -45,6 +45,7 @@ export function matchingExpenses(rows,clients,money,{search,client,billing}){
 
 export function expensePage(ctx,container,filters){
   const {data,money,escapeText:h,btn,metric,today,price}=ctx;
+  let historyMonth=container.querySelector("#expense-history-month")?.value||"";
   const clients=sorted(data.clients);
   const names=new Map(clients.map(c=>[c.id,c.name]));
   const search=document.querySelector("#expense-search");
@@ -55,7 +56,8 @@ export function expensePage(ctx,container,filters){
     option("overhead","siteYeti overhead",filters.client,h)+clients.map(c=>option(c.id,c.name,filters.client,h)).join("")+'</select>'+
     '<select id="expense-billing" aria-label="Filter by frequency"><option value="">All frequencies</option>'+
     Object.entries(intervals).map(([k,v])=>option(k,v,filters.billing,h)).join("")+'</select>'+
-    '<button class="link" id="expense-reset">Clear</button></div><small id="expense-count" role="status"></small></section>'+
+    '<button class="link" id="expense-reset">Clear</button></div><div class="split"><small id="expense-count" role="status"></small>'+
+    '<button class="link" id="expense-history-link">Payment history</button></div></section>'+
     '<div id="expense-results"></div>';
   const find=s=>container.querySelector(s);
   function row(x){
@@ -67,31 +69,54 @@ export function expensePage(ctx,container,filters){
       (x.paid?"Paid ":late?"Overdue · ":"Due ")+h(dateLabel(x.date))+'</small></div>'+
       '<strong class="expense-price">'+price(x.cents,x.currency)+'</strong>'+
       '<div class="tools">'+(!x.paid?btn("Mark paid","expense-pay",x.id,"primary"):"")+btn("Edit","expense-edit",x.id)+
-      btn("Delete","expense-delete",x.id,"link danger")+'</div></article>';
+      btn(x.paid?"Remove entry":"Remove","expense-delete",x.id,"danger")+'</div></article>';
+  }
+  function history(paid){
+    const keys=new Set(paid.map(x=>x.date.slice(0,7)));
+    if(historyMonth)keys.add(historyMonth);
+    const months=[...keys].sort().reverse().map(key=>option(key,
+      new Date(key+"-01T12:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"}),historyMonth,h)).join("");
+    const entries=paid.filter(x=>x.date.startsWith(historyMonth));
+    return '<section class="panel" id="expense-history"><div class="split"><h2>Payment history</h2>'+
+      '<select id="expense-history-month" aria-label="Payment history month"><option value="">All months</option>'+months+'</select></div>'+
+      '<small role="status">'+entries.length+(entries.length===1?" payment":" payments")+" · "+price(sum(entries))+'</small>'+
+      (entries.map(row).join("")||'<p>'+(historyMonth?"No payments for this month.":"No payments recorded yet.")+'</p>')+'</section>';
   }
   function update(){
     const rows=matchingExpenses(data.expenses,clients,money,filters);
     const {paid,due,annual,spent,thisMonth,dueNow,recurring}=expenseSummary(rows,today());
     const filtered=!!(filters.search||filters.client||filters.billing);
     find("#expense-count").textContent=due.length+" scheduled · "+paid.length+" paid · "+money+(filtered?" · Totals reflect these filters":"");
-    find("#expense-reset").disabled=!filtered;
+    find("#expense-reset").disabled=!filtered&&!historyMonth;
+    find("#expense-history-link").hidden=!rows.length;
     find("#expense-results").innerHTML='<div class="stats">'+
       metric("Spent this month",price(thisMonth),"Payments recorded")+
       metric("Total spent",price(spent),"All recorded payments")+
-      metric("Monthly estimate",price(Math.round(annual/12)),recurring+" recurring costs")+
+      metric("Monthly estimate",price(Math.round(annual/12)),recurring+" recurring cost"+(recurring===1?"":"s"))+
       metric("Annual estimate",price(annual),"Recurring costs only")+'</div>'+
       (rows.length?
         '<section class="panel"><div class="split"><h2>Scheduled expenses</h2><strong class="'+(dueNow?"danger":"")+'">'+price(dueNow)+' due now</strong></div>'+
         (due.map(row).join("")||'<p>No scheduled payments.</p>')+'</section>'+
-        '<section class="panel"><h2>Payment history</h2>'+(paid.map(row).join("")||'<p>No payments recorded yet.</p>')+'</section>':
+        history(paid):
         '<section class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>'+(filtered?"No matching expenses":"No expenses in "+money+" yet")+'</h2><p>'+
         (filtered?"Try another search or clear the filters.":"Add a domain, subscription or one-time cost to get started.")+'</p></section>');
+    const month=find("#expense-history-month");
+    if(month)month.onchange=()=>{
+      historyMonth=month.value;
+      update();
+      find("#expense-history-month").focus({preventScroll:true});
+    };
   }
   for(const key of ["search","client","billing"]){
     const field=find("#expense-"+key);
     field.oninput=()=>{filters[key]=field.value;update();};
   }
+  find("#expense-history-link").onclick=()=>{
+    find("#expense-history").scrollIntoView({block:"start"});
+    find("#expense-history-month").focus({preventScroll:true});
+  };
   find("#expense-reset").onclick=()=>{
+    historyMonth="";
     for(const key of ["search","client","billing"])filters[key]=find("#expense-"+key).value="";
     update();
     find("#expense-search").focus();
@@ -118,19 +143,39 @@ async function saveExpense({db,uid},old,entry,renewal){
   });
 }
 
+function removeExpense(ctx,entry){
+  const {price,escapeText:h,data,toast}=ctx;
+  const client=entry.clientId?data.clients.find(c=>c.id===entry.clientId)?.name||"Linked client":"siteYeti overhead";
+  const amount=price(entry.cents,entry.currency);
+  const next=entry.paid?"":nextCharge(entry);
+  const title=entry.paid?"Remove payment entry?":next?"Remove recurring expense?":"Remove scheduled expense?";
+  const details='<div class="expense-confirm"><div class="split"><strong>'+h(entry.name)+'</strong><strong>'+amount+' '+h(entry.currency)+'</strong></div>'+
+    '<small>'+h([client,entry.vendor,intervals[entry.billing]].filter(Boolean).join(" · "))+'</small>'+
+    '<div>'+(entry.paid?"Paid ":"Due ")+dateLabel(entry.date)+'</div></div>';
+  const scope=entry.paid?'<p>Only this payment will be removed from history and spending totals. Other payments and scheduled renewals will stay in place.</p>':
+    next?'<label class="inline"><input type="radio" name="scope" value="skip" checked><span>Skip this payment only<small>Next due '+dateLabel(next)+'</small></span></label>'+
+      '<label class="inline"><input type="radio" name="scope" value="stop"><span>Stop this schedule<small>Remove this and future renewals. Keep all past payments.</small></span></label>':
+      '<p>Only this scheduled expense will be removed.</p>';
+  const box=form(title,details+scope+'<p class="schedule-note">This only changes siteYeti records. It won’t issue a refund or cancel a vendor subscription.</p>',async values=>{
+    const skip=next&&values.scope!=="stop";
+    if(skip){
+      const {id,...schedule}=entry;
+      await saveExpense(ctx,entry,{...schedule,date:next});
+    }else await saveExpense(ctx,entry,null);
+    toast(skip?"Payment skipped · Next due "+dateLabel(next):entry.paid?"Payment removed · "+amount:next?"Schedule stopped":"Scheduled expense removed");
+  });
+  box.classList.add("expense-dialog","expense-removal");
+  const submit=box.querySelector(".primary");
+  const update=()=>{submit.textContent=next?(box.querySelector("[value=skip]").checked?"Skip payment":"Stop schedule"):"Remove entry";};
+  box.onchange=update;
+  update();
+}
+
 export async function expenseAction(ctx,action,id){
   const {data,money,filters,escapeText:h,today,price,toast}=ctx;
   const old=data.expenses.find(x=>x.id===id);
   if(action!=="expense-new"&&!old)throw Error("Expense no longer available.");
-  if(action==="expense-delete"){
-    const note=old.paid?"This removes this payment from spending totals. Future renewals stay scheduled.":
-      "This removes the scheduled cost and stops future renewals here. Previous payments stay in history.";
-    if(confirm("Delete "+old.name+"? "+note+" This does not cancel any vendor subscription.")){
-      await saveExpense(ctx,old,null);
-      toast("Expense deleted");
-    }
-    return;
-  }
+  if(action==="expense-delete")return removeExpense(ctx,old);
   const paying=action==="expense-pay";
   const currency=old?.currency||money;
   const selected=old?.clientId??(filters.client==="overhead"?"":filters.client);

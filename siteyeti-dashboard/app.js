@@ -6,8 +6,9 @@ import {portalSections,portalPage} from "./portal.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
-import {ranges,revenueReport,revenuePage,bindMonthlyChart} from "./revenue.js";
+import {ranges,revenueReport,revenuePage,overviewMetrics,bindMonthlyChart} from "./revenue.js";
 import {mountPlanning} from "./planning.js";
+import {billingPreview,billingPage} from "./billing.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
@@ -29,16 +30,19 @@ const paths={
  Sites:"M3 4h18v16H3zM3 9h18M7 6.5h1M11 6.5h1",
  Proposals:"M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5",
  Invoices:"M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6",
+ Billing:"M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20M6 15h4",
  Products:"M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
  Revenue:"M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 12h.5M18 12h-.5",
  Messages:"M4 4h16v13H9l-5 4zM8 9h8m-8 4h5",
  Email:"M3 5h18v14H3zM3 6l9 7 9-7",
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
+const adminSections=Object.keys(paths).filter(name=>name!=="Analytics");
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",stopInbox=[],selectedSite="",stopPlanning;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
 let financeTab="Revenue",expenseError=false;
+let billing=billingPreview();
 const reportView={range:"all",chart:"compare",month:""};
 const filters={search:"",client:"",billing:""};
 const expenseContext=()=>({...context(),money,metric,filters});
@@ -96,6 +100,7 @@ function reset(){
   stopPlanning?.();
   stopPlanning=null;
   resetEmail();
+  billing=billingPreview();
   financeTab="Revenue";
   Object.assign(reportView,{range:"all",chart:"compare",month:""});
   expenseError=false;
@@ -305,38 +310,10 @@ function invoiceList(list){
   return invoiceCards({escapeText,price,btn,today},list,!!portal);
 }
 function finance(){
-  const list=data.invoices.filter(x=>x.invoice.currency===money);
-  const paid=list.filter(x=>x.state==="paid");
-  const open=list.filter(x=>x.state==="open");
-  const overdue=open.filter(x=>x.invoice.due<today());
-  const sum=items=>items.reduce((n,x)=>n+x.amount,0);
-  if(section==="Revenue"&&!expenseError){
-    const report=revenueReport(data,money,today(),reportView.range);
-    const outstanding='<section class="panel"><h2>Currently outstanding</h2><div class="row">'+open.length+' open invoices<strong>'+price(sum(open))+'</strong></div>'+
-      '<div class="row">Of those, '+overdue.length+' past due<strong>'+price(sum(overdue))+'</strong></div></section>';
-    return revenuePage({...context(),metric,when,outstanding},report,reportView);
-  }
-  const revenue=items=>items.reduce((n,x)=>n+x.amount-amounts(x.invoice).tax,0);
-  let html='<div class="stats">'+metric("Revenue",price(revenue(paid)),"Paid, excluding tax")+
-    metric("Outstanding",price(sum(open)),open.length+" open invoices")+
-    metric("Overdue",price(sum(overdue)),overdue.length+" past due")+
-    metric("Collected",price(sum(paid)),paid.length+" paid, including tax")+'</div>';
-  if(section==="Overview")return html;
-  const months=Array.from({length:6},(_,i)=>{
-    const date=new Date();date.setDate(1);date.setMonth(date.getMonth()-5+i);
-    return {label:date.toLocaleDateString("en-US",{month:"short",year:"numeric"}),value:revenue(paid.filter(x=>{
-      const d=x.paidAt?.toDate();
-      return d && d.getFullYear()===date.getFullYear() && d.getMonth()===date.getMonth();
-    }))};
-  });
-  const peak=Math.max(1,...months.map(m=>m.value));
-  html+='<section class="panel"><h2>Revenue by payment month</h2>'+months.map(m=>'<div class="row"><strong>'+m.label+'</strong>'+price(m.value)+
-    '<div class="track"><div style="width:'+100*m.value/peak+'%"></div></div></div>').join("")+'</section>';
-  if(section==="Revenue") return html+'<section class="panel"><h2>Payments</h2>'+ (paid.map(x=>'<div class="row"><div>'+escapeText(x.invoice.client)+' · '+escapeText(x.invoice.number)+'<small>'+when(x.paidAt)+'</small></div><strong>'+price(x.amount)+'</strong></div>').join("")||'<p>No payments recorded in '+money+'.</p>')+'</section>';
-  return html+'<section class="panel"><h2>Billing analytics</h2>'+
-    [["Paid share of billed amount",sum(open)+sum(paid)?Math.round(sum(paid)/(sum(open)+sum(paid))*100)+"%":"—"],
-    ["Average payment",paid.length?price(sum(paid)/paid.length):"—"],["Tax collected",price(sum(paid)-revenue(paid))],
-    ["Drafts",list.length-open.length-paid.length]].map(([label,val])=>'<div class="row">'+label+'<strong>'+val+'</strong></div>').join("")+'</section>';
+  const overview=section==="Overview";
+  const report=revenueReport(data,money,today(),overview?"all":reportView.range);
+  const ctx={...context(),metric,when,expenseError};
+  return overview?overviewMetrics(ctx,report):revenuePage(ctx,report,reportView);
 }
 function sites(list){
   if(!list.length)return empty("No sites yet","Add a site to check its latest response.");
@@ -407,7 +384,7 @@ function render(){
   const sameRoom=$("#compose")?.dataset.room===roomId;
   stopChat?.();
   stopInbox.splice(0).forEach(stop=>stop());
-  const sections=portal?portalSections:Object.keys(paths);
+  const sections=portal?portalSections:adminSections;
   const label=name=>portal&&name==="Messages"?"Support":name;
   $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+'</button>').join("");
   $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -417,10 +394,14 @@ function render(){
   const create=btn("+ New invoice","create","","primary");
   $("#actions").innerHTML="";
   let html="";
+  if(section==="Billing"){
+    billingPage({...context(),currencies,money},billing,!!portal,$("#content"),$("#actions"));
+    return;
+  }
   if(portal){
     if(section==="Overview")$("#title").textContent="Client Portal";
     html=portalPage({...context(),sites},section,selectedSite);
-  }else if(["Revenue","Analytics","Overview"].includes(section)){
+  }else if(section==="Revenue"||section==="Overview"){
     $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):
       section==="Revenue"&&!expenseError?btn("+ Add expense","expense-new","","primary"):"");
     $("#money").onchange=e=>{money=e.target.value;render()};
@@ -433,7 +414,7 @@ function render(){
         expensePage(expenseContext(),$("#expense-view"),filters);
         return;
       }
-      const range=expenseError?"":'<select id="report-range" aria-label="Report period">'+ranges.map(([key,name])=>
+      const range=financeTab==="Expenses"?"":'<select id="report-range" aria-label="Report period">'+ranges.map(([key,name])=>
         '<option value="'+key+'" '+(key===reportView.range?"selected":"")+'>'+name+'</option>').join("")+'</select>';
       html='<div class="split">'+tabs+range+'</div>'+warning+(financeTab==="Revenue"?finance():"");
     }else html=finance();
@@ -722,7 +703,14 @@ document.addEventListener("click",async e=>{
       }
       return;
     }
-    if(action==="nav"){roomId=null;proposalId=null;clientId=null;section=id;financeTab="Revenue";render();}
+    if(action==="nav"&&adminSections.includes(id)){roomId=null;proposalId=null;clientId=null;section=id;financeTab="Revenue";render();}
+    if(action==="billing-client"){
+      section="Billing";
+      billing.client=id;
+      billing.preview=false;
+      roomId=clientId=null;
+      render();window.scrollTo(0,0);return;
+    }
     if(action==="finance-tab"){financeTab=id;render();return;}
     if(action==="report-chart"){reportView.chart=id;render();return;}
     if(action==="expense-client"){

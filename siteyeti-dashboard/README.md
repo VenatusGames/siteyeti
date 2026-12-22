@@ -60,15 +60,23 @@ Use **Add products** in an invoice or proposal, search the library and select on
 
 Open **Planning → New note** to share a plain-text note with every admin. Open a card to read the full text, edit, pin or delete it. Pins and deletions apply to the whole team. Search covers titles, note text and the most recent editor. Notes use your saved reply name or your account email. If someone else saves first, copy your draft before reopening the latest version.
 
-Use the handle halfway down the sidebar to hide or reopen it. On mobile the handle sits below the top navigation. The browser remembers each account’s preference.
+Use the dotted handle inside the sidebar edge to hide it. Use the dots at the edge of the screen to reopen it. On mobile the handle sits inside the lower edge of the top navigation. The browser remembers each account’s preference.
+
+### Billing preview
+
+Use **Billing → New recurring bill** or open Billing from a client profile. Choose a service or fill in the details, select a frequency and set the first due date. **Client view** previews that client's bills. Drafts stay in the current tab and clear on refresh or sign-out. Clients can open a sample bill and see the payment screen. No bills, charges, payment details or revenue entries are created.
 
 ### Revenue and expenses
+
+Admin **Overview** shows all-time net income for the selected currency, calculated from paid revenue excluding tax minus recorded expenses. **Revenue** includes billing analytics for the selected period. The invoice status panel always covers all invoices in that currency, so older outstanding balances stay visible.
 
 **Revenue** shows paid invoice revenue excluding tax, recorded expenses, net profit or loss, and margin for the selected currency and period. The monthly chart compares revenue and expenses or shows profit and loss. Select a month for exact amounts. **All time** includes the entire history in totals and the last 12 months in the chart. Outstanding invoices appear separately.
 
 In **Revenue → Expenses**, add a paid cost or schedule a bill. Link it to a client or leave it as siteYeti overhead. Search or filter to narrow both the list and expense totals. Select a name in **Net by client** to see that client's expense history and upcoming bills.
 
-Marking a recurring cost paid saves a payment and schedules the next renewal. Delete just the scheduled entry to stop future renewals and retain paid history. Only recorded payments reduce net income. Recurring estimates use the active schedules. Staff share these records and clients cannot see them.
+Marking a recurring cost paid saves a payment and schedules the next renewal. In **Payment history**, filter by month and choose **Remove entry** to correct one payment without changing the schedule. The month selector only affects history and its subtotal. On a scheduled expense, **Remove** lets you skip one payment or stop future renewals while retaining past payments. These changes only affect siteYeti records. Contact the vendor for cancellations and refunds.
+
+Only recorded payments reduce net income. Recurring estimates use the active schedules. Staff share these records and clients cannot see them.
 
 ### Proposals and invoices
 
