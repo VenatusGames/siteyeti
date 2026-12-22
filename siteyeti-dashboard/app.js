@@ -19,7 +19,8 @@ import {createListSearch} from "./list-search.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
-import {clientAction,directory,profile,ownProfile,watchPortal,initials} from "./clients.js";
+import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
+import {clientAvatar} from "./client-picture.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
 import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal} from "./proposals.js";
 
@@ -636,7 +637,7 @@ function messages(){
       const active=c?.active&&r.active;
       const status=!c?"Archived":!r.active?"Chat closed":active?"Client Portal":"Portal disabled";
       return `<article class="record-card chat-card" data-chat="${escapeText(r.id)}">
-        <div class="split"><span class="chat-avatar"><span class="avatar" aria-hidden="true">${escapeText(initials({name}))}</span><span class="unread-count" hidden></span></span>
+        <div class="split"><span class="chat-avatar">${clientAvatar(c||{name},escapeText)}<span class="unread-count" hidden></span></span>
           <span class="tag ${active?"paid":""}">${status}</span></div>
         <div class="chat-client"><h2 title="${escapeText(name)}">${escapeText(name)}</h2>
           ${contact?'<small title="'+escapeText(contact)+'">'+escapeText(contact)+'</small>':""}</div>

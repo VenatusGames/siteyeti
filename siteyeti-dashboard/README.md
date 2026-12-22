@@ -30,6 +30,12 @@ Before the first live send, confirm that [Gmail API](https://console.cloud.googl
 
 Publish the reviewed Firestore rules with the new staff-only emailTemplates collection before using this version. Run `node --test mail.test.mjs` for local tests using a simulated transport. Review the sender and recipient before a real send. Check Gmail’s Sent folder before retrying any ambiguous result. Messages are sent as HTML and plain text with the mascot embedded. Replies return to Gmail and are separate from portal chat.
 
+### Client pictures
+
+In **Clients**, create a profile or open an existing profile and click its camera icon. Choose a JPG, PNG or WebP up to 10 MB. **Fit** keeps the whole image on a white square. **Fill** crops it to the square and lets you adjust the position. Click **Save** to share the picture or **Remove** and **Save** to restore the default.
+
+The browser saves a 256 × 256 JPEG thumbnail on the client profile. The original stays on the device. Only admins can change the picture. The client directory, profile, message cards and the matching client’s portal use the same thumbnail.
+
 ### Services, purchases and responsibilities
 
 Open **Clients → View profile**. The **Services** tab shows recurring items and **Purchases** shows one-time items, newest first. **Import products** accepts a mix of both and routes each item by its saved frequency. A product can be imported once per profile. Each item keeps a copy of its price, quantity, free offer, frequency and description. **Add service** and **Add purchase** create custom items. Editing the frequency moves an item between tabs and keeps its linked responsibilities.

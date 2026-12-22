@@ -310,6 +310,26 @@ button.portal-open{color:#075da4;border-color:#99cff2;font-weight:650}
 .identity{display:flex;align-items:center;gap:15px;min-width:0;overflow-wrap:anywhere}
 .identity h2{font-size:23px}
 .avatar{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:18px;background:#d4eeff;color:#126da7;font:600 21px Fredoka,sans-serif}
+.avatar img{width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;border-radius:inherit}
+.edit-picture{position:relative;padding:0;border:0;border-radius:20px;background:transparent;flex:none}
+.edit-picture .avatar{width:74px;height:74px;font-size:26px}
+.edit-picture svg{position:absolute;bottom:-4px;right:-5px;box-sizing:border-box;background:var(--blue);color:white;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;border:3px solid white;border-radius:50%;padding:4px;width:30px;height:30px}
+.edit-picture:hover svg{background:#004f90}
+.picture-editor{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px 18px;background:#f3f9fd;border-radius:16px;margin-top:16px;padding:16px}
+.picture-preview .avatar{width:clamp(76px,20vw,104px);height:auto;aspect-ratio:1;font-size:26px}
+.picture-options .tools{margin:6px 0;gap:5px}
+.picture-options button{padding:7px 10px;font-size:13px}
+.picture-options small{font-size:12px}
+.picture-error,.picture-crop{grid-column:1/-1}
+.picture-crop{display:flex;align-items:center;gap:16px}
+.picture-editor .picture-crop button{padding:6px 14px}
+.picture-crop input{padding:0;accent-color:var(--blue);cursor:pointer}
+@media(max-width:440px){
+ .picture-editor{gap:10px;padding:12px}
+ .picture-options button{padding:6px;font-size:12px}
+ .picture-options small{display:block;line-height:1.35}
+ .picture-editor .picture-crop button{padding:6px 10px}
+}
 .profile-card{display:flex;flex-direction:column;gap:20px}
 .counts{display:flex;justify-content:space-between;gap:10px;margin-top:auto;padding:14px 0;border-block:1px solid var(--line);color:var(--muted);font-size:14px}
 .counts b{font-size:18px;color:var(--ink);padding-right:3px}
@@ -671,7 +691,8 @@ nav .unread-count{margin-left:auto}
  .chat-footer .link{font-size:13px}
 }
 .portal-hero{padding:28px 5%;border-radius:20px;background:linear-gradient(90deg,#e1f4ff 8%,#e1f4ffe3 40%,transparent 86%),url(assets/alpine.svg) center/cover;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
-.portal-hero img{width:min(25%,145px);filter:drop-shadow(0 8px 12px #16578920)}
+.portal-hero>img{width:min(25%,145px);filter:drop-shadow(0 8px 12px #16578920)}
+.portal-hero .avatar{width:min(26%,114px);height:auto;aspect-ratio:1;box-shadow:0 8px 22px #16578922;border:3px solid white;border-radius:22%}
 .portal-hero small{font-weight:600;color:#115c92}
 .portal-hero h2{font-size:clamp(25px,3vw,38px);margin:4px 0 18px}
 .portal-counts,.traffic-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}

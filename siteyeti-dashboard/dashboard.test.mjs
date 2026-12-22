@@ -11,6 +11,17 @@ import {filterNotes} from "./planning.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount} from "./unread.js";
 import {profileItems,serviceFromProduct} from "./client-work.js";
+import {clientAvatar} from "./client-picture.js";
+
+test("client avatars use a local thumbnail or fall back to escaped initials",()=>{
+  const h=value=>value.replaceAll("<","&lt;");
+  const client={name:"Aspen Design",photo:"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=="};
+  assert.match(clientAvatar(client,h),/<img src="data:image\/jpeg;base64,/);
+  for(const photo of [undefined,"","https://example.org/avatar.png","data:image/svg+xml;base64,PHN2Zy8+",client.photo+'" onerror="x']){
+    assert.match(clientAvatar({...client,photo},h),/>AD<\/span>/);
+  }
+  assert.match(clientAvatar({name:"<Studio Works"},h),/>&lt;W<\/span>/);
+});
 import {paidLineAmounts,paidItems} from "./invoice-work.js";
 
 test("paid invoice lines reconcile to the discounted payment across both profile tabs",()=>{
@@ -125,7 +136,25 @@ test("billing previews are temporary and client examples never contain admin dra
   assert.equal(example[0].name,"Website hosting");
   assert.deepEqual(billingPreview().bills,[]);
 });
-import {proposalBadges,proposalPage,proposalList,needsSignature,convertAccepted} from "./proposals.js";
+import {proposalBadges,proposalPage,proposalList,needsSignature,convertAccepted,proposalShareIssue} from "./proposals.js";
+
+test("sharing accepts an explicit zero with a full item discount and identifies incomplete rows",()=>{
+  const line={name:"Hosting",rate:"30",qty:"1"};
+  const discount={type:"percent",value:100};
+  const offer={client:"Sample",items:[line,{...line,name:"Setup",rate:"0.00",discount},{...line,discount}]};
+  const issue=changes=>proposalShareIssue({...offer,items:[line,{...offer.items[1],...changes}]});
+  assert.equal(proposalShareIssue(offer),"");
+  assert.equal(issue({rate:0}),"");
+  assert.equal(issue({rate:"",free:true}),"");
+  assert.equal(amounts(offer).total,3000);
+  for(const rate of [""," ","-1",null,undefined,"bad"])assert.match(issue({rate}),/Item 2.*Setup/);
+  for(const other of [undefined,{type:"percent",value:99},{type:"fixed",value:100}]){
+    assert.match(issue({discount:other}),/Item 2.*Setup/);
+  }
+  assert.match(proposalShareIssue({...offer,discount,items:[{...line,rate:0}]}),/Item 1/);
+  assert.match(issue({name:" "}),/Item 2 needs a name/);
+  assert.match(proposalShareIssue({...offer,client:" "}),/client name/);
+});
 
 test("proposal signatures gate approval and legacy conversion, with separate badges and print evidence",()=>{
   const snapshot=JSON.stringify({number:"P1",client:"Aspen",currency:"USD",items:[{name:"Design",qty:1,rate:100,required:true}]});

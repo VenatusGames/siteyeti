@@ -3,6 +3,7 @@ import {amounts} from "./amounts.js";
 import {changeCredentials} from "./credentials.js";
 import {proposalBadges} from "./proposals.js";
 import {confirmRemoval} from "./confirm-removal.js";
+import {bindPicture,clientAvatar,pictureFields} from "./client-picture.js";
 
 const $=selector=>document.querySelector(selector);
 const portalLink=id=>location.origin+location.pathname+"#client/"+id;
@@ -40,11 +41,11 @@ export function watchPortal(ctx,id,subscriptions,render){
     });
   }
 }
-export function initials(c){
-  return c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase();
-}
-function identity(c,h){
-  return '<div class="identity"><span class="avatar">'+h(initials(c))+'</span><div><h2>'+h(c.name)+'</h2>'+
+function identity(c,h,editable=false){
+  const avatar=clientAvatar(c,h);
+  const picture=editable?`<button type="button" class="edit-picture" data-action="client-picture" data-id="${h(c.id)}" aria-label="Edit profile picture" title="Edit profile picture">
+    ${avatar}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>`:avatar;
+  return '<div class="identity">'+picture+'<div><h2>'+h(c.name)+'</h2>'+
     (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h([c.email,c.username&&"@"+c.username].filter(Boolean).join(" · ")||"No login assigned")+'</small></div></div>';
 }
 function access(c){
@@ -76,7 +77,7 @@ export function profile(ctx,c){
     (c.email||c.username?btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):"")+
     btn("Delete client","client-delete",c.id,"link danger")+'</div>';
   const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2><div class="tools">'+controls+'</div></div>';
-  return '<section class="panel profile"><div class="split">'+identity(c,h)+access(c)+'</div>'+actions+'</section>'+
+  return '<section class="panel profile"><div class="split">'+identity(c,h,true)+access(c)+'</div>'+actions+'</section>'+
     '<section class="panel client-work" aria-label="Services, purchases and responsibilities"></section>'+
     '<section class="panel client-notes" aria-label="Client notes"></section>'+
     '<section class="panel">'+head("Sites & tools",btn("+ Add site or tool","client-asset",c.id))+
@@ -126,6 +127,7 @@ async function saveClient(ctx,c,fields){
   }
   const ref=c?doc(db,"clients",c.id):doc(collection(db,"clients"));
   const entry={name:fields.name.trim(),contact:fields.contact.trim(),email,active,revision:(c?.revision||0)+1,updated:serverTimestamp(),by:uid};
+  if(fields.photo)entry.photo=fields.photo;
   if(c?.passwordUid)Object.assign(entry,{username:c.username,passwordUid:c.passwordUid});
   await runTransaction(db,async tx=>{
     const current=(await tx.get(ref)).data();
@@ -136,15 +138,16 @@ async function saveClient(ctx,c,fields){
   });
   ctx.showClient(ref.id);
 }
-function clientForm(ctx,c,focusEmail=false){
+function clientForm(ctx,c,focus="name"){
   const h=ctx.escapeText;
   const box=form(c?"Edit client profile":"New client",
-    '<label>Company or client name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
+    pictureFields+'<label>Company or client name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
     '<label>Contact name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
     '<label>Google login email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
     '<label class="inline"><input type="checkbox" name="active" '+(c?.active?"checked":"")+'>Enable portal access</label>'+
     '<p>'+ (c?.username?"Username @"+h(c.username)+" is also assigned. Disabling access pauses both login methods.":"Leave the email blank to save a private profile. You can set a username and password from the saved profile.")+'</p>',
-    fields=>saveClient(ctx,c,fields));
+    fields=>saveClient(ctx,c,{...fields,photo:picture()}));
+  const picture=bindPicture(box,c,h);
   const {email,active}=box.querySelector("form").elements;
   active.disabled=!email.value&&!c?.username;
   email.oninput=()=>{
@@ -153,7 +156,7 @@ function clientForm(ctx,c,focusEmail=false){
     else if(active.disabled)active.checked=c?.email?c.active:true;
     active.disabled=empty;
   };
-  if(focusEmail)email.focus();
+  box.querySelector(focus==="photo"?".picture-choose":'[name="'+focus+'"]').focus({preventScroll:true});
 }
 function credentialForm(ctx,c){
   const h=ctx.escapeText;
@@ -254,7 +257,8 @@ export async function clientAction(ctx,action,id){
   if(action==="client-open")ctx.showClient(id);
   if(action==="client-delete"&&c)return deleteClient(ctx,c);
   if(action==="client-new"||action==="client-edit")clientForm(ctx,c);
-  if(action==="client-add-email")clientForm(ctx,c,true);
+  if(action==="client-add-email")clientForm(ctx,c,"email");
+  if(action==="client-picture"&&c)clientForm(ctx,c,"photo");
   if(action==="client-credentials")credentialForm(ctx,c);
   if(action==="client-toggle"&&confirm((c.active?"Disable":"Enable")+" portal access for "+c.name+"?")){
     const controls=document.querySelectorAll(".profile button");

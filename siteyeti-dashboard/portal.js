@@ -1,4 +1,5 @@
 import {siteStatus} from "./site-health.js";
+import {clientAvatar} from "./client-picture.js";
 import {amounts} from "./amounts.js";
 import {priceMarkup} from "./price-markup.js";
 import {documentBanner,previewLines} from "./document-cards.js";
@@ -98,7 +99,8 @@ export function portalPage(ctx,section,selectedSite){
   if(section==="Invoices")return data.invoices.length?bills(data.invoices):panel("Your invoices",bills([]));
   const metrics=[["Active sites & tools",data.sites.length,"Sites"],["Proposals to review",pending.length,"Proposals"],["Unpaid invoices",open.length,"Invoices"]];
   return '<section class="portal-hero"><div><small>'+h(client.name)+'</small><h2>Welcome'+(client.contact?", "+h(client.contact):"")+'!</h2>'+
-    go('Message siteYeti<span class="unread-count" hidden></span>',"Messages","primary")+'</div><img src="assets/yeti-face.svg" alt=""></section>'+
+    go('Message siteYeti<span class="unread-count" hidden></span>',"Messages","primary")+'</div>'+
+    (client.photo?clientAvatar(client,h):'<img src="assets/yeti-face.svg" alt="">')+'</section>'+
     '<div class="portal-counts">'+metrics.map(([label,count,target])=>go('<strong>'+count+'</strong>'+label,target,"portal-count")).join("")+'</div>'+
     panel("Sites & tools",projects(data.sites.slice(0,3)),"Sites")+
     '<div class="'+(pending.length>1||data.invoices.length>1?"offer-stack":"wide")+'">'+group("Ready for review",pending.slice(0,3),true)+

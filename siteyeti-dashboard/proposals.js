@@ -27,6 +27,23 @@ export function selected(offer,choices){
   let index=0;
   return {...offer,items:offer.items.filter(item=>item.required||choices[index++]==="A")};
 }
+export function proposalShareIssue(offer){
+  if(!offer.client?.trim())return "Enter a client name before sharing.";
+  if(!offer.items.length)return "Add at least one item before sharing.";
+  for(const [index,item] of offer.items.entries()){
+    const label="Item "+(index+1);
+    if(!item.name?.trim())return label+" needs a name. Edit the proposal to name or remove it.";
+    if(item.free)continue;
+    // A saved zero with an explicit full line discount is intentional.
+    // Do not interpret an empty rate or a document discount as a free item.
+    const raw=String(item.rate??"").trim(),rate=Number(raw);
+    const fullDiscount=item.discount?.type==="percent"&&Number(item.discount.value)===100;
+    if(raw&&Number.isFinite(rate)&&(rate>0||(rate===0&&fullDiscount)))continue;
+    const name=item.name.trim().replace(/\s+/g," ");
+    return label+" (“"+(name.length>45?name.slice(0,44)+"…":name)+"”) needs a positive rate or the Free checkbox.";
+  }
+  return "";
+}
 export async function prepareProposal({db,data},offer,revision){
   offer.number=offer.number.trim();
   if(!offer.number)throw Error("Enter a proposal number.");
@@ -80,6 +97,7 @@ function preview(ctx,p,offer,lines,chosen){
   const {escapeText:h,btn,data}=ctx;
   const recipient=data.clients.find(c=>c.id===p.clientId && c.active);
   const shareable=p.active&&recipient;
+  const issue=p.state==="draft"&&proposalShareIssue(offer);
   const issued=offer.issue?new Date(offer.issue+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):"";
   const party=(label,name,contact,address)=>'<div><h3>'+label+'</h3><strong>'+h(name)+'</strong>'+
     [contact,address].filter(Boolean).map(value=>'<p>'+h(value)+'</p>').join("")+'</div>';
@@ -102,6 +120,7 @@ function preview(ctx,p,offer,lines,chosen){
       </div>
       ${shareable?'<details><summary>Private review link for '+h(recipient.email||recipient.username)+'</summary><input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'"></details>':""}
       ${p.state==="sent"&&!recipient?'<p>Client access is disabled.</p>':""}
+      ${issue?'<p class="danger" role="status">'+h(issue)+'</p>':""}
     </div>
     <article class="proposal-sheet" aria-label="Proposal ${h(offer.number)}">
       <div class="sheet-hero">
@@ -252,7 +271,8 @@ export async function proposalAction(ctx,action,id){
     return edit({...p,revision:p.revision+1,state:"draft",invoice:offer},true);
   }
   if(action==="proposal-share"){
-    if(!offer.client.trim() || offer.items.some(i=>!i.name.trim()||(!i.free && !(Number(i.rate)>0))))return toast("Enter a client, name each item and set a positive rate or mark it free.");
+    const issue=proposalShareIssue(offer);
+    if(issue)return toast(issue);
     const linked=data.clients.find(c=>c.id===p.clientId);
     if(!linked?.active||!(linked.email||linked.passwordUid))return toast("Link a client profile with an enabled login before sharing.");
     if(!confirm("Share this proposal and its notes in "+linked.name+"’s portal?"))return;
