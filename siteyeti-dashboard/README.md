@@ -2,6 +2,12 @@
 
 This source directory and its production output at `../dev/` belong to the same `dev` branch checkout. Only the production files are served at `https://siteyeti.dev/dev/`. The homepage is managed separately on `main`. The workspace-specific `firestore.rules` and `rules.test.mjs` contain real account addresses and are kept locally. Restore them from a private backup before testing or deploying access changes.
 
+## Site Portal
+
+Under **Sites → Edit**, assign a client, select **Site**, and enable **Site Portal**. Save and open **Site Portal → Connect this site** on the site card. Copy its connection code and download the connector and [integration guide](site-portal.md). Each site needs a one-time integration with its own protected routes.
+
+Admins and the assigned client can open **Sites → Site Portal** to create, reset and revoke individual logins. Employee accounts stay separate from dashboard access. Resetting or revoking access removes the old identity’s authorization. Its underlying Firebase Authentication record remains. No password is stored in Firestore or sent by email.
+
 ## Connect the project
 
 1. Open [siteyeti-dev](https://console.firebase.google.com/project/siteyeti-dev/overview). Register a [Web app](https://firebase.google.com/docs/web/setup) in Project settings. Leave Firebase Hosting unchecked.

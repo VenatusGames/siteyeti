@@ -9,7 +9,7 @@ const outdir = local ? "test-build" : "dist";
 await mkdir(outdir,{recursive:true});
 await build({entryPoints:["app.js","invoice.js"], bundle:true, outdir, minify:true,
   loader:{".html":"text",".png":"dataurl"}, define:{EMULATOR_TEST:JSON.stringify(local),TEST_ADMIN:JSON.stringify(testAdmin)}});
-for(const name of ["config.js","dashboard.css","invoice.css"]) await copyFile(name,outdir+"/"+name);
+for(const name of ["config.js","dashboard.css","invoice.css","site-portal.mjs","site-portal.md"]) await copyFile(name,outdir+"/"+name);
 // Keep the editor markup embedded in app.js in sync with its separately cached files.
 const revision=createHash("sha256");
 for(const name of ["app.js","invoice.js","invoice.css","dashboard.css"])revision.update(await readFile(outdir+"/"+name));
@@ -22,7 +22,7 @@ if (!local) {
   const git=(...args)=>execFileSync("git",["-C",repo,...args],{encoding:"utf8"}).trim();
   if(git("branch","--show-current")!=="dev" || git("rev-parse","--show-prefix")!=="")
     throw Error("Expected the dev branch in the parent directory. Local build is in dist.");
-  for(const name of ["index.html","app.js","config.js","dashboard.css","invoice.js","invoice.css",
+  for(const name of ["index.html","app.js","config.js","dashboard.css","invoice.js","invoice.css","site-portal.mjs","site-portal.md",
     "assets/alpine.svg","assets/siteyeti.svg","assets/yeti-face.svg","assets/Fredoka-OFL.txt","assets/fredoka-latin.woff2"])
     await copyFile(outdir+"/"+name,repo+"/dev/"+name);
   console.log("Built the static dashboard at ../dev");

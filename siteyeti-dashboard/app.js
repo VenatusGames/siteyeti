@@ -3,6 +3,7 @@ import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,se
 import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
 import {trackUnread,observeThread} from "./unread.js";
 import {confirmRemoval} from "./confirm-removal.js";
+import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
 import {portalSections,portalPage} from "./portal.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
@@ -197,7 +198,7 @@ function reset(){
   document.body.classList.remove("portal");
   $(".document-editor")?.remove();
   siteChecks.clear();
-  document.querySelectorAll(".product-dialog").forEach(dialog=>dialog.remove());
+  document.querySelectorAll(".product-dialog").forEach(dialog=>{dialog.close();dialog.remove();});
   $("dialog").close();
   $("#workspace").hidden=true;
   $("#gate").hidden=false;
@@ -423,9 +424,10 @@ function sites(list){
     const badge='<span class="tag '+status+'" title="Updated '+escapeText(when(s.updated))+'">'+escapeText(label)+'</span>';
     const link='<a class="out-link" href="'+escapeText(s.url)+'" title="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer"><span>'+escapeText(name)+'</span>'+arrowOut+'</a>';
     const check=portal?'<button data-action="portal-nav" data-id="Analytics" data-site="'+escapeText(s.id)+'">View analytics</button>':btn("Check","check",s.id);
+    const access=s.sitePortal&&s.portalId?btn("Site Portal","site-access",s.id,"portal-open"):"";
     if(!cards){
       const details=[kind,portal?address:client,s.active===false?"Inactive":"",!portal&&when(s.updated)].filter(Boolean);
-      return '<div class="row"><div>'+link+'<small>'+escapeText(details.join(" · "))+'</small></div><div class="tools">'+badge+check+'</div></div>';
+      return '<div class="row"><div>'+link+'<small>'+escapeText(details.join(" · "))+'</small></div><div class="tools">'+badge+check+access+'</div></div>';
     }
     const icon=kind==="Tool"?"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z":paths.Sites;
     const owner=client||"Unassigned";
@@ -435,7 +437,7 @@ function sites(list){
       '<div class="site-details"><div class="site-top"><span class="site-kind '+(kind==="Tool"?"tool":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>'+escapeText(kind)+'</span>'+badge+'</div>'+
       '<div class="site-info"><h2>'+link+'</h2><small title="'+escapeText(address)+'">'+escapeText(address)+'</small>'+
       '<div class="site-owner">'+(s.active===false?'<span class="tag">Inactive</span>':"")+'<span title="'+escapeText(owner)+'">'+escapeText(owner)+'</span></div></div>'+
-      '<div class="site-controls">'+check+(portal?"":btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger"))+'</div></div></article>';
+      '<div class="site-controls">'+check+access+(portal?"":btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger"))+'</div></div></article>';
   }).join("");
   return cards?'<div class="site-grid">'+items+'</div>':items;
 }
@@ -824,6 +826,7 @@ document.addEventListener("click",async e=>{
         }catch{toast("Couldn’t save your email preference. Please try again.");}
         if(section==="Settings")document.querySelector('[data-action="toggle-notifications"]')?.focus({preventScroll:true});
       }
+      if(action==="site-access")openSiteAccess(context(),data.sites.find(s=>s.id===id),true);
       if(action==="edit"&&invoice)edit(invoice);
       if(action==="portal-nav"&&portalSections.includes(id)){
         section=id;
@@ -860,6 +863,7 @@ document.addEventListener("click",async e=>{
       section="Email";roomId=null;render();
     }
     if(action.startsWith("client-")||action==="asset-edit")await clientAction(context(),action,id);
+    if(action==="site-access")openSiteAccess(context(),data.sites.find(s=>s.id===id),false);
     if(action.startsWith("proposal-"))await proposalAction(context(),action,id);
     if(action.startsWith("product-"))await productAction(context(),action,id);
     if(action==="create" || action==="edit")edit(invoice);

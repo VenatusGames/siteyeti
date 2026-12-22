@@ -180,22 +180,50 @@ function credentialForm(ctx,c){
 function assetForm(ctx,c,site){
   const {data,db,uid,escapeText:h}=ctx;
   const id=c?.id||site?.clientId;
-  form(site?"Edit site or tool":"New site or tool",
+  const box=form(site?"Edit site or tool":"New site or tool",
     '<label>Client<select name="clientId"><option value="">Unassigned</option>'+data.clients.map(user=>'<option value="'+h(user.id)+'" '+(user.id===id?"selected":"")+'>'+h(user.name)+'</option>').join("")+'</select></label>'+
     '<label>Type<select name="kind"><option>Site</option><option '+(site?.kind==="Tool"?"selected":"")+'>Tool</option></select></label>'+
     '<label>Name<input name="label" maxlength="120" value="'+h(site?.label)+'" placeholder="Defaults to the domain"></label>'+
     '<label>HTTPS address<input name="url" required maxlength="500" value="'+h(site?.url)+'" placeholder="example.com"></label>'+
     '<label class="inline"><input type="checkbox" name="active" '+(site?.active!==false?"checked":"")+'>Active and visible in the Client Portal</label>'+
-    '<p>Use the public address without passwords, tokens or query parameters.</p>',async values=>{
+    '<label class="portal-switch"><span>Site Portal<small>Let this client manage employee logins for this website.</small></span>'+
+    '<input type="checkbox" role="switch" name="sitePortal" '+(site?.sitePortal?"checked":"")+'></label>'+
+    '<p class="portal-hint"></p>',async values=>{
       const raw=values.url.trim();
       const url=new URL(raw.includes("://")?raw:"https://"+raw);
       if(url.protocol!=="https:"||url.port||url.search||url.hash||url.username||url.password||!/^[a-z0-9.-]+[.][a-z]+$/.test(url.hostname))throw Error("Use a public HTTPS address.");
       if(data.sites.some(s=>s.id!==site?.id&&s.url===url.href))throw Error("Address already saved. Edit the existing entry in Sites.");
       const entry={clientId:values.clientId,kind:values.kind,label:values.label.trim()||url.host,url:url.href,active:!!values.active,
         result:site?.url===url.href?site.result:"Checking…",by:uid,updated:serverTimestamp()};
-      if(site)await setDoc(doc(db,"sites",site.id),entry);
+      const linked=entry.kind==="Site"&&!!entry.clientId;
+      const keep=linked&&site?.portalId&&entry.clientId===site.clientId&&entry.url===site.url;
+      if(values.sitePortal&&!linked)throw Error("Choose a client and select Site to enable Site Portal.");
+      if(site?.portalId&&!keep&&!confirm("Changing the client, site address or type disconnects the existing Site Portal. Its logins will stop working. Continue?"))throw Error("No changes saved.");
+      if(keep||values.sitePortal){
+        entry.sitePortal=!!values.sitePortal;
+        entry.portalId=keep?site.portalId:crypto.randomUUID();
+      }
+      if(site)await runTransaction(db,async tx=>{
+        const ref=doc(db,"sites",site.id);
+        const latest=(await tx.get(ref)).data();
+        if(!latest||["clientId","kind","label","url","active","portalId","sitePortal"].some(k=>latest[k]!==site[k]))
+          throw Error("Site changed. Reopen it before editing.");
+        tx.set(ref,{...entry,result:latest.url===entry.url?latest.result:entry.result});
+      });
       else await addDoc(collection(db,"sites"),entry);
     });
+  const fields=box.querySelector("form").elements;
+  function update(){
+    const canLink=fields.kind.value==="Site"&&!!fields.clientId.value;
+    fields.sitePortal.disabled=!canLink;
+    if(!canLink)fields.sitePortal.checked=false;
+    box.querySelector(".portal-hint").textContent=!canLink?"Choose a client and select Site to enable logins.":
+      !fields.sitePortal.checked?"Turning this off pauses access and keeps the login list.":
+      !fields.active.checked?"An inactive site cannot accept logins.":
+      "Save, then open Site Portal on the site card to get the connection code.";
+  }
+  box.onchange=update;
+  update();
 }
 async function deleteClient({db,uid,showClient,toast},client){
   const record=[client.name,client.email,client.username&&"@"+client.username].filter(Boolean).join(" · ");
