@@ -56,6 +56,10 @@ Open **Products → New product** to set the name, description, unit price, curr
 
 Use **Add products** in an invoice or proposal, search the library and select one or more products. The picker shows matching currencies and free products. Each line is an editable copy. Updating or deleting a product never changes saved documents. The Firestore rules for `products` must be published with this build.
 
+### Search
+
+Search Sites by name, domain or linked client. Search Clients by contact, email, username or a linked site. Proposals and Invoices match document numbers, services, saved client names and current profiles. Messages matches clients and email addresses. Billing matches clients and services. Combine words to narrow the results. Each list keeps its own query until you clear it, refresh or sign out.
+
 ### Planning and navigation
 
 Open **Planning → New note** to share a plain-text note with every admin. Open a card to read the full text, edit, pin or delete it. Pins and deletions apply to the whole team. Search covers titles, note text and the most recent editor. Notes use your saved reply name or your account email. If someone else saves first, copy your draft before reopening the latest version.

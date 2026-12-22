@@ -53,7 +53,7 @@ export function directory({data,escapeText:h,btn}){
   const cards=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
     const active=data.sites.filter(s=>s.clientId===c.id&&s.active).length;
     const bills=data.invoices.filter(x=>x.clientId===c.id&&x.state==="open").length;
-    return '<article class="panel profile-card">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+bills+'</b> Unpaid</span></div>'+
+    return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+bills+'</b> Unpaid</span></div>'+
       '<div class="split">'+access(c)+btn("View profile","client-open",c.id)+'</div></article>';
   }).join("");
   const old=[...new Set(data.invoices.filter(i=>!i.clientId).map(i=>i.invoice.client.trim()).filter(Boolean))];

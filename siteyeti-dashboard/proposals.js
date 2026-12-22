@@ -56,7 +56,7 @@ export function proposalList({btn,escapeText:h,price},list,cards=false){
       const editable=p.state==="draft"||p.state==="sent";
       const client=offer.client||"No client selected";
       const count=final(p)?selected(offer,p.choices).items.length:p.count;
-      return '<article class="record-card proposal-card"><div class="proposal-heading"><strong title="'+h(offer.number)+'">'+h(offer.number)+'</strong>'+proposalBadges(p)+'</div>'+
+      return '<article class="record-card proposal-card" data-record="'+h(p.id)+'"><div class="proposal-heading"><strong title="'+h(offer.number)+'">'+h(offer.number)+'</strong>'+proposalBadges(p)+'</div>'+
         '<div class="record-copy"><h2 title="'+h(client)+'">'+h(client)+'</h2><p>'+h(offer.issue)+' · '+count+(count===1?" item":" items")+'</p></div>'+
         '<div><small>'+(final(p)?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong class="record-price">'+price(total,offer.currency)+'</strong></div>'+
         '<div class="record-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+btn("Delete","proposal-delete",p.id,"danger")+'</div></article>';

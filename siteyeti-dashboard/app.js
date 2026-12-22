@@ -9,6 +9,7 @@ import {expensePage,expenseAction} from "./expenses.js";
 import {ranges,revenueReport,revenuePage,overviewMetrics,bindMonthlyChart} from "./revenue.js";
 import {mountPlanning} from "./planning.js";
 import {billingPreview,billingPage} from "./billing.js";
+import {createListSearch} from "./list-search.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
@@ -17,6 +18,7 @@ import {productPage,productAction,pickProducts,productForm} from "./products.js"
 import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal} from "./proposals.js";
 
 const $=s=>document.querySelector(s);
+const listSearch=createListSearch();
 const editorVersion=new URL(document.currentScript.src).searchParams.get("v");
 const editorQuery=editorVersion?"?v="+encodeURIComponent(editorVersion):"";
 const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -168,6 +170,7 @@ function setupDrawer(){
   };
 }
 function reset(){
+  listSearch.reset();
   stopPlanning?.();
   stopPlanning=null;
   resetEmail();
@@ -466,9 +469,13 @@ function render(){
   $("#actions").innerHTML="";
   let html="";
   if(section==="Billing"){
-    billingPage({...context(),currencies,money},billing,!!portal,$("#content"),$("#actions"));
+    billingPage({...context(),currencies,money,listSearch},billing,!!portal,$("#content"),$("#actions"));
     return;
   }
+  const searchable=section==="Sites"||section==="Invoices"||
+    (section==="Proposals"&&(portal||!proposalId))||
+    (!portal&&((section==="Clients"&&!clientId)||(section==="Messages"&&!roomId)));
+  if(!searchable)listSearch.hide();
   if(portal){
     if(section==="Overview")$("#title").textContent="Client Portal";
     html=portalPage({...context(),sites},section,selectedSite);
@@ -522,6 +529,7 @@ function render(){
     html=messages();
   }
   renderContent(html);
+  if(searchable)listSearch.bind(section,data,!!portal);
   if($("#report-range")){
     $("#report-range").onchange=e=>{reportView.range=e.target.value;reportView.month="";render();};
     bindMonthlyChart($("#content"),reportView);

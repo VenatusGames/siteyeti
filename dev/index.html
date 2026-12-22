@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>siteYeti · Dashboard</title>
 <link rel="icon" href="./assets/yeti-face.svg">
-<link rel="stylesheet" href="./dashboard.css?v=bcb18b7d2314">
+<link rel="stylesheet" href="./dashboard.css?v=6a7ffed8dc5b">
 <script src="./config.js"></script>
-<script defer src="./app.js?v=bcb18b7d2314"></script>
+<script defer src="./app.js?v=6a7ffed8dc5b"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -52,6 +52,13 @@
  </div>
  <main>
   <header><h1 id="title"></h1><div id="actions"></div></header>
+  <div id="list-search" role="search" hidden>
+   <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+   <input type="search" id="list-query" aria-controls="content" autocomplete="off" spellcheck="false">
+   <small id="list-count" role="status"></small>
+   <button type="button" id="list-clear" class="link" hidden>Clear</button>
+  </div>
+  <section class="panel empty" id="list-empty" hidden><h3>No matches</h3><p>Try another search or clear the filter.</p></section>
   <div id="content"></div>
   <a class="home-link" href="/"><svg class="arrow arrow-left" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>Back to homepage</a>
  </main>

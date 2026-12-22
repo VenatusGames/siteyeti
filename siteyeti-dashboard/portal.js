@@ -20,7 +20,7 @@ function proposals({escapeText:h,arrowOut,price},list){
     const extra=offer.items.length-3;
     const summary=p.state==="declined"?"<small>No invoice created</small>":
       '<div><small>'+(approved?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong>'+money(total)+'</strong></div>';
-    return `<a class="offer-tile ${p.state}" href="#proposal/${encodeURIComponent(p.id)}" aria-label="${action} proposal ${h(offer.number)} · ${proposalStatus(p)}">
+    return `<a class="offer-tile ${p.state}" data-record="${h(p.id)}" href="#proposal/${encodeURIComponent(p.id)}" aria-label="${action} proposal ${h(offer.number)} · ${proposalStatus(p)}">
       ${documentBanner("Proposal",offer.number,h)}
       <div class="offer-meta proposal-meta">${proposalBadges(p)}<small>${h(issued)}</small></div>
       <div class="offer-lines">${preview}${extra>0?"<small>+ "+extra+" more</small>":""}</div>

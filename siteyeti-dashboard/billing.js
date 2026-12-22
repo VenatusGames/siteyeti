@@ -121,6 +121,8 @@ export function billingPage(ctx,view,portal,content,actions){
     content.innerHTML='<div class="billing-notice"><span class="tag open">'+summary+'</span><p>'+message+'</p></div>'+intro+
       (bills.length?'<section class="billing-grid" aria-label="Recurring bills">'+bills.map(card).join("")+'</section>':empty)+
       (customer?'<section class="panel"><h2>Payment history</h2><p>No payments recorded.</p></section>':"");
+    if(customer)ctx.listSearch.hide();
+    else ctx.listSearch.bind("Billing",{clients,bills});
     const select=content.querySelector("#billing-client");
     if(select)select.onchange=()=>{view.client=select.value;draw();};
     for(const root of [actions,content])for(const el of root.querySelectorAll("[data-billing]"))el.onclick=()=>{

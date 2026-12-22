@@ -45,7 +45,7 @@ export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
     const manage=clientView?"":next+btn("Delete","delete",id,"danger");
     const client=h(i.client||"No client");
     const count=i.items.length;
-    return `<article class="offer-tile invoice-tile invoice-${state}" aria-label="Invoice ${h(i.number)} · ${client} · ${status}">
+    return `<article class="offer-tile invoice-tile invoice-${state}" data-record="${h(id)}" aria-label="Invoice ${h(i.number)} · ${client} · ${status}">
       ${documentBanner("Invoice",i.number,h)}
       <div class="offer-meta"><span class="tag">${status}</span><small class="${late?"danger":""}">${dateText}</small></div>
       <div class="invoice-party"><h4 title="${client}">${client}</h4><small>${count} ${count===1?"item":"items"}</small></div>

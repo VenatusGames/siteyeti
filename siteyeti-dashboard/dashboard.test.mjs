@@ -8,6 +8,31 @@ import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes} from "./planning.js";
+import {matchesQuery,searchIndex} from "./list-search.js";
+
+test("list searches combine owner, site, contact and document terms without mixing clients",()=>{
+  const clientId="a";
+  const invoice={client:"Former Name",number:"INV-973",currency:"USD",items:[
+    {name:"Website",required:true},{name:"Hosting",description:"Daily backups"}]};
+  const data={
+    clients:[{id:"a",name:"Café North",contact:"Sam Green",email:"sam@example.test",username:"sgreen"},{id:"b",name:"South"}],
+    sites:[{id:"one",clientId,label:"Shop",url:"https://shop.test"},{id:"two",clientId:"b",label:"Portfolio"}],
+    rooms:[{id:"chat",clientId}],
+    invoices:[{id:"bill",clientId,invoice,state:"open"}],
+    proposals:[{id:"p",clientId,snapshot:JSON.stringify(invoice),state:"converted",choices:"D",clientSignature:{}}],
+    bills:[{name:"Support",client:clientId}]
+  };
+  const find=(section,q,portal=false)=>[...searchIndex(section,data,portal)].filter(([,text])=>matchesQuery(q)(text)).map(([id])=>id);
+  assert.deepEqual(find("Sites","  CAFE   Shop.TEST "),["one"]);
+  assert.deepEqual(find("Sites","south shop"),[]);
+  assert.deepEqual(find("Clients","@sgreen shop"),["a"]);
+  assert.deepEqual(find("Messages","sam@ green"),["chat"]);
+  assert.deepEqual(find("Invoices","973 Former north unpaid"),["bill"]);
+  assert.deepEqual(find("Invoices","paid"),[]);
+  assert.deepEqual(find("Proposals","signed cafe backups"),["p"]);
+  assert.deepEqual(find("Proposals","backups",true),[]);
+  assert.deepEqual(find("Billing","north support"),["0"]);
+});
 import {billingPreview,visibleBills} from "./billing.js";
 
 test("billing previews are temporary and client examples never contain admin drafts",()=>{
