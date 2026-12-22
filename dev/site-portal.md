@@ -6,7 +6,7 @@ Each website keeps its own login screen, editor and content. SiteYeti manages th
 
 1. In the siteYeti admin dashboard, open **Sites → Edit**, assign an active client and enable **Site Portal** on an active site. Save.
 2. Open **Site Portal → Connect this site**. Download `site-portal.mjs` and copy the connection code into the site's server environment as `SITEYETI_PORTAL`. It identifies the site and contains public Firebase web configuration. Fix the code in the server configuration so a visitor can't switch which site grants access.
-3. Use **Sites → Site Portal → Add login** in the Client Portal to assign a work email and a unique password of at least 15 characters. Share credentials privately. The same address can have separate passwords on different sites.
+3. In the Client Portal, open **Site Portal** in the sidebar, choose the site and select **Add user**. Assign a work email and a unique password of at least 15 characters. Share credentials privately. The same address can have separate passwords on different sites.
 
 ## Connect the login and protected routes
 

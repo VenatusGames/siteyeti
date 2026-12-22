@@ -5,7 +5,7 @@ import {trackUnread,observeThread} from "./unread.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
-import {portalSections,portalPage} from "./portal.js";
+import {portalSections,portalPage,clientPortals,clientSections} from "./portal.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
@@ -33,6 +33,7 @@ const paths={
  Clients:"M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M16 4q7 3 0 7m2 4q4 1 4 6",
  Planning:"M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM3 7h5M3 12h5M3 17h5M11 8h5M11 12h5",
  Sites:"M3 4h18v16H3zM3 9h18M7 6.5h1M11 6.5h1",
+ "Site Portal":"M3 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M9.5 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M19 7v6M16 10h6",
  Proposals:"M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5",
  Invoices:"M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6",
  Billing:"M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20M6 15h4",
@@ -43,9 +44,9 @@ const paths={
  Settings:"M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z",
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
-const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings"].includes(name));
+const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
-let replyName="",unread,selectedSite="",stopPlanning;
+let replyName="",unread,selectedSite="",stopPlanning,siteDirectory;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
 let financeTab="Revenue",expenseError=false;
 let billing=billingPreview();
@@ -176,6 +177,8 @@ function setupDrawer(){
   };
 }
 function reset(){
+  siteDirectory?.stop();
+  siteDirectory=null;
   listSearch.reset();
   stopPlanning?.();
   stopPlanning=null;
@@ -478,7 +481,14 @@ function render(){
   const draft=$("#compose textarea")?.value;
   const sameRoom=$("#compose")?.dataset.room===roomId;
   stopChat?.();
-  const sections=portal?portalSections:adminSections;
+  const portals=portal?clientPortals(data):[];
+  const sections=portal?clientSections(portals):adminSections;
+  if(section==="Site Portal"&&!portals.length)section="Sites";
+  const currentPortal=section==="Site Portal"&&(portals.find(s=>s.id===selectedSite)||portals[0]);
+  if(siteDirectory&&(!currentPortal||["id","portalId","label","url"].some(k=>siteDirectory.site[k]!==currentPortal[k]))){
+    siteDirectory.stop();
+    siteDirectory=null;
+  }
   const label=name=>portal&&name==="Messages"?"Support":name;
   const badge='<span class="unread-count" hidden></span>';
   $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"?badge:"")+'</button>').join("");
@@ -498,6 +508,25 @@ function render(){
     (section==="Proposals"&&(portal||!proposalId))||
     (!portal&&((section==="Clients"&&!clientId)||(section==="Messages"&&!roomId)));
   if(!searchable)listSearch.hide();
+  if(currentPortal){
+    selectedSite=currentPortal.id;
+    if(portals.length>1){
+      const picker=document.createElement("select");
+      picker.setAttribute("aria-label","Choose a site");
+      for(const s of portals)picker.add(new Option(s.label+" · "+new URL(s.url).host,s.id));
+      picker.value=selectedSite;
+      picker.onchange=()=>{selectedSite=picker.value;render();};
+      $("#actions").append(picker);
+    }
+    // Keep credentials being entered intact across unrelated Firestore updates.
+    if(!siteDirectory){
+      const page=document.createElement("section");
+      page.className="panel site-access site-members";
+      $("#content").replaceChildren(page);
+      siteDirectory={site:currentPortal,stop:openSiteAccess(context(),currentPortal,page)};
+    }
+    return;
+  }
   if(portal){
     if(section==="Overview")$("#title").textContent="Client Portal";
     html=portalPage({...context(),sites,notifications},section,selectedSite);
@@ -826,9 +855,14 @@ document.addEventListener("click",async e=>{
         }catch{toast("Couldn’t save your email preference. Please try again.");}
         if(section==="Settings")document.querySelector('[data-action="toggle-notifications"]')?.focus({preventScroll:true});
       }
-      if(action==="site-access")openSiteAccess(context(),data.sites.find(s=>s.id===id),true);
+      if(action==="site-access"&&clientPortals(data).some(s=>s.id===id)){
+        selectedSite=id;
+        section="Site Portal";
+        render();window.scrollTo(0,0);
+      }
       if(action==="edit"&&invoice)edit(invoice);
       if(action==="portal-nav"&&portalSections.includes(id)){
+        if(id===section&&id==="Site Portal")return;
         section=id;
         selectedSite=button.dataset.site||"";
         render();window.scrollTo(0,0);
@@ -863,7 +897,7 @@ document.addEventListener("click",async e=>{
       section="Email";roomId=null;render();
     }
     if(action.startsWith("client-")||action==="asset-edit")await clientAction(context(),action,id);
-    if(action==="site-access")openSiteAccess(context(),data.sites.find(s=>s.id===id),false);
+    if(action==="site-access")openSiteAccess(context(),data.sites.find(s=>s.id===id));
     if(action.startsWith("proposal-"))await proposalAction(context(),action,id);
     if(action.startsWith("product-"))await productAction(context(),action,id);
     if(action==="create" || action==="edit")edit(invoice);

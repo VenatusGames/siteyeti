@@ -46,24 +46,28 @@ async function changeLogin(db,site,email,password,previous){
   }
 }
 
-export function openSiteAccess(ctx,site,clientView){
+export function openSiteAccess(ctx,site,page=null){
   if(!site?.sitePortal||!site.portalId)return;
   const {db,escapeText:h,toast}=ctx;
-  const box=document.createElement("dialog");
-  box.className="product-dialog site-access";
+  const box=page||document.createElement("dialog");
+  if(!page)box.className="product-dialog site-access";
   box.setAttribute("aria-labelledby","site-access-title");
   const code=[db.app.options.projectId,site.id,site.portalId,db.app.options.apiKey].join(":");
-  const controls=clientView?"":`<details class="portal-setup"><summary>Connect this site</summary>
+  const controls=page?"":`<details class="portal-setup"><summary>Connect this site</summary>
     <p>Install the connector on this site’s server and use this site’s connection code. Turning on Site Portal alone won’t change the site’s login.</p>
     <label>Connection code<input readonly value="${h(code)}"></label>
     <div class="tools"><button type="button" class="copy">Copy code</button>
       <a href="site-portal.mjs" download>Download connector</a></div>
     <p>Call signIn(email, password) at login and verify(token) before each protected request.</p>
     <a href="site-portal.md" download>Download integration guide</a></details>`;
-  box.innerHTML=`<div class="split"><h2 id="site-access-title">Site Portal</h2><button class="link done">Done</button></div>
-    <strong class="portal-site">${h(site.label)}</strong>
-    <p>These logins give people access to this website’s portal only. They can’t access your siteYeti dashboard.</p>${controls}
-    <section class="portal-directory"><div class="split"><h3>People with access</h3><button class="primary add" disabled>+ Add login</button></div>
+  const heading=page?`<div class="member-site">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 9h18M7 6.5h1M11 6.5h1"/></svg>
+    <div><h2 id="site-access-title">${h(site.label)}</h2><small>${h(new URL(site.url).host)}</small></div></div>`:
+    `<div class="split"><h2 id="site-access-title">Site Portal</h2><button class="link done">Done</button></div>
+      <strong class="portal-site">${h(site.label)}</strong>`;
+  box.innerHTML=`${heading}
+    <p>Users can sign in to this website’s portal only. They won’t have access to your siteYeti dashboard.</p>${controls}
+    <section class="portal-directory"><div class="split"><h3>People with access</h3><button class="primary add" disabled>+ Add user</button></div>
       <div class="people" aria-live="polite"><p>Loading logins…</p></div></section>
     <form hidden autocomplete="off">
       <h3></h3>
@@ -98,14 +102,14 @@ export function openSiteAccess(ctx,site,clientView){
     const fields=form.elements;
     fields.email.value=person?.email||"";
     fields.email.readOnly=!!person;
-    $("form h3").textContent=person?"Reset password":"Add a login";
-    $(".save").textContent=person?"Reset password":"Create login";
+    $("form h3").textContent=person?"Reset password":"Add user";
+    $(".save").textContent=person?"Reset password":"Create user";
     (person?fields.password:fields.email).focus();
   }
-  $(".done").onclick=()=>box.close();
+  if(!page)$(".done").onclick=()=>box.close();
   $(".cancel").onclick=list;
   $(".add").onclick=()=>edit(null);
-  if(!clientView)$(".copy").onclick=async()=>{
+  if(!page)$(".copy").onclick=async()=>{
     try{await navigator.clipboard.writeText(code);$(".copy").textContent="Copied";}
     catch{$(".portal-setup input").select();error.textContent="Copy the selected code.";}
   };
@@ -137,8 +141,10 @@ export function openSiteAccess(ctx,site,clientView){
     catch(err){error.textContent=err.message;}
     finally{setBusy(false);}
   };
-  document.body.append(box);
-  box.showModal();
+  if(!page){
+    document.body.append(box);
+    box.showModal();
+  }
   const stop=onSnapshot(refs(db,site).accounts,snap=>{
     available=true;
     people=snap.docs.map(d=>d.data()).sort((a,b)=>a.email.localeCompare(b.email));
@@ -146,7 +152,7 @@ export function openSiteAccess(ctx,site,clientView){
     $(".people").innerHTML=people.map((p,i)=>`<div class="row"><strong>${h(p.email)}</strong><div class="tools">
       <button data-index="${i}" class="link reset">Reset password</button>
       <button data-index="${i}" class="link danger">Revoke</button></div></div>`).join("")||
-      "<p>No logins yet. Add someone to give them access.</p>";
+      "<p>No users yet. Add a user to give them access to this site.</p>";
   },()=>{
     available=false;
     form.reset();form.hidden=true;directory.hidden=false;
@@ -154,5 +160,7 @@ export function openSiteAccess(ctx,site,clientView){
     $(".people").textContent="";
     error.textContent="Access unavailable. Check that the site, client and Site Portal are enabled.";
   });
-  box.onclose=()=>{stop();form.reset();box.remove();};
+  const close=()=>{stop();form.reset();box.remove();};
+  if(!page)box.onclose=close;
+  return close;
 }

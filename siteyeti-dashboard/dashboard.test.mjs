@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
 import {probeSite,siteStatus} from "./site-health.js";
-import {portalPage,portalSections} from "./portal.js";
+import {portalPage,clientSections,clientPortals} from "./portal.js";
 import {loginError} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
@@ -221,7 +221,7 @@ test("client dashboard separates review, history and empty analytics by site",()
            {id:"b",label:"Second",url:"https://two.example/",result:"HTTP 200"}],
     proposals:[{id:"one",state:"sent",snapshot},{id:"two",state:"declined",snapshot},{id:"three",state:"converted",clientSignature:{name:"Sam"},choices:"DA",snapshot}]
   }};
-  assert.deepEqual(portalSections,["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages","Settings"]);
+  assert.deepEqual(clientSections(clientPortals(ctx.data)),["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages","Settings"]);
   const offers=portalPage(ctx,"Proposals");
   assert.match(offers,/#proposal\/one" aria-label="Review proposal P-1/);
   assert.match(offers,/Past proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);
@@ -239,6 +239,19 @@ test("client dashboard separates review, history and empty analytics by site",()
   assert.doesNotMatch(analytics,/HTTP 404/);
   assert.match(analytics,/Analytics coming soon/);
   assert.match(portalPage(ctx,"Messages"),/id="compose"/);
+});
+
+test("Site Portal appears only for clients with enabled sites and keeps their list in name order",()=>{
+  const client={id:"a",active:true};
+  const site={clientId:"a",kind:"Site",active:true,sitePortal:true,portalId:"scope",label:"Main"};
+  const data={clients:[client],sites:[{...site,active:false},{...site,sitePortal:false},{...site,portalId:""},
+    {...site,kind:"Tool"},{...site,clientId:"b"}]};
+  assert.equal(clientSections(clientPortals(data)).includes("Site Portal"),false);
+  data.sites.push(site,{...site,label:"Blog",portalId:"blog"});
+  assert.deepEqual(clientPortals(data).map(s=>s.label),["Blog","Main"]);
+  assert.equal(clientSections(clientPortals(data))[2],"Site Portal");
+  client.active=false;
+  assert.deepEqual(clientPortals(data),[]);
 });
 
 test("first bill discounts stay separate from tax-inclusive renewals",()=>{

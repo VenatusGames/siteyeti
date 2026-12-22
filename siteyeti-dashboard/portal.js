@@ -3,7 +3,16 @@ import {amounts} from "./amounts.js";
 import {documentBanner,previewLines} from "./document-cards.js";
 import {selected,needsSignature,proposalBadges,proposalStatus} from "./proposals.js";
 
-export const portalSections=["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages","Settings"];
+export const portalSections=["Overview","Sites","Site Portal","Analytics","Proposals","Invoices","Billing","Messages","Settings"];
+export function clientPortals({clients,sites}){
+  const client=clients[0];
+  if(!client?.active)return [];
+  return sites.filter(s=>s.clientId===client.id&&s.active&&s.kind==="Site"&&s.sitePortal&&s.portalId)
+    .sort((a,b)=>a.label.localeCompare(b.label)||a.url.localeCompare(b.url));
+}
+export function clientSections(portals){
+  return portals.length?portalSections:portalSections.filter(name=>name!=="Site Portal");
+}
 const go=(label,section,style="link")=>'<button class="'+style+'" data-action="portal-nav" data-id="'+section+'">'+label+'</button>';
 
 function proposals({escapeText:h,arrowOut,price},list){

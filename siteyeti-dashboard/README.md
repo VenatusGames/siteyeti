@@ -6,7 +6,7 @@ This source directory and its production output at `../dev/` belong to the same 
 
 Under **Sites → Edit**, assign a client, select **Site**, and enable **Site Portal**. Save and open **Site Portal → Connect this site** on the site card. Copy its connection code and download the connector and [integration guide](site-portal.md). Each site needs a one-time integration with its own protected routes.
 
-Admins and the assigned client can open **Sites → Site Portal** to create, reset and revoke individual logins. Employee accounts stay separate from dashboard access. Resetting or revoking access removes the old identity’s authorization. Its underlying Firebase Authentication record remains. No password is stored in Firestore or sent by email.
+Clients with an enabled site can open **Site Portal** in the sidebar, choose the site and select **Add user**. The same page lists users and lets clients reset passwords or revoke access. Admins manage users from **Sites → Site Portal**. Employee accounts stay separate from dashboard access. Resetting or revoking access removes the old identity’s authorization. Its underlying Firebase Authentication record remains. No password is stored in Firestore or sent by email.
 
 ## Connect the project
 
