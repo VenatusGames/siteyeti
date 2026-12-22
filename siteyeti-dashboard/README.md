@@ -30,11 +30,11 @@ Before the first live send, confirm that [Gmail API](https://console.cloud.googl
 
 Publish the reviewed Firestore rules with the new staff-only emailTemplates collection before using this version. Run `node --test mail.test.mjs` for local tests using a simulated transport. Review the sender and recipient before a real send. Check Gmail’s Sent folder before retrying any ambiguous result. Messages are sent as HTML and plain text with the mascot embedded. Replies return to Gmail and are separate from portal chat.
 
-### Services and responsibilities
+### Services, purchases and responsibilities
 
-Open **Clients → View profile → Services**. Use **Import products** to select one or more catalog items and activate them for the client. Each service keeps a copy of the price, quantity, free offer, frequency and description. Later catalog edits leave those terms intact. Use **Add service** for custom work. A product can be imported once per profile. To resume a paused or ended service, expand **Paused and ended** and edit its status.
+Open **Clients → View profile**. The **Services** tab shows recurring items and **Purchases** shows one-time items, newest first. **Import products** accepts a mix of both and routes each item by its saved frequency. A product can be imported once per profile. Each item keeps a copy of its price, quantity, free offer, frequency and description. **Add service** and **Add purchase** create custom items. Editing the frequency moves an item between tabs and keeps its linked responsibilities.
 
-Totals group active paid services by currency and frequency. They describe the agreed prices. Tracking services does not issue invoices, collect payments or change revenue. Under **Responsibilities**, track a general task or link it to a service, add an owner and due date, and check it off when finished. Expand **Completed** to reopen it. Deleting a service keeps its responsibilities.
+Service totals group active recurring items by currency and frequency. Purchase totals exclude archived purchases. Tracking these amounts does not issue invoices, collect payments or change revenue. Under **Responsibilities**, track a general task or link it to an item, add an owner and due date, and check it off when finished. Expand **Completed** to reopen it. Deleting an item keeps its responsibilities.
 
 Only admins can read or change these records. They sync under `clients/{clientId}/work` even for clients without login access. Deleting the client removes the profile from the dashboard and retains the records under the old client ID.
 

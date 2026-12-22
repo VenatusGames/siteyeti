@@ -77,7 +77,7 @@ export function profile(ctx,c){
     btn("Delete client","client-delete",c.id,"link danger")+'</div>';
   const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2><div class="tools">'+controls+'</div></div>';
   return '<section class="panel profile"><div class="split">'+identity(c,h)+access(c)+'</div>'+actions+'</section>'+
-    '<section class="panel client-work" aria-label="Services and responsibilities"></section>'+
+    '<section class="panel client-work" aria-label="Services, purchases and responsibilities"></section>'+
     '<section class="panel client-notes" aria-label="Client notes"></section>'+
     '<section class="panel">'+head("Sites & tools",btn("+ Add site or tool","client-asset",c.id))+
     (projects.map(s=>'<div class="row"><div><a class="out-link" target="_blank" rel="noopener noreferrer" href="'+h(s.url)+'"><span>'+h(s.label)+'</span>'+ctx.arrowOut+'</a><small>'+h(s.kind)+' · '+h(new URL(s.url).host)+'</small></div><div class="tools"><span class="tag '+(s.active?"paid":"")+'">'+(s.active?"Active":"Inactive")+'</span>'+
@@ -233,7 +233,7 @@ function assetForm(ctx,c,site){
 async function deleteClient({db,uid,showClient,toast},client){
   const record=[client.name,client.email,client.username&&"@"+client.username].filter(Boolean).join(" · ");
   if(!await confirmRemoval("client",record,
-    "This removes the profile, revokes portal access and closes the chat. Admins keep the chat history, invoices, proposals, sites and expenses. Internal services, responsibilities and notes stay stored but disappear from the dashboard."))return;
+    "This removes the profile, revokes portal access and closes the chat. Admins keep the chat history, invoices, proposals, sites and expenses. Internal services, purchases, responsibilities and notes stay stored but disappear from the dashboard."))return;
   const profile=doc(db,"clients",client.id);
   const room=doc(db,"rooms",client.id);
   await runTransaction(db,async tx=>{

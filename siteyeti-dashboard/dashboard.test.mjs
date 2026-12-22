@@ -10,7 +10,7 @@ import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes} from "./planning.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount} from "./unread.js";
-import {activeServiceTotals,serviceFromProduct} from "./client-work.js";
+import {profileItems,serviceFromProduct} from "./client-work.js";
 
 test("client services snapshot product terms and total active charges by currency and period",()=>{
   const product={id:"hosting",name:"Hosting",description:"Managed",units:1500,cents:1299,free:false,currency:"USD",billing:"monthly"};
@@ -22,12 +22,22 @@ test("client services snapshot product terms and total active charges by currenc
   assert.equal(service.productId,"hosting");
   const free=serviceFromProduct({...product,free:true,cents:0,originalCents:1200},"2026-07-01");
   assert.equal(free.rate,1200);
-  assert.deepEqual(activeServiceTotals([service,free,{...service,status:"paused"},{...service,status:"ended"},
-    {...service,currency:"EUR"},{...service,billing:"annual"},{...service,productId:"",units:1000}]),[
+  assert.deepEqual(profileItems([service,free,{...service,status:"paused"},{...service,status:"ended"},
+    {...service,currency:"EUR"},{...service,billing:"annual"},{...service,productId:"",units:1000}],"services").totals,[
     {currency:"EUR",billing:"monthly",cents:1949},
     {currency:"USD",billing:"monthly",cents:3248},
     {currency:"USD",billing:"annual",cents:1949}
   ]);
+});
+
+test("client tabs separate one-time purchases, including existing free and archived records",()=>{
+  const purchase={kind:"service",id:"old",billing:"once",rate:1200,units:2000,currency:"USD",started:"2026-01-01",status:"active"};
+  const recurring={...purchase,id:"service",billing:"quarterly"};
+  const free={...purchase,id:"free",free:true,started:"2026-02-01"};
+  const archived={...purchase,id:"archived",status:"ended"};
+  const items=[purchase,recurring,free,archived];
+  assert.deepEqual(profileItems(items,"services"),{active:[recurring],past:[],totals:[{currency:"USD",billing:"quarterly",cents:2400}]});
+  assert.deepEqual(profileItems(items,"purchases"),{active:[free,purchase],past:[archived],totals:[{currency:"USD",billing:"once",cents:2400}]});
 });
 
 test("unread badges count incoming messages for each account independently",()=>{
