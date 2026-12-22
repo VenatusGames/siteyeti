@@ -243,6 +243,20 @@ button.portal-open{color:#075da4;border-color:#99cff2;font-weight:650}
 .site-access .people strong{overflow-wrap:anywhere;min-width:0}
 .site-access .people .row{flex-wrap:wrap;gap:5px}
 .site-access .danger:empty{display:none}
+.member-site{display:flex;align-items:center;gap:13px;margin-bottom:15px}
+.member-site svg{width:44px;height:44px;padding:10px;flex:none;stroke:var(--blue);stroke-width:1.8;fill:none;background:var(--ice);border-radius:13px;stroke-linejoin:round}
+.site-members form label{display:grid;gap:6px;font-weight:600;margin:15px 0;max-width:480px}
+.site-members form footer{max-width:480px}
+.site-members .people>p{background:#f5f9fd;text-align:center;margin-top:16px;padding:24px 12px;border-radius:12px}
+.site-members .people .tools{gap:8px}
+.site-members [role=alert]{margin-top:12px}
+.portal #actions,.portal #actions select{max-width:100%}
+@media(max-width:480px){
+ .site-members{padding:16px}
+ .site-members .add{padding-inline:10px}
+ .site-members .people .row{align-items:flex-start;flex-direction:column}
+ .site-members input{font-size:16px}
+}
 .portal-setup{margin-top:16px;padding:14px;background:var(--ice);border-radius:12px}
 .portal-setup summary{font-weight:600;cursor:pointer}
 .portal-setup input{font:13px monospace}

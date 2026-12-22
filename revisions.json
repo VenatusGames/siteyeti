@@ -4,8 +4,8 @@
     "subject": "Route siteYeti inquiries to the verified inbox and allow time for delivery confirmation"
   },
   "dev": {
-    "sha": "2c5cd6079459c695c08d5202ceef5219d07fff05",
-    "subject": "site toggle"
+    "sha": "15e1910365b64b42fa659179b170266f544ae756",
+    "subject": "client stuff"
   },
   "demo": {
     "sha": "bb5443ca4b9133ab9678b65900e7337605661a29",
