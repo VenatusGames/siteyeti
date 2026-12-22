@@ -1,7 +1,7 @@
 {
   "main": {
-    "sha": "d8d02b1808b6b2d40b63b012c9e0d87c7f9d18cd",
-    "subject": "Route siteYeti inquiries to the verified inbox and allow time for delivery confirmation"
+    "sha": "c7828410abce74a1aed16e9d3cd9ece3036e5620",
+    "subject": "demo branch deployment"
   },
   "dev": {
     "sha": "3de8375257486814d1b8fd9c2a240386672383b8",
