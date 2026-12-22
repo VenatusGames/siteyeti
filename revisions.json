@@ -8,7 +8,7 @@
     "subject": "demo branch deployment"
   },
   "demo": {
-    "sha": "7e46b63a8c233e2a71aaea3162d56ac24033b209",
-    "subject": "demo branch deployment"
+    "sha": "bb5443ca4b9133ab9678b65900e7337605661a29",
+    "subject": "Publish demo with a distinct Pages build revision"
   }
 }
