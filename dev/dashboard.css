@@ -219,13 +219,24 @@ header{margin-bottom:28px}
 .site-controls:has(.portal-open){gap:5px}
 .site-controls:has(.portal-open) button{padding-inline:5px;white-space:nowrap}
 button.portal-open{color:#075da4;border-color:#99cff2;font-weight:650}
-.client-dialog .portal-switch{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--ice);border-radius:12px;padding:14px;margin-bottom:5px}
-.portal-switch small{display:block;font-weight:400}
-.client-dialog .portal-switch input{appearance:none;flex:none;width:44px;height:25px;padding:3px;border:none;border-radius:20px;background:#869aa9;cursor:pointer}
-.portal-switch input:before{content:"";display:block;width:19px;height:19px;border-radius:50%;background:white;transition:transform .15s}
-.portal-switch input:checked{background:var(--blue)}
-.portal-switch input:checked:before{transform:translateX(19px)}
-.portal-switch input:disabled{cursor:default;opacity:.5}
+.site-settings{border:1px solid var(--line);border-radius:13px;padding:0 15px}
+.site-settings label{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0;padding:14px 0;cursor:pointer}
+.site-settings label+label{border-top:1px solid var(--line)}
+.site-settings small{display:block;margin-top:3px;font-size:13px;line-height:1.4;font-weight:400}
+.site-settings label:has(:disabled){cursor:default;color:var(--muted)}
+.site-settings input[role=switch]{appearance:none;flex:none;width:44px;height:24px;margin:0;padding:3px;border:none;border-radius:20px;background:#7a8fa2;cursor:inherit}
+.site-settings input[role=switch]::before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #12324840}
+.site-settings input:checked{background:var(--blue)}
+.site-settings input:checked::before{transform:translateX(20px)}
+.site-settings input:disabled{background:#d3dfe9;opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ .site-settings input[role=switch]{transition:background-color .16s}
+ .site-settings input[role=switch]::before{transition:transform .16s}
+}
+@media(forced-colors:active){
+ .site-settings input[role=switch]{appearance:auto}
+ .site-settings input[role=switch]::before{display:none}
+}
 .site-access .portal-site{display:block;color:var(--blue);margin-top:10px;overflow-wrap:anywhere}
 .site-access section,.site-access form{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
 .site-access input{width:100%;font-weight:400}
@@ -284,7 +295,7 @@ button.portal-open{color:#075da4;border-color:#99cff2;font-weight:650}
 .product-dialog .row{display:flex;margin:0;padding:14px 8px;cursor:pointer;border-radius:6px}
 .product-dialog .row:hover,.product-dialog .row:has(:checked){background:var(--ice)}
 .product-dialog .new{margin-right:auto}
-.product-dialog input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);margin:0}
+.product-dialog input[type=checkbox]:not([role=switch]){width:18px;height:18px;accent-color:var(--blue);margin:0}
 .product-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px}
 .product-grid label,.product-checks label{margin:0;min-width:0}
 .product-checks,.product-checks label{display:flex;align-items:center;gap:8px}

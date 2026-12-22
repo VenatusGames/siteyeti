@@ -185,10 +185,11 @@ function assetForm(ctx,c,site){
     '<label>Type<select name="kind"><option>Site</option><option '+(site?.kind==="Tool"?"selected":"")+'>Tool</option></select></label>'+
     '<label>Name<input name="label" maxlength="120" value="'+h(site?.label)+'" placeholder="Defaults to the domain"></label>'+
     '<label>HTTPS address<input name="url" required maxlength="500" value="'+h(site?.url)+'" placeholder="example.com"></label>'+
-    '<label class="inline"><input type="checkbox" name="active" '+(site?.active!==false?"checked":"")+'>Active and visible in the Client Portal</label>'+
-    '<label class="portal-switch"><span>Site Portal<small>Let this client manage employee logins for this website.</small></span>'+
-    '<input type="checkbox" role="switch" name="sitePortal" '+(site?.sitePortal?"checked":"")+'></label>'+
-    '<p class="portal-hint"></p>',async values=>{
+    '<div class="site-settings">'+
+    '<label><span>Active in Client Portal</span><input type="checkbox" role="switch" name="active" '+(site?.active!==false?"checked":"")+'></label>'+
+    '<label><span>Site Portal<small id="portal-hint"></small></span>'+
+    '<input type="checkbox" role="switch" name="sitePortal" aria-label="Site Portal" aria-describedby="portal-hint" '+(site?.sitePortal?"checked":"")+'></label>'+
+    '</div>',async values=>{
       const raw=values.url.trim();
       const url=new URL(raw.includes("://")?raw:"https://"+raw);
       if(url.protocol!=="https:"||url.port||url.search||url.hash||url.username||url.password||!/^[a-z0-9.-]+[.][a-z]+$/.test(url.hostname))throw Error("Use a public HTTPS address.");
@@ -217,10 +218,12 @@ function assetForm(ctx,c,site){
     const canLink=fields.kind.value==="Site"&&!!fields.clientId.value;
     fields.sitePortal.disabled=!canLink;
     if(!canLink)fields.sitePortal.checked=false;
-    box.querySelector(".portal-hint").textContent=!canLink?"Choose a client and select Site to enable logins.":
-      !fields.sitePortal.checked?"Turning this off pauses access and keeps the login list.":
-      !fields.active.checked?"An inactive site cannot accept logins.":
-      "Save, then open Site Portal on the site card to get the connection code.";
+    box.querySelector("#portal-hint").textContent=fields.kind.value!=="Site"?"Available for websites only.":
+      !canLink?"Assign a client to enable employee logins.":
+      !fields.sitePortal.checked&&site?.portalId?"Pauses access and keeps existing logins.":
+      fields.sitePortal.checked&&!fields.active.checked?"Activate this site to allow employee sign-in.":
+      fields.sitePortal.checked&&!site?.portalId?"Save, then open Site Portal to connect the site.":
+      "Let the client manage employee logins.";
   }
   box.onchange=update;
   update();
