@@ -305,6 +305,10 @@ textarea{flex:1;resize:vertical}
 #password-login{display:grid;text-align:left;gap:12px;margin-top:16px}
 #password-login label{display:grid;gap:4px}
 #password-login input{width:100%}
+#password-login .reveal{display:flex;align-items:center;gap:8px;font-size:14px}
+#show-password[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--blue)}
+#login-error{color:#962a30;background:#fff2f2;padding:10px 12px;border-radius:10px;overflow-wrap:anywhere}
+#login-error:empty{display:none}
 #admin-name{max-width:100%;overflow-wrap:anywhere;color:#91d8ff}
 .last-message{overflow-wrap:anywhere}
 .last-message.client-reply{font-weight:600;color:var(--blue)}
