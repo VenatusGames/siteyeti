@@ -104,6 +104,16 @@ input[type=number]{appearance:textfield}
 .item-flags{gap:12px;margin:5px 12px 0 0}
 .item-flags input.free{width:16px;height:16px;margin:0;accent-color:var(--blue)}
 .item-flags select{border:1px solid var(--line);padding:4px;color:var(--ink)}
+#contractPicker{margin:0 0 20px;padding:16px 20px;background:white;border:1px solid var(--line);border-radius:14px}
+#contractPicker label{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600}
+#contractPicker :is(select,input,textarea){border:1px solid #bfd8eb;border-radius:9px;padding:9px 12px;max-width:100%;min-width:0;font:inherit;font-weight:400}
+#contractPicker summary{cursor:pointer;color:var(--blue);font-weight:600;margin-top:10px}
+#contractPicker p{color:var(--muted);margin:12px 0}
+#contractPicker details label{display:grid;gap:5px;margin-top:10px}
+#contractPicker input,#contractPicker textarea{width:100%}
+#contractPicker textarea{height:320px;overflow:auto;resize:vertical;line-height:1.6}
+#contractReference{color:var(--muted);padding-top:18px;border-top:1px solid var(--line)}
+@media print{#contractPicker{display:none}}
 #clientPicker{display:flex;align-items:center;gap:12px;margin:0 0 16px;font-weight:600}
 #clientSelect{padding:9px;background:white;border:1px solid var(--line);max-width:68%}
 #payment{color:#116595;font-size:13px;letter-spacing:1px;text-transform:uppercase}
@@ -255,6 +265,7 @@ dialog p,.entry small{font-size:14px;color:var(--muted)}
  body{background:white;font-size:13px}
  .toolbar,#locked,dialog,.remove,#add,.number svg,.dates svg,article :is(input,textarea,select),.sign span,.sign svg,.empty{display:none!important}
  .printed{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere}
+ .print-agreement{break-before:page;line-height:1.5;padding:0 4%}
  main{margin:0;width:100%}
  article{border:0;box-shadow:none}
  .hero{height:120px;padding:0 4% 6px}

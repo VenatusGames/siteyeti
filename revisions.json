@@ -4,8 +4,8 @@
     "subject": "atlas pest"
   },
   "dev": {
-    "sha": "bc53fd0f79824aed487532746a971a50703ddfdb",
-    "subject": "signature improvements"
+    "sha": "d30c62e6df96ca5e019a914b81568967da9dfbcc",
+    "subject": "contracts"
   },
   "demo": {
     "sha": "8efb35bbe3cea3b35dea4f09e8faacdb003c2498",
