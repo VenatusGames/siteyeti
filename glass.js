@@ -145,6 +145,66 @@ document.addEventListener('scroll', () => {
 });
 document.addEventListener('scrollend', () => { wheelTarget = null; });
 
+// On tall sections, finish reading the current section before snapping to the next.
+document.addEventListener('touchstart', event => {
+  if (event.touches.length !== 1 || !matchMedia('(pointer:coarse)').matches ||
+      event.target.closest('dialog, nav') || window.visualViewport?.scale > 1) return;
+  const field = event.target.closest('textarea');
+  if (field && field.scrollHeight > field.clientHeight) return;
+
+  const start = scrollY;
+  const inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+  for (const section of sections) {
+    const rect = section.getBoundingClientRect();
+    const top = Math.max(0, start + rect.top - inset);
+    const bottom = start + rect.bottom - innerHeight;
+    if (bottom <= top + 8 || start < top - 2 || start > bottom + 2) continue;
+    handleSectionSwipe(event, start, top, bottom, section.nextElementSibling);
+    break;
+  }
+}, {passive:true});
+
+function handleSectionSwipe(event, start, top, bottom, nextSection) {
+  const {clientX:x, clientY:y} = event.touches[0];
+  const gesture = new AbortController();
+  const {signal} = gesture;
+  const clamp = value => Math.max(top, Math.min(bottom, value));
+  let lastY = y, lastTime = event.timeStamp, velocity = 0;
+  let mode;
+
+  document.addEventListener('touchmove', move => {
+    if (!move.cancelable || move.touches.length !== 1) return gesture.abort();
+    const {clientX, clientY} = move.touches[0];
+    const distance = y - clientY;
+    if (!mode) {
+      if (Math.abs(clientX - x) >= Math.abs(distance)) return gesture.abort();
+      if (distance < 0 && start <= top + 2) return gesture.abort();
+      mode = distance > 0 && start >= bottom - 2 ? 'advance' : 'read';
+      if (mode === 'advance' && !nextSection) return gesture.abort();
+    }
+    move.preventDefault();
+    if (mode === 'advance') return;
+    velocity = (lastY - clientY) / Math.max(1, move.timeStamp - lastTime);
+    lastTime = move.timeStamp;
+    lastY = clientY;
+    window.scrollTo({top:clamp(start + distance), behavior:'instant'});
+  }, {passive:false, signal});
+
+  document.addEventListener('touchend', end => {
+    gesture.abort();
+    // Only a fresh upward swipe at the bottom can advance to the next section.
+    if (mode === 'advance') {
+      if (y - end.changedTouches[0].clientY > 44) nextSection.scrollIntoView();
+      return;
+    }
+    // Carry a flick forward without letting its momentum skip the last lines.
+    if (mode === 'read' && end.timeStamp - lastTime < 80 && Math.abs(velocity) > .3) {
+      window.scrollTo({top:clamp(scrollY + velocity * 140)});
+    }
+  }, {signal});
+  document.addEventListener('touchcancel', () => gesture.abort(), {signal});
+}
+
 // Match the Atlas wheel cadence. Treat the momentum of a trackpad swipe
 // as one gesture, and keep oversized sections readable on short screens.
 let lastWheel = -Infinity;

@@ -368,9 +368,6 @@ nav.glass[data-glass-ready] { backdrop-filter:none; }
   .card:hover { transform:none; }
   .product-link { min-height:44px; }
 }
-@media (pointer:coarse) and (max-height:680px) {
-  html { scroll-snap-type:y proximity; }
-}
 @media(max-width:740px) {
   .services,.process { padding-block:36px; }
   .card { padding:20px; }
