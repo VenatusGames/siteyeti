@@ -4,6 +4,87 @@ import {amounts} from "./amounts.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import {portalPage,portalSections} from "./portal.js";
 import {loginError} from "./credentials.js";
+import {invoiceCards,invoiceProgress} from "./document-cards.js";
+import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
+import {revenueReport} from "./revenue.js";
+
+test("net income uses paid amounts excluding tax and separates clients, overhead and currencies",()=>{
+  const payment=(date,currency="USD")=>({
+    state:"paid",clientId:"client",amount:11000,invoice:{items:[{qty:1,rate:100}],currency,tax:10},
+    paidAt:{toDate:()=>date,toMillis:()=>date.getTime()}
+  });
+  const dec=payment(new Date(2026,11,1));
+  const cost={currency:"USD",date:"2026-12-10",clientId:"client",category:"Domain",paid:true,cents:12000};
+  const data={clients:[{id:"client",name:"Aspen"}],
+    invoices:[dec,payment(new Date(2026,0,31)),payment(new Date(2025,11,31)),{...dec,state:"open"},payment(new Date(2026,11,2),"EUR")],
+    expenses:[cost,{...cost,clientId:"",cents:500},{...cost,currency:"EUR"},{...cost,paid:false},{...cost,date:"2026-12-31"}]};
+  const report=range=>revenueReport(data,"USD","2026-12-21",range);
+  const month=report("month");
+  assert.deepEqual([month.revenue,month.collected,month.cost,month.net],[10000,11000,12500,-2500]);
+  assert.deepEqual(month.clients.map(c=>[c.name,c.net]),[["Aspen",-2000],["siteYeti overhead",-500]]);
+  assert.deepEqual(month.categories,[["Domain",12500]]);
+  assert.deepEqual(report("3").months.map(m=>m.net),[0,0,-2500]);
+  assert.equal(report("year").net,7500);
+  assert.equal(report("all").net,17500);
+  assert.equal(report("all").months.length,12);
+  assert.equal(revenueReport(data,"USD","2027-01-01","3").months[1].key,"2026-12");
+  assert.equal(revenueReport(data,"USD","2027-01-01","year").net,0);
+});
+
+test("renewals preserve the original calendar day, including leap years",()=>{
+  const due=(date,billing,anchor=31)=>nextCharge({date,billing,anchor});
+  assert.equal(due("2026-01-31","monthly"),"2026-02-28");
+  assert.equal(due("2026-02-28","monthly"),"2026-03-31");
+  assert.equal(due("2027-11-30","quarterly",30),"2028-02-29");
+  assert.equal(due("2028-02-29","annual",29),"2029-02-28");
+  assert.equal(due("2026-08-31","semiannual"),"2027-02-28");
+  assert.equal(due("2026-12-30","weekly"),"2027-01-06");
+  assert.equal(due("2026-12-30","once"),"");
+});
+
+test("expense filters and totals separate currencies, overhead, actual payments and recurring estimates",()=>{
+  const clients=[{name:"Aspen Studio",id:"1",contact:"Sam Taylor",email:"hello@example.test"},{name:"Other",id:"2"}];
+  const base={currency:"USD",clientId:"1",name:"example.com",vendor:"Registrar",date:"2026-12-20",billing:"annual",cents:12000,paid:false};
+  const rows=[base,{...base,paid:true,date:"2025-12-20"},{...base,billing:"once",paid:true,cents:1500},
+    {...base,currency:"EUR"},{...base,clientId:"",billing:"monthly",cents:900},
+    {...base,clientId:"2",billing:"quarterly",date:"2027-01-01",cents:3000}];
+  const find=(search="",client="",billing="")=>matchingExpenses(rows,clients,"USD",{search,client,billing});
+  assert.equal(find("ASPen registrar").length,3);
+  assert.equal(find("sam","1","annual").length,2);
+  assert.equal(find("hello@example.test").length,3);
+  assert.equal(find("","overhead").length,1);
+  const totals=expenseSummary(find(),"2026-12-21");
+  assert.equal(totals.annual,34800);
+  assert.equal(totals.dueNow,12900);
+  assert.equal(totals.spent,13500);
+  assert.equal(totals.thisMonth,1500);
+  assert.equal(expenseSummary(find("","1"),"2026-12-21").annual,12000);
+});
+
+test("invoice previews keep drafts and payment controls private and show the correct total",()=>{
+  const ctx={today:()=>"2026-12-21",price:n=>"$"+n/100,escapeText:v=>String(v).replaceAll("<","&lt;"),
+    btn:(text,action)=>'<button data-action="'+action+'">'+text+'</button>'};
+  const invoice={client:"Aspen",number:"INV-10",currency:"USD",due:"2026-12-20",tax:10,
+    items:[{name:"<Design>",qty:1,rate:200,billing:"quarterly"},{name:"Training",qty:1,free:true},{name:"Setup",qty:1,rate:50}]};
+  const rows=[{invoice,state:"open"},{invoice:{...invoice,number:"INV-11"},state:"paid",paidAt:{toDate:()=>new Date(2026,11,19)}},
+    {invoice:{...invoice,number:"Private"},state:"draft"}];
+  const admin=invoiceCards(ctx,rows,false);
+  assert.match(admin,/Draft/);
+  for(const action of ["issue","withdraw-invoice","reopen","delete"])assert.ok(admin.includes('data-action="'+action+'"'));
+  assert.doesNotMatch(admin,/Mark paid/);
+  const signed={invoice,state:"open",clientSignature:{},studioSignature:{}};
+  assert.match(invoiceCards(ctx,[signed],false),/Awaiting payment.*Mark paid/s);
+  assert.doesNotMatch(invoiceCards(ctx,[signed],true),/Mark paid|Delete/);
+  assert.equal(invoiceProgress({...signed,clientSignature:null},true).canSign,true);
+  assert.equal(invoiceProgress({...signed,clientSignature:null},false).canSign,false);
+  const client=invoiceCards(ctx,rows,true);
+  assert.equal(client.match(/<article/g).length,2);
+  assert.match(client,/Unpaid.*Overdue · Dec 20, 2026.*3 items.*&lt;Design>.*\$200\/quarter.*Free.*\$275/s);
+  assert.match(client,/Paid Dec 19, 2026/);
+  assert.doesNotMatch(client,/Private|Draft|Delete|Mark paid|Mark unpaid|Issue|Edit|<Design>/);
+  assert.match(client,/>Sign</);
+  assert.match(client,/>View</);
+});
 
 test("login help distinguishes service failures without exposing credentials or account existence",()=>{
   const message=code=>loginError({code,message:"private detail"},"sample");

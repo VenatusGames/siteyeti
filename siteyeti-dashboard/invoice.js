@@ -388,7 +388,21 @@ function valid() {
   }
   return true;
 }
+let signing=window.editor.signing;
+window.editor.refresh=info=>{
+  signing=info;
+  showSignatures();
+};
 function showSignatures() {
+  if(signing){
+    $("#payment").textContent=signing.state==="paid"?"Paid":current.due&&current.due<dateAfter()?"Unpaid · overdue":"Unpaid";
+    $(".total label").firstChild.textContent=signing.state==="paid"?"Total paid ":"Total ";
+    $("#signing").hidden=false;
+    $("#step").textContent=signing.label;
+    $("#sign-now").hidden=!signing.canSign;
+    $("#withdraw").hidden=!window.editor.withdraw||signing.state!=="open";
+  }
+  current.signatures??={};
   const locked = window.editor.readOnly || Object.keys(current.signatures).length > 0;
   $("#clientSelect").disabled=locked;
   document.body.classList.toggle("signed",locked);
@@ -398,20 +412,26 @@ function showSignatures() {
   for (const el of all("article input, article textarea, article select, .remove, #add, .discount, .save-product, #products")) el.disabled = locked;
   for(const rate of all(".is-free .rate input")) rate.disabled=true;
   for (const button of all(".sign")) {
-    button.disabled = window.editor.readOnly;
-    const sig = current.signatures[button.dataset.side];
-    button.innerHTML = icon("pen") + "<span>Sign here</span>";
-    button.nextElementSibling.textContent = "";
-    button.title = sig ? "Replace or remove signature" : "Draw or type a signature";
+    const key=button.dataset.side;
+    button.disabled = !signing?.canSign||signing.side!==key;
+    const live=signing?.signatures[key];
+    const sig=live||(!signing||signing.state==="paid"?current.signatures[key]:null);
+    button.innerHTML = button.disabled?"":icon("pen") + "<span>Sign here</span>";
+    button.nextElementSibling.textContent = !signing?"Available after issue":signing.state==="paid"?"":button.disabled?"Awaiting signature":"Your signature is needed";
+    button.title = button.disabled?"":"Draw or type a signature";
     if (sig) {
       const image = new Image();
       image.src = sig.image;
       image.alt = button.getAttribute("aria-label");
       button.replaceChildren(image);
-      button.nextElementSibling.textContent = "Signed " + displayDate(sig.date);
+      button.nextElementSibling.textContent = "Signed " + (live?live.date:displayDate(sig.date));
     }
   }
 }
+$("#sign-now").onclick=()=>$('.sign:not(:disabled)')?.click();
+$("#withdraw").onclick=async()=>{
+  try{await window.editor.withdraw();}catch(error){alert(error.message);}
+};
 $("#unlock").onclick = () => {
   if (!confirm("Clear all signatures to edit this invoice?")) return;
   current.signatures = {};
@@ -419,12 +439,10 @@ $("#unlock").onclick = () => {
   persist();
 };
 const canvas = $("canvas"), ctx = canvas.getContext("2d"), typed = $("#typed");
-let side, drawing, hasInk;
+let version, drawing, hasInk, submitting=false;
 function updateSignActions() {
   const empty = typed.hidden ? !hasInk : !typed.value.trim();
-  const removing = empty && !!current.signatures[side];
-  $("#apply").textContent = removing ? "Remove signature" : "Apply signature";
-  $("#apply").disabled = empty && !removing;
+  $("#apply").disabled = empty || submitting;
 }
 function clearPad() {
   ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -443,7 +461,8 @@ function switchMode(draw) {
 }
 for (const button of all(".sign")) button.onclick = () => {
   if (!valid()) return;
-  side = button.dataset.side;
+  version=signing.revision;
+  $("#sign-error").textContent="";
   $("#signTitle").textContent = button.getAttribute("aria-label");
   clearPad();
   switchMode(true);
@@ -478,23 +497,27 @@ canvas.onpointermove = e => {
   updateSignActions();
 };
 canvas.onlostpointercapture = () => { drawing = null; };
-$("#apply").onclick = () => {
-  if (typed.hidden ? !hasInk : !typed.value.trim()) {
-    if (!confirm("Remove this signature?")) return;
-    delete current.signatures[side];
-  } else {
-    if (!typed.hidden) {
-      ctx.clearRect(0,0,canvas.width,canvas.height);
-      ctx.fillStyle = "#163958";
-      ctx.font = 'italic 145px "Segoe Script", "Brush Script MT", cursive';
-      ctx.textAlign = "center";
-      ctx.fillText(typed.value.trim(),600,225,1120);
-    }
-    current.signatures[side] = {image:canvas.toDataURL(),date:dateAfter()};
+$("#apply").onclick = async () => {
+  if (submitting||(typed.hidden ? !hasInk : !typed.value.trim()))return;
+  if (!typed.hidden) {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = "#163958";
+    ctx.font = 'italic 145px "Segoe Script", "Brush Script MT", cursive';
+    ctx.textAlign = "center";
+    ctx.fillText(typed.value.trim(),600,225,1120);
   }
-  $("#signDialog").close();
-  showSignatures();
-  persist();
+  submitting=true;
+  updateSignActions();
+  try{
+    await window.editor.sign(canvas.toDataURL(),version);
+    $("#signDialog").close();
+    clearPad();
+  }catch(error){
+    $("#sign-error").textContent=error.message;
+  }finally{
+    submitting=false;
+    updateSignActions();
+  }
 };
 for (const button of all(".close")) button.onclick = () => button.closest("dialog").close();
 

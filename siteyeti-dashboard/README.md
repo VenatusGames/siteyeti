@@ -41,13 +41,28 @@ Each profile has its own conversation. Standalone chat and proposal links cannot
 
 Products and individual lines default to one-time. Each monthly, quarterly and annual charge appears once on the first bill. The renewal totals for each period include item discounts and tax. Document-wide discounts apply to the first bill only. The schedule does not create future bills or charge payment methods. The Firestore product rules must allow `quarterly` and `annual` before saving those defaults to the library.
 
-**Issue** changes a draft to unpaid. Past-due unpaid invoices show as overdue. **Mark paid** records the full payment today. **Mark unpaid** reverses it and restores the outstanding balance. Revenue reflects paid invoices only.
+Invoice cards on both dashboards show the payment status, due or payment date, an item preview and the full total. Only staff see drafts. Overdue items remain marked **Unpaid** until staff record payment.
+
+1. Link a client profile and choose **Issue**. The invoice becomes read-only and the card shows who still needs to sign. Enable the client’s portal login so they can sign.
+2. Each party opens **Sign → Sign invoice** and draws or types their own signature. Either side can sign first. The final button saves the image, authenticated account ID and server timestamp. Signing does not transfer money. Existing open invoices require both new signatures. Earlier paid invoices retain their paid status.
+3. Once both parties sign, the card shows **Awaiting payment**. Staff select **Mark paid** after receiving the full payment. **Mark unpaid** reverses payment and preserves the signatures.
+4. To revise an issued invoice, open it and choose **Edit invoice**. Confirming returns it to draft, removes it from the Client Portal and clears both signatures. Save and issue it again for fresh signatures.
+
+**Delete** permanently removes the selected invoice or proposal from both dashboards after confirmation. A linked document remains separate. Deleting a paid invoice removes that payment from revenue. Previously downloaded copies stay with their recipients.
 
 ### Shared product library
 
 Open **Products → New product** to set the name, description, unit price, currency, quantity, free status and billing frequency. A product added to a proposal starts as optional. Set **Required** on the individual proposal line. **Save as product** leaves the line discount and requirement on the original document.
 
 Use **Add products** in an invoice or proposal, search the library and select one or more products. The picker shows matching currencies and free products. Each line is an editable copy. Updating or deleting a product never changes saved documents. The Firestore rules for `products` must be published with this build.
+
+### Revenue and expenses
+
+**Revenue** shows paid invoice revenue excluding tax, recorded expenses, net profit or loss, and margin for the selected currency and period. The monthly chart compares revenue and expenses or shows profit and loss. Select a month for exact amounts. **All time** includes the entire history in totals and the last 12 months in the chart. Outstanding invoices appear separately.
+
+In **Revenue → Expenses**, add a paid cost or schedule a bill. Link it to a client or leave it as siteYeti overhead. Search or filter to narrow both the list and expense totals. Select a name in **Net by client** to see that client's expense history and upcoming bills.
+
+Marking a recurring cost paid saves a payment and schedules the next renewal. Delete just the scheduled entry to stop future renewals and retain paid history. Only recorded payments reduce net income. Recurring estimates use the active schedules. Staff share these records and clients cannot see them.
 
 ### Proposals and invoices
 
@@ -58,11 +73,11 @@ Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit 
 1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
 2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. Sharing sends no email. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
 3. The client decides on each optional item. They can change their selections before accepting or decline the whole proposal. The final response is locked. Declining creates no invoice.
-4. On acceptance, the open team dashboard (or the next staff session) creates one draft invoice. It recalculates discounts and tax for the approved lines. Free services remain visible. The draft starts with a 14-day payment window from conversion. Open the invoice to sign, print or issue. The original proposal and client decisions remain available separately.
+4. On acceptance, the open team dashboard (or the next staff session) creates one draft invoice. It recalculates discounts and tax for the approved lines. Free services remain visible. The draft starts with a 14-day payment window from conversion. Staff issue the invoice to collect signatures. The original proposal and client decisions remain available separately.
 
 - Use **Save** before leaving the invoice editor. Saved invoices are shared between staff. The editor checks revisions on save. If another staff member edited the same record, keep a PDF copy of your changes before reopening it. Old offline browser records are not automatically uploaded.
 - Print the invoice as a PDF to send separately. Reporting separates currencies and excludes tax from paid revenue. Billing charts use payment dates in your local time zone. There is no bank, Stripe or visitor analytics connection.
 - **Sites** shows sandboxed live previews. Some sites block embedding. Use the site link to open them directly. The browser checks saved public URLs automatically on Sites and the four displayed entries on Overview, refreshing every five minutes while visible. **Check** runs a manual refresh. **Online** means a confirmed 2xx response. **Reachable** means a response arrived but the browser hid the status. **Unreachable** and **Timed out** describe this browser’s connection. Checks stop when the dashboard is closed.
-- **Messages** shows a shared team inbox with a preview of each conversation. Reply from the inbox or a client profile. Select **My account** in the sidebar to set your personal reply name, then select your name to edit it. Earlier messages keep their original names. The default is siteYeti.
+- Clients use **Support** to reach the shared team inbox under **Messages**. Reply from the inbox or a client profile. Select **My account** in the sidebar to set your personal reply name, then select your name to edit it. Earlier messages keep their original names. The default is siteYeti.
 - Client **Analytics** displays the latest saved site status. Traffic, referral and top-page panels are placeholders until an analytics provider is connected.
 - Rules tests use synthetic identities on the local emulator. They check staff membership and provider, isolation, required fields, invalid writes, revision and payment changes, and chat revocation. Sensitive invoice content is a bounded serialized document owned by the team. Only staff can write it, and the editor calculates totals. Review security rules and the trust placed in staff before expanding access.

@@ -45,7 +45,7 @@ export function proposalList({btn,escapeText:h,price},list,cards=false){
       return '<article class="record-card proposal-card"><div class="split"><strong title="'+h(offer.number)+'">'+h(offer.number)+'</strong><span class="tag '+(final(p)?"ok":p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span></div>'+
         '<div class="record-copy"><h2 title="'+h(client)+'">'+h(client)+'</h2><p>'+h(offer.issue)+' · '+count+(count===1?" item":" items")+'</p></div>'+
         '<div><small>'+(final(p)?"Approved total":"All items")+'</small><strong class="record-price">'+price(total,offer.currency)+'</strong></div>'+
-        '<div class="record-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+'</div></article>';
+        '<div class="record-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+btn("Delete","proposal-delete",p.id,"danger")+'</div></article>';
     }
     return '<div class="row"><div><strong>'+h(offer.number)+' · '+h(offer.client||"No client")+'</strong><small>'+h(p.email)+'</small></div>'+
       '<div class="tools"><strong>'+price(total,offer.currency)+'</strong><span class="tag '+(final(p)?"paid":p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span>'+
@@ -76,7 +76,7 @@ function preview(ctx,p,offer,lines,chosen){
     (p.state==="draft"||p.state==="sent")&&btn("Edit","proposal-edit",p.id),
     btn("Reuse","proposal-reuse",p.id),
     p.active&&btn(p.state==="sent"?"Withdraw":"Revoke link","proposal-revoke",p.id,"link danger"),
-    p.state==="draft"&&btn("Delete","proposal-delete",p.id,"link danger")
+    btn("Delete","proposal-delete",p.id,"link danger")
   ].filter(Boolean).join("");
   return `<div class="proposal-preview">
     <div class="sheet-tools">
@@ -153,13 +153,19 @@ export function watchProposal(ctx){
   const {db,review,blocked,toast}=ctx;
   const ref=reference(db,review);
   const content=document.querySelector("#content");
+  let clientId;
+  const unavailable=()=>{
+    if(!clientId)return blocked();
+    content.innerHTML='<section class="panel"><h2>Proposal no longer available</h2><a href="#client/'+encodeURIComponent(clientId)+'">Back to Client Portal</a></section>';
+  };
   document.querySelector("#title").textContent="Your proposal";
   return onSnapshot(ref,snap=>{
     if(snap.metadata.hasPendingWrites)return;
     const p=snap.data();
-    if(!p?.active)return blocked();
+    if(!p?.active)return unavailable();
+    clientId=p.clientId;
     content.innerHTML=proposalPage(ctx,{...p,id:review})+
-      '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'">Back to client portal</a>';
+      '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'">Back to Client Portal</a>';
     if(p.state!=="sent")return;
     const offer=JSON.parse(p.snapshot);
     const choices=Array(p.optional).fill("");
@@ -190,7 +196,7 @@ export function watchProposal(ctx){
     accept.onclick=()=>respond(true);
     decline.onclick=()=>respond(false);
     refresh();
-  },blocked);
+  },unavailable);
 }
 export async function proposalAction(ctx,action,id){
   const {db,edit,open,data,toast}=ctx;
@@ -213,7 +219,7 @@ export async function proposalAction(ctx,action,id){
     if(!linked?.active||!(linked.email||linked.passwordUid))return toast("Link a client profile with an enabled login before sharing.");
     if(!confirm("Share this proposal and its notes in "+linked.name+"’s portal?"))return;
     await updateDoc(ref,{active:true,state:"sent",email:linked.email,...stamp(p.revision)});
-    toast("Shared in the client portal. You can also copy the private review link.");
+    toast("Shared in the Client Portal. You can also copy the private review link.");
   }
   if(action==="proposal-copy"){
     await navigator.clipboard.writeText(shareUrl(id));
@@ -221,11 +227,13 @@ export async function proposalAction(ctx,action,id){
   }
   if(action==="proposal-revoke" && confirm("Remove the client’s access to this proposal?"))
     await updateDoc(ref,{state:p.state==="sent"?"draft":p.state,active:false,...stamp(p.revision)});
-  if(action==="proposal-delete" && confirm("Delete this proposal draft?"))
+  if(action==="proposal-delete" && confirm("Permanently delete "+offer.number+" from the admin dashboard and Client Portal? Any existing invoice will remain.")){
     await runTransaction(db,async tx=>{
-      if((await tx.get(ref)).data()?.revision!==p.revision)throw Error("Draft changed. Reload before deleting.");
+      if((await tx.get(ref)).data()?.revision!==p.revision)throw Error("Proposal changed. Reload before deleting.");
       tx.delete(ref);
     });
+    toast("Proposal deleted");
+  }
   if(action==="proposal-convert")await convert(ctx,id);
 }
 

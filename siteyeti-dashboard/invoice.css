@@ -62,18 +62,17 @@ textarea.name{font-size:16px;color:var(--navy);font-weight:600}
 .grip{display:none}
 #order-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media screen{
- body:not(.signed) .row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center}
- body:not(.signed) .headings{margin-left:44px}
- body:not(.signed) .grip{display:flex;justify-self:center;width:40px;height:48px;background:#eef6fc;border:1px solid #d5e6f3;color:#486e89;cursor:grab;touch-action:none;padding:0;user-select:none;-webkit-touch-callout:none;-webkit-user-select:none}
- .grip svg{width:22px;height:22px;pointer-events:none}
- body:not(.signed) .grip:hover{background:#dbedff;color:var(--blue)}
+ body:not(.signed) .row{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;margin-left:max(-32px,-5vw)}
+ body:not(.signed) .grip{display:flex;width:32px;height:44px;background:transparent;border:0;color:#68869c;cursor:grab;touch-action:none;padding:0;user-select:none;-webkit-touch-callout:none;-webkit-user-select:none}
+ .grip svg{width:16px;height:20px;pointer-events:none}
+ body:not(.signed) .grip:hover{color:var(--blue)}
  #items .row:only-child .grip{opacity:.4;cursor:default}
  #items{overflow-anchor:none}
  #items .grip{scroll-margin-top:90px}
  #items.sorting{user-select:none;cursor:grabbing;background:var(--ice);border-radius:10px;-webkit-user-select:none}
  #items.sorting .row{background:white}
  #items .row.dragging{position:relative;z-index:1;box-shadow:0 8px 24px #14558228,0 0 0 2px #65b4f0;border-radius:10px;cursor:grabbing}
- #items .row.dragging .grip{cursor:grabbing;background:var(--blue);color:white;border-color:var(--blue);transform:none}
+ #items .row.dragging .grip{cursor:grabbing;color:var(--blue);transform:none}
 }
 .row input,.rate{padding:5px 2px;text-align:right}
 .line-fields>input{width:100%;max-width:74px;justify-self:center}
@@ -150,7 +149,17 @@ body:not(.proposal) .scope,.is-free .discount{display:none}
 .sign:disabled span,.sign:disabled svg{display:none}
 .sign-date{font-size:13px;color:var(--muted);margin-top:5px}
 #locked{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 12px}
+#signing{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 16px;margin-bottom:15px;border:1px solid #cae1f3;border-radius:14px;background:white}
+#step{margin-right:auto;color:#14598a}
+#signDialog p{font-size:14px;color:var(--muted);margin:12px 0}
+#signDialog #sign-error{color:#a23c25}
+#sign-error:empty{display:none}
+@media print{#signing{display:none!important}}
 .signed article :is(textarea,input,select){pointer-events:none;opacity:1}
+.signed article :is(textarea,input)::placeholder{color:transparent}
+.signed .item-flags label,.signed #add{display:none}
+.signed .billing{appearance:none;border:0;background:var(--ice);color:#205d85}
+.signed .notes:has(textarea:placeholder-shown){visibility:hidden}
 .signed :is(#add,.remove,.number svg){visibility:hidden}
 dialog{width:min(510px,94%);border:0;box-shadow:0 12px 50px #17354f30;padding:24px;border-radius:18px;color:var(--ink)}
 dialog::backdrop{background:#0d284763;backdrop-filter:blur(3px)}
@@ -206,7 +215,7 @@ dialog p,.entry small{font-size:14px;color:var(--muted)}
  textarea.name{font-size:15px}
  .dates span{width:100%}
  .headings{display:none}
- .row{border-top:1px solid var(--line);border-bottom:0;column-gap:10px}
+ .row{border-top:1px solid var(--line);border-bottom:0;column-gap:7px}
  .line-fields{grid-template-columns:20% 32% minmax(0,1fr) 27px;gap:5px;padding:12px 0}
  .line-fields>div{grid-column:1 / 4;grid-row:1}
  .line-fields:before{content:"Qty";grid-row:2;text-align:center}

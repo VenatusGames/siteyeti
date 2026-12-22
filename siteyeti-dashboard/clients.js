@@ -67,7 +67,7 @@ export function profile(ctx,c){
   const projects=linked(data.sites);
   const proposals=linked(data.proposals);
   const old=data.rooms.filter(r=>!r.clientId&&r.email===c.email);
-  const actions='<div class="tools">'+btn("Edit profile","client-edit",c.id)+
+  const actions='<div class="tools">'+btn("Edit profile","client-edit",c.id)+btn("View expenses","expense-client",c.id)+
     (c.email?btn("Email client","email-client",c.id):btn("Add login email","client-add-email",c.id))+
     btn(c.username?"Manage username":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
     (c.active?btn("Copy portal link","client-link",c.id):"")+
@@ -87,7 +87,7 @@ export function profile(ctx,c){
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
 }
 
-function form(title,html,save){
+export function form(title,html,save){
   const box=document.createElement("dialog");
   box.className="product-dialog client-dialog";
   box.innerHTML='<h2>'+title+'</h2><form>'+html+'<p role="alert" class="danger"></p><footer><button type="button" class="cancel">Cancel</button><button class="primary">Save</button></footer></form>';
@@ -182,7 +182,7 @@ function assetForm(ctx,c,site){
     '<label>Type<select name="kind"><option>Site</option><option '+(site?.kind==="Tool"?"selected":"")+'>Tool</option></select></label>'+
     '<label>Name<input name="label" maxlength="120" value="'+h(site?.label)+'" placeholder="Defaults to the domain"></label>'+
     '<label>HTTPS address<input name="url" required maxlength="500" value="'+h(site?.url)+'" placeholder="example.com"></label>'+
-    '<label class="inline"><input type="checkbox" name="active" '+(site?.active!==false?"checked":"")+'>Active and visible in the client portal</label>'+
+    '<label class="inline"><input type="checkbox" name="active" '+(site?.active!==false?"checked":"")+'>Active and visible in the Client Portal</label>'+
     '<p>Use the public address without passwords, tokens or query parameters.</p>',async values=>{
       const raw=values.url.trim();
       const url=new URL(raw.includes("://")?raw:"https://"+raw);

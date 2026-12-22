@@ -1,9 +1,12 @@
 import {initializeApp} from "firebase/app";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
-import {getFirestore,doc,collection,addDoc,deleteDoc,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,limit,connectFirestoreEmulator} from "firebase/firestore";
+import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,limit,connectFirestoreEmulator} from "firebase/firestore";
 import {loginWithUsername,loginError} from "./credentials.js";
 import {portalSections,portalPage} from "./portal.js";
+import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {amounts} from "./amounts.js";
+import {expensePage,expenseAction} from "./expenses.js";
+import {ranges,revenueReport,revenuePage,bindMonthlyChart} from "./revenue.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
@@ -32,7 +35,11 @@ const paths={
 };
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",stopInbox=[],selectedSite="";
-const data={invoices:[],sites:[],rooms:[],proposals:[],products:[]};
+const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
+let financeTab="Revenue",expenseError=false;
+const reportView={range:"all",chart:"compare",month:""};
+const filters={search:"",client:"",billing:""};
+const expenseContext=()=>({...context(),money,metric,filters});
 data.clients=[];
 data.emailTemplates=[];
 let proposalId=null,clientId=null,portal=location.hash.match(/^#client\/([a-zA-Z0-9]{20})$/)?.[1];
@@ -64,6 +71,10 @@ function gate(message,enabled=false){
 }
 function reset(){
   resetEmail();
+  financeTab="Revenue";
+  Object.assign(reportView,{range:"all",chart:"compare",month:""});
+  expenseError=false;
+  Object.assign(filters,{search:"",client:"",billing:""});
   subscriptions.splice(0).forEach(stop=>stop());
   stopChat?.();
   stopInbox.splice(0).forEach(stop=>stop());
@@ -106,7 +117,7 @@ function blocked(){
 }
 async function start(){
   if(portal){
-    $(".welcome h1").textContent="Client portal";
+    $(".welcome h1").textContent="Client Portal";
     $(".welcome small").textContent="Private client access";
   }
   if(review){
@@ -151,7 +162,7 @@ async function start(){
     const secret=password.value;
     try{await loginWithUsername(db,auth,username.value,secret);}
     catch(error){
-      gate("Sign in to your workspace or client portal.",true);
+      gate("Sign in to your workspace or Client Portal.",true);
       $("#login-error").textContent=loginError(error,secret);
       (error.code==="username-format"?username:password).focus();
     }finally{
@@ -172,7 +183,7 @@ async function start(){
   onAuthStateChanged(auth,account=>{
     reset();
     if(!account && denied)return;
-    if(!account)return gate(review||invite||portal?"Use the login assigned to your client profile.":"Sign in to your workspace or client portal.",true);
+    if(!account)return gate(review||invite||portal?"Use the login assigned to your client profile.":"Sign in to your workspace or Client Portal.",true);
     authorize(account).catch(blocked);
   },blocked);
 }
@@ -202,7 +213,7 @@ async function authorize(account){
   if(portal){
     if(!permit.data()?.active||(password?permit.data().passwordUid!==account.uid:permit.data().email!==account.email))return blocked();
     document.body.classList.add("portal");
-    document.title="siteYeti · Client portal";
+    document.title="siteYeti · Client Portal";
     $("#who").textContent=password?"@"+permit.data().username:user.email;
     section="Overview";
     clientId=roomId=portal;
@@ -252,22 +263,20 @@ async function authorize(account){
       ready.add(key);
       if(key==="proposals" && !snapshot.metadata.hasPendingWrites)convertAccepted(context());
       if(ready.size===Object.keys(data).length && !(section==="Messages" && roomId && key!=="rooms"))render();
-    },blocked));
+    },error=>{
+      if(key!=="expenses")return blocked(error);
+      expenseError=true;
+      data.expenses=[];
+      ready.add(key);
+      if(ready.size===Object.keys(data).length)render();
+    }));
   }
 }
 start().catch(blocked);
 
 function invoiceList(list){
   if(!list.length)return empty("No invoices yet","Create an invoice to start tracking payments.");
-  return list.map(({invoice:i,amount,state,id})=>{
-    const status=state==="open"?(i.due<today()?"overdue":"unpaid"):state;
-    const billing=amounts(i);
-    return '<div class="row"><div><strong>'+escapeText(i.number)+' · '+escapeText(i.client||"No client")+'</strong><small>Due '+escapeText(i.due)+' · '+escapeText(i.currency)+'</small></div>'+
-      '<div class="tools"><div><strong>'+price(amount,i.currency)+'</strong>'+billing.cycles.map(c=>'<small>'+price(c.renewal,i.currency)+'/'+c.unit+' after</small>').join("")+'</div><span class="tag '+status+'">'+status+'</span>'+
-      btn(portal||state==="paid"?"View":"Edit","edit",id)+
-      (portal?"":state==="draft"?btn("Issue","issue",id):state==="paid"?btn("Mark unpaid","reopen",id):btn("Mark paid","pay",id))+
-      (state==="draft" && !i.proposalNumber?btn("Delete","delete",id,"link danger"):"")+'</div></div>';
-  }).join("");
+  return invoiceCards({escapeText,price,btn,today},list,!!portal);
 }
 function finance(){
   const list=data.invoices.filter(x=>x.invoice.currency===money);
@@ -275,6 +284,12 @@ function finance(){
   const open=list.filter(x=>x.state==="open");
   const overdue=open.filter(x=>x.invoice.due<today());
   const sum=items=>items.reduce((n,x)=>n+x.amount,0);
+  if(section==="Revenue"&&!expenseError){
+    const report=revenueReport(data,money,today(),reportView.range);
+    const outstanding='<section class="panel"><h2>Currently outstanding</h2><div class="row">'+open.length+' open invoices<strong>'+price(sum(open))+'</strong></div>'+
+      '<div class="row">Of those, '+overdue.length+' past due<strong>'+price(sum(overdue))+'</strong></div></section>';
+    return revenuePage({...context(),metric,when,outstanding},report,reportView);
+  }
   const revenue=items=>items.reduce((n,x)=>n+x.amount-amounts(x.invoice).tax,0);
   let html='<div class="stats">'+metric("Revenue",price(revenue(paid)),"Paid, excluding tax")+
     metric("Outstanding",price(sum(open)),open.length+" open invoices")+
@@ -289,7 +304,8 @@ function finance(){
     }))};
   });
   const peak=Math.max(1,...months.map(m=>m.value));
-  html+='<section class="panel"><h2>Revenue by payment month</h2>'+months.map(m=>'<div class="row"><span>'+m.label+'</span><strong>'+price(m.value)+'</strong><div class="track"><div style="width:'+100*m.value/peak+'%"></div></div></div>').join("")+'</section>';
+  html+='<section class="panel"><h2>Revenue by payment month</h2>'+months.map(m=>'<div class="row"><strong>'+m.label+'</strong>'+price(m.value)+
+    '<div class="track"><div style="width:'+100*m.value/peak+'%"></div></div></div>').join("")+'</section>';
   if(section==="Revenue") return html+'<section class="panel"><h2>Payments</h2>'+ (paid.map(x=>'<div class="row"><div>'+escapeText(x.invoice.client)+' · '+escapeText(x.invoice.number)+'<small>'+when(x.paidAt)+'</small></div><strong>'+price(x.amount)+'</strong></div>').join("")||'<p>No payments recorded in '+money+'.</p>')+'</section>';
   return html+'<section class="panel"><h2>Billing analytics</h2>'+
     [["Paid share of billed amount",sum(open)+sum(paid)?Math.round(sum(paid)/(sum(open)+sum(paid))*100)+"%":"—"],
@@ -355,28 +371,43 @@ function renderContent(html){
 }
 function render(){
   if(!user)return;
+  $(".document-editor")?.refreshInvoice?.();
   const draft=$("#compose textarea")?.value;
   const sameRoom=$("#compose")?.dataset.room===roomId;
   stopChat?.();
   stopInbox.splice(0).forEach(stop=>stop());
   const sections=portal?portalSections:Object.keys(paths);
-  $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+name+'</button>').join("");
+  const label=name=>portal&&name==="Messages"?"Support":name;
+  $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+'</button>').join("");
   $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
-  $("#title").textContent=section;
+  $("#title").textContent=label(section);
   const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
   const currency='<select aria-label="Reporting currency" id="money">'+currencies.map(c=>'<option '+(money===c?"selected":"")+'>'+c+'</option>').join("")+'</select>';
   const create=btn("+ New invoice","create","","primary");
   $("#actions").innerHTML="";
   let html="";
   if(portal){
-    if(section==="Overview")$("#title").textContent="Client portal";
+    if(section==="Overview")$("#title").textContent="Client Portal";
     html=portalPage({...context(),sites},section,selectedSite);
   }else if(["Revenue","Analytics","Overview"].includes(section)){
-    $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):"");
+    $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):
+      section==="Revenue"&&!expenseError?btn("+ Add expense","expense-new","","primary"):"");
     $("#money").onchange=e=>{money=e.target.value;render()};
-    html=finance();
+    if(section==="Revenue"){
+      const tabs='<div class="finance-tabs" role="group" aria-label="Financial reports">'+["Revenue","Expenses"].map(name=>
+        '<button data-action="finance-tab" data-id="'+name+'" aria-pressed="'+(financeTab===name)+'">'+name+'</button>').join("")+'</div>';
+      const warning=expenseError?'<p class="panel danger">Expenses could not be loaded. Reload to retry. Expense totals are unavailable.</p>':"";
+      if(financeTab==="Expenses"&&!expenseError){
+        if(!$("#expense-view"))renderContent(tabs+'<div id="expense-view"></div>');
+        expensePage(expenseContext(),$("#expense-view"),filters);
+        return;
+      }
+      const range=expenseError?"":'<select id="report-range" aria-label="Report period">'+ranges.map(([key,name])=>
+        '<option value="'+key+'" '+(key===reportView.range?"selected":"")+'>'+name+'</option>').join("")+'</select>';
+      html='<div class="split">'+tabs+range+'</div>'+warning+(financeTab==="Revenue"?finance():"");
+    }else html=finance();
     if(section==="Overview")html+='<section class="panel"><div class="split"><h2>Recent proposals</h2>'+btn("View all","nav","Proposals","link")+'</div>'+proposalList(context(),data.proposals.slice(0,3))+'</section>';
-    if(section==="Overview")html+='<div class="wide"><section class="panel"><div class="split"><h2>Recent invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
+    if(section==="Overview")html+='<div class="'+(data.invoices.length>1?"offer-stack":"wide")+'"><section class="offer-group"><div class="split"><h2>Recent invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
   }else if(section==="Proposals"){
     const selected=data.proposals.find(p=>p.id===proposalId);
     if(selected)$("#title").textContent="Proposal preview";
@@ -384,7 +415,7 @@ function render(){
     html=selected?proposalPage(context(),selected):proposalList(context(),data.proposals,true);
   }else if(section==="Invoices"){
     $("#actions").innerHTML=create;
-    html='<section class="panel"><h2>All invoices</h2><p>Issue an invoice to count it as outstanding. Send the PDF separately. Mark it paid when payment arrives.</p>'+invoiceList(data.invoices)+'</section>';
+    html=invoiceList(data.invoices);
   }else if(section==="Products"){
     $("#actions").innerHTML=btn("+ New product","product-new","","primary");
     productPage(context(),$("#content"));
@@ -405,6 +436,10 @@ function render(){
     html=messages();
   }
   renderContent(html);
+  if($("#report-range")){
+    $("#report-range").onchange=e=>{reportView.range=e.target.value;reportView.month="";render();};
+    bindMonthlyChart($("#content"),reportView);
+  }
   if(!portal&&!invite&&section==="Messages"&&!roomId)watchInbox();
   refreshSites();
   if($("#compose")){
@@ -417,7 +452,7 @@ function messages(){
   const room=data.rooms.find(x=>x.id===roomId);
   if(!room)return '<section class="panel">'+(data.rooms.map(r=>{
     const c=data.clients.find(client=>client.id===r.clientId);
-    return '<div class="row" data-chat="'+escapeText(r.id)+'"><div>'+escapeText(c?c.name+(c.email?" · "+c.email:""):r.email)+'<small>'+(c?(c.active?"Client portal":"Portal disabled"):"Archived")+'</small><p class="last-message"></p></div>'+btn("Open","room",r.id)+'</div>';
+    return '<div class="row" data-chat="'+escapeText(r.id)+'"><div>'+escapeText(c?c.name+(c.email?" · "+c.email:""):r.email)+'<small>'+(c?(c.active?"Client Portal":"Portal disabled"):"Archived")+'</small><p class="last-message"></p></div>'+btn("Open","room",r.id)+'</div>';
   }).join("")||empty("No conversations","Create a client profile to start a private chat."))+'</section>';
   return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":data.clients.find(c=>c.id===room.clientId)?.name||room.email)+'</h2>'+
     (invite?"":btn("All chats","room"))+
@@ -547,16 +582,45 @@ async function changeInvoice(id,revision,changes){
     const snap=await tx.get(ref);
     if((snap.data()?.revision||0)!==revision) throw Error("Another team member changed this invoice. Close and reopen it before saving.");
     if(!changes){tx.delete(ref);return;}
-    const next={state:"draft",paidAt:null,...snap.data(),...changes,revision:revision+1,...stamp()};
-    tx.set(ref,next);
+    const patch={...changes,revision:revision+1,...stamp()};
+    if(snap.exists())tx.update(ref,patch);
+    else tx.set(ref,{state:"draft",paidAt:null,...patch});
   });
 }
+async function withdrawInvoice(record){
+  if(!confirm("Return "+record.invoice.number+" to draft? This removes it from the Client Portal and clears both signatures. Issue it again after editing."))return;
+  await changeInvoice(record.id,record.revision,{state:"draft",studioSignature:deleteField(),clientSignature:deleteField()});
+  $(".document-editor")?.remove();
+  edit({...record,state:"draft",revision:record.revision+1,clientSignature:null,studioSignature:null});
+}
+
+function signingInfo(record){
+  const progress=invoiceProgress(record,!!portal);
+  const signatures={};
+  for(const side of ["client","studio"]){
+    const sig=record[side+"Signature"];
+    if(sig)signatures[side]={image:sig.image,date:sig.signedAt?.toDate().toLocaleDateString()||"Saving…"};
+  }
+  return {...progress,signatures,state:record.state,revision:record.revision};
+}
+
 function edit(record,proposal=false,client=null,reuse=null){
   const frame=document.createElement("iframe");
   frame.className="document-editor";
   frame.title=proposal?"Proposal editor":"Invoice editor";
   let revision=record?.revision||0;
+  const issued=!proposal&&record&&record.state!=="draft";
+  if(issued)frame.refreshInvoice=()=>{
+    const latest=data.invoices.find(x=>x.id===record.id);
+    if(!latest||latest.state==="draft"||latest.snapshot!==record.snapshot||latest.clientId!==record.clientId){
+      frame.remove();
+      return;
+    }
+    record=latest;
+    frame.contentWindow?.editor?.refresh?.(signingInfo(record));
+  };
   frame.onload=()=>{
+    if(!frame.isConnected)return;
     const win=frame.contentWindow;
     win.editor={
       clients:portal?[]:data.clients.map(({name,email,id})=>({name,email,id})),
@@ -569,7 +633,16 @@ function edit(record,proposal=false,client=null,reuse=null){
       proposal,
       invoices:proposal?data.proposals.map(x=>({number:JSON.parse(x.snapshot).number})):data.invoices.map(x=>({number:x.invoice.number})),
       closeEditor:()=>{frame.remove();render();},
-      readOnly:!!portal||record?.state==="paid",
+      readOnly:!!portal||!!issued,
+      signing:issued?signingInfo(record):null,
+      withdraw:issued&&!portal?()=>withdrawInvoice(record):null,
+      sign:async (image,version)=>{
+        const {canSign,side}=invoiceProgress(record,!!portal);
+        if(!canSign||record.revision!==version)throw Error("This invoice changed. Review it again before signing.");
+        if(image.length>150000)throw Error("This signature is too large. Try a simpler signature or type your name.");
+        await changeInvoice(record.id,version,{[side+"Signature"]:{image,uid:user.uid,signedAt:serverTimestamp()}});
+        toast("Signature saved");
+      },
       save:async invoice=>{
         if(portal)throw Error("Read-only invoice.");
         if(proposal){
@@ -615,7 +688,22 @@ document.addEventListener("click",async e=>{
       }
       return;
     }
-    if(action==="nav"){roomId=null;proposalId=null;clientId=null;section=id;render();}
+    if(action==="nav"){roomId=null;proposalId=null;clientId=null;section=id;financeTab="Revenue";render();}
+    if(action==="finance-tab"){financeTab=id;render();return;}
+    if(action==="report-chart"){reportView.chart=id;render();return;}
+    if(action==="expense-client"){
+      section="Revenue";financeTab="Expenses";clientId=roomId=null;
+      Object.assign(filters,{search:"",client:id,billing:""});
+      render();window.scrollTo(0,0);return;
+    }
+    if(action.startsWith("expense-")&&!expenseError){
+      if(action==="expense-new"&&financeTab==="Revenue"){
+        Object.assign(filters,{search:"",client:"",billing:""});
+        financeTab="Expenses";render();
+      }
+      await expenseAction(expenseContext(),action,id);
+      return;
+    }
     if(action==="email-client"){
       recipientFromClient(data.clients.find(c=>c.id===id));
       section="Email";roomId=null;render();
@@ -624,10 +712,18 @@ document.addEventListener("click",async e=>{
     if(action.startsWith("proposal-"))await proposalAction(context(),action,id);
     if(action.startsWith("product-"))await productAction(context(),action,id);
     if(action==="create" || action==="edit")edit(invoice);
-    if(action==="issue" && confirm("Mark this invoice unpaid and show it in the linked client portal? No email will be sent."))await changeInvoice(id,invoice.revision,{state:"open"});
-    if(action==="pay" && confirm("Record the full payment today?"))await changeInvoice(id,invoice.revision,{state:"paid",paidAt:serverTimestamp()});
+    if(action==="issue"){
+      if(!invoice.clientId)return toast("Edit this invoice and select a client profile before issuing.");
+      if(confirm("Issue "+invoice.invoice.number+" for both signatures? The client can sign through the Client Portal. No email will be sent."))
+        await changeInvoice(id,invoice.revision,{state:"open"});
+    }
+    if(action==="withdraw-invoice")await withdrawInvoice(invoice);
+    if(action==="pay" && invoiceProgress(invoice,false).ready && confirm("Record the full payment today?"))await changeInvoice(id,invoice.revision,{state:"paid",paidAt:serverTimestamp()});
     if(action==="reopen" && confirm("Undo this payment and reopen the invoice?"))await changeInvoice(id,invoice.revision,{state:"open",paidAt:null});
-    if(action==="delete" && confirm("Permanently delete this draft for everyone?"))await changeInvoice(id,invoice.revision,null);
+    if(action==="delete" && confirm("Permanently delete "+invoice.invoice.number+" and its signatures from both dashboards?"+(invoice.state==="paid"?" This also removes the payment from revenue.":"")+" Any linked proposal will remain.")){
+      await changeInvoice(id,invoice.revision,null);
+      toast("Invoice deleted");
+    }
     if(action==="check"){button.textContent="Checking…";await checkSite(data.sites.find(x=>x.id===id));}
     if(action==="removeSite" && confirm("Remove this site from monitoring?"))await deleteDoc(doc(db,"sites",id));
     if(action==="newRoom")newRoom();

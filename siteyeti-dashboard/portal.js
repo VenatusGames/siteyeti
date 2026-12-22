@@ -1,5 +1,6 @@
 import {siteStatus} from "./site-health.js";
-import {amounts,frequencies} from "./amounts.js";
+import {amounts} from "./amounts.js";
+import {documentBanner,previewLines} from "./document-cards.js";
 import {selected} from "./proposals.js";
 
 export const portalSections=["Overview","Sites","Analytics","Proposals","Invoices","Messages"];
@@ -16,16 +17,12 @@ function proposals({escapeText:h,arrowOut,price},list){
     const money=n=>price(n,offer.currency);
     const action=p.state==="sent"?"Review":"View";
     const issued=offer.issue?new Date(offer.issue+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
-    const preview=offer.items.slice(0,3).map((item,i)=>{
-      const unit=frequencies.find(f=>f.key===item.billing)?.unit;
-      const amount=item.free?"Free":money(lines[i].net)+(unit?"/"+unit:"");
-      return '<div><span title="'+h(item.name)+'">'+h(item.name)+'</span><b>'+amount+'</b></div>';
-    }).join("");
+    const preview=previewLines(offer,lines,money,h,3);
     const extra=offer.items.length-3;
     const summary=p.state==="declined"?"<small>No invoice created</small>":
       '<div><small>'+(approved?"Approved total":"All items")+'</small><strong>'+money(total)+'</strong></div>';
     return `<a class="offer-tile ${p.state}" href="#proposal/${encodeURIComponent(p.id)}" aria-label="${action} proposal ${h(offer.number)} · ${status[p.state]}">
-      <div class="offer-banner"><div><h3>Proposal</h3><span title="${h(offer.number)}">${h(offer.number)}</span></div><img src="assets/siteyeti.svg" alt=""></div>
+      ${documentBanner("Proposal",offer.number,h)}
       <div class="offer-meta"><span class="tag">${status[p.state]}</span><small>${h(issued)}</small></div>
       <div class="offer-lines">${preview}${extra>0?"<small>+ "+extra+" more</small>":""}</div>
       <div class="offer-bottom">${summary}<span class="offer-action">${action}${arrowOut}</span></div>
@@ -72,12 +69,13 @@ export function portalPage(ctx,section,selectedSite){
     panel(title,proposals(ctx,list),more?"Proposals":"");
   if(section==="Proposals")return group("Ready for review",pending)+
     (pending.length<data.proposals.length?group("Past proposals",data.proposals.filter(p=>p.state!=="sent")):"");
-  if(section==="Invoices")return panel("Your invoices",bills(data.invoices));
+  if(section==="Invoices")return data.invoices.length?bills(data.invoices):panel("Your invoices",bills([]));
   const metrics=[["Active sites & tools",data.sites.length,"Sites"],["Proposals to review",pending.length,"Proposals"],["Unpaid invoices",open.length,"Invoices"]];
   return '<section class="portal-hero"><div><small>'+h(client.name)+'</small><h2>Welcome'+(client.contact?", "+h(client.contact):"")+'!</h2>'+
     go("Message siteYeti","Messages","primary")+'</div><img src="assets/yeti-face.svg" alt=""></section>'+
     '<div class="portal-counts">'+metrics.map(([label,count,target])=>go('<strong>'+count+'</strong>'+label,target,"portal-count")).join("")+'</div>'+
     panel("Sites & tools",projects(data.sites.slice(0,3)),"Sites")+
-    '<div class="'+(pending.length>1?"offer-stack":"wide")+'">'+group("Ready for review",pending.slice(0,3),true)+
-    panel("Recent invoices",bills(data.invoices.slice(0,3)),"Invoices")+'</div>';
+    '<div class="'+(pending.length>1||data.invoices.length>1?"offer-stack":"wide")+'">'+group("Ready for review",pending.slice(0,3),true)+
+    (data.invoices.length?'<section class="offer-group"><div class="split"><h2>Recent invoices</h2>'+go("View all","Invoices")+'</div>'+bills(data.invoices.slice(0,3))+'</section>':
+      panel("Recent invoices",bills([]),"Invoices"))+'</div>';
 }
