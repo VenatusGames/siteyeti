@@ -135,9 +135,11 @@ Marking a recurring cost paid saves a payment and schedules the next renewal. In
 
 Only recorded payments reduce net income. Recurring estimates use the active schedules. Staff share these records and clients cannot see them.
 
-### Proposals and invoices
+### Documents
 
-In **Proposals → Contracts**, edit the default VGDev LLC agreement, create a new template or duplicate an existing one. Templates are private to staff. The starter language assumes a business engagement and needs legal review for the applicable jurisdiction, including termination, recurring charges, ownership, electronic consent and liability limits.
+In the admin sidebar, **Documents** groups **Proposals**, **Contracts**, **Signed Documents** and **Invoices**. The recent proposals and invoices on Overview link directly to those tabs.
+
+In **Documents → Contracts**, edit the default VGDev LLC agreement, create a new template or duplicate an existing one. Templates are private to staff. The starter language assumes a business engagement and needs legal review for the applicable jurisdiction, including termination, recurring charges, ownership, electronic consent and liability limits.
 
 Every new or reused proposal starts with the current default. Use **Contract** in the editor to select a template, then **Review or customize terms** to change only this proposal. Saving captures a separate copy. A reopened draft keeps its saved copy until you choose another version. Review the client’s legal name, business contact information and agreement before sharing. The client can read the complete contract before approving any items.
 
@@ -147,9 +149,11 @@ Mark a priced item **Free** to show its original line amount crossed out beside 
 
 **Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. The linked contract starts on a separate page immediately after the proposal. Workspace actions and private review links stay off the printed page. Clients make selections in **Proposals → Review** or via their review link.
 
-In **Proposals → Contracts**, use **Preview** on a template card to see the branded agreement. The desktop editor previews changes while you type. Use **Preview** on smaller screens or **Preview contract** in Proposal Studio to see the formatted terms before saving.
+In **Documents → Contracts**, use **Preview** on a template card to see the branded agreement. The desktop editor previews changes while you type. Use **Preview** on smaller screens or **Preview contract** in Proposal Studio to see the formatted terms before saving.
 
-After countersigning, all completed agreements appear under **Proposals → Contracts → Signed contracts**, newest first. Search by client name, contact, email, contract title or proposal number. The search covers current profile details and names saved on the original proposals.
+To refresh an unsigned draft or shared proposal, open it and select **Update contract**. This appears only when the attached terms differ from the linked template or an older proposal has no contract. Compare **Current terms** with the preview before selecting **Use latest template**. This replaces any custom wording on this proposal. The price and review link stay the same. Clients already reviewing the proposal must confirm their choices again. Signing locks the terms.
+
+After countersigning, all completed agreements appear under **Documents → Signed Documents**, newest first. Each includes the proposal, item decisions, approved pricing, contract and all three signatures. Declined items are excluded from totals. Search by client name, contact, email, contract title or proposal number. The search covers current profile details and names saved on the original proposals.
 
 You can also find **Signed contracts** on the admin client profile or open **Contracts** in the Client Portal. Each card opens a read-only copy. **Download PDF** creates a file locally in the browser with the approved proposal first, then the saved contract terms and both signatures. The client sees only active proposals linked to their own profile. Revoking access hides the client copy, and deleting the original proposal removes the signed contract from both portals.
 
@@ -159,10 +163,10 @@ Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit 
 2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. When notifications are enabled, sharing also emails the linked client. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
 3. The client decides on each optional item, then chooses **Draw** to sign by hand or **Type** to enter their full name. Changing the selections, signing method or signature resets consent. After confirming consent, the client selects **Sign and approve** to save the choices, signature, account ID and signing time together. Declining the proposal needs no signature and creates no invoice.
 4. The client signs the attached agreement separately. They can return through **Proposals → Sign contract**. Both sides can use **Print / PDF** to retain a copy with the decisions, signatures and signing times.
-5. An admin opens **Proposals → Contracts → Awaiting your signature**, reviews the approved work and selects **Countersign contract**. Countersigning for VGDev LLC issues one read-only invoice immediately, due in 14 days. Both actions succeed or fail together. The invoice includes only approved items, with discounts and tax recalculated.
-6. After receiving payment, select **Mark paid** in Invoices. Recurring items appear under **Services** and one-time items under **Purchases**. Marking the invoice unpaid removes those entries. The agreement remains signed. Save a PDF before deleting any proposal because deletion also removes the contract and its signatures.
+5. An admin opens **Documents → Contracts → Awaiting your signature**, reviews the approved work and selects **Countersign contract**. Countersigning for VGDev LLC issues one read-only invoice immediately, due in 14 days. Both actions succeed or fail together. The invoice includes only approved items, with discounts and tax recalculated.
+6. After receiving payment, select **Mark paid** in **Documents → Invoices**. Recurring items appear under **Services** and one-time items under **Purchases**. Marking the invoice unpaid removes those entries. The agreement remains signed. Save a PDF before deleting any proposal because deletion also removes the contract and its signatures.
 
-Previously shared proposals without a contract retain the original approval and draft invoice process. Withdraw and reshare an unanswered proposal to include a contract. Existing signed proposals and invoices are unchanged.
+Previously shared proposals without a contract retain the original approval and draft invoice process unless you use **Update contract** to attach the default agreement before approval. Existing signed proposals and invoices are unchanged.
 
 **Awaiting signature** includes previously accepted or invoiced proposals without a recorded signature. The client can sign their original selections while the review link is active. This leaves existing invoices unchanged. **Signed** stays visible after conversion.
 

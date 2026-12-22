@@ -50,15 +50,18 @@ function layout(d,background){
     footer:(page,pages)=>({margin:[44,14],fontSize:9,color:muted,columns:[
       {text:"VGDev LLC  ·  siteyeti.dev"},{text:page+" / "+pages,alignment:"right"}]}),
     content:[
-      ...hero("Proposal"),parties(),
-      band("Approved scope  ·  "+d.currency),
-      ...d.items.flatMap(item=>[
+      ...hero("Proposal"),
+      {columns:[field("PREPARED FOR",[d.client,d.contact].filter(Boolean).join("\n")),field("PREPARED BY",d.sender||"VGDev LLC (siteYeti)"),
+        field("ISSUE DATE",d.issue||"—")],columnGap:14,margin:[0,0,0,6]},
+      band("Proposal decisions  ·  "+d.currency),
+      ...d.decisions.flatMap(item=>[
         {columns:[{text:item.name,bold:true,fontSize:11},{width:"auto",text:[
           ...(item.original?[{text:item.original,decoration:"lineThrough",color:muted},"   "]:[]),
           {text:item.amount,bold:true,color:item.original?green:ink}
         ]}],columnGap:12,margin:[0,5,0,2]},
         ...(item.description?[{text:item.description,margin:[0,0,0,3]}]:[]),
-        {text:item.detail+(item.saving?"  ·  "+item.saving:""),fontSize:9,color:muted,margin:[0,0,0,10]}
+        {text:[{text:item.approved?"Approved":"Declined · Excluded from total",color:item.approved?green:"#a13b2d",bold:true},
+          "  ·  "+item.detail+(item.saving?"  ·  "+item.saving:"")],fontSize:9,color:muted,margin:[0,0,0,10]}
       ]),
       ...d.totals.map(([label,value,total])=>({columns:[{text:label},{width:"auto",bold:true,text:total&&d.originalTotal?
         [{text:d.originalTotal,decoration:"lineThrough",color:muted,fontSize:10},"   ",{text:value,color:green}]:value}],

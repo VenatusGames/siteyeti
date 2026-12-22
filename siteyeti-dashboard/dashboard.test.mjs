@@ -13,15 +13,15 @@ import {unreadCount} from "./unread.js";
 import {profileItems,serviceFromProduct} from "./client-work.js";
 import {clientAvatar} from "./client-picture.js";
 import {templates,terms,contractLibrary,templateSheet} from "./contracts.js";
-import {needsContract,needsStudio} from "./proposals.js";
+import {needsContract,needsStudio,latestContract} from "./proposals.js";
 import {signedCards,contractDocument,signedFor,allSigned,signedArchive} from "./signed-contracts.js";
 
 test("template cards and unsaved previews use the branded agreement layout",()=>{
   const h=value=>String(value).replaceAll("<","&lt;");
   const template={id:"custom",title:"Hosting <draft>",body:"1. Scope\n<sample> copy\n\n2. Billing\nMonthly"};
-  const library=contractLibrary({data:{contractTemplates:[template]},btn:label=>label,escapeText:h},3);
+  const library=contractLibrary({data:{contractTemplates:[template]},btn:label=>label,escapeText:h});
   assert.equal(library.match(/template-tile/g).length,2);
-  assert.match(library,/Signed contracts \(3\).*Default.*Custom.*2 sections.*Hosting &lt;draft>.*PreviewEditDuplicate/s);
+  assert.match(library,/Default.*Custom.*2 sections.*Hosting &lt;draft>.*PreviewEditDuplicate/s);
   const preview=templateSheet(h,template,{client:"Aspen",number:"P-10"});
   assert.match(preview,/alpine.svg.*P-10.*siteyeti.svg.*Hosting &lt;draft>.*Aspen.*<h3>1. Scope<\/h3>.*&lt;sample> copy.*Client signature.*VGDev LLC signature/s);
   assert.doesNotMatch(preview,/<sample>|Fully signed|Sign contract/);
@@ -68,6 +68,11 @@ test("signed contract cards isolate clients and use the agreed proposal and both
   assert.doesNotMatch(portalPage(ctx,"Contracts"),/data-record="(other|revoked|missing|pending|old)"/);
   const file=contractDocument(record,ctx.price);
   assert.deepEqual(file.items.map(item=>item.name),["Setup","Hosting"]);
+  assert.deepEqual(file.decisions.map(item=>[item.name,item.approved]),[["Setup",true],["Hosting",true],["Skipped",false]]);
+  const packet=proposalPage({...ctx,signedCopy:true},record);
+  assert.match(packet,/Setup.*Approved.*Skipped.*Declined.*Client signature.*Original terms.*Client contract signature.*VGDev LLC signature/s);
+  assert.doesNotMatch(packet,/sheet-tools|Revoke link|Reuse|View invoice|Update contract|Delete/);
+  assert.match(proposalList(ctx,[record],true),/offer-banner.*Proposal.*siteyeti.svg.*Taylor.*Setup.*Hosting.*OpenReuseDelete/s);
   assert.deepEqual(file.totals.slice(-2),[["First bill","$108",true],["Monthly thereafter","$20"]]);
   assert.equal(file.paragraphs[0].body,"Original terms");
   assert.equal(file.originalTotal,"$120");
@@ -78,6 +83,21 @@ test("signed contract cards isolate clients and use the agreed proposal and both
     assert.match(page,/Client signature.*agreement proposal-sheet.*Contract.*Original terms.*Client contract signature.*VGDev LLC signature/s);
     assert.equal(page.match(/agreement proposal-sheet/g).length,1);
   }
+});
+
+test("only unsigned drafts or shared proposals can refresh from their own template",()=>{
+  const source={id:"support",title:"Support",body:"Updated terms"};
+  const data={contractTemplates:[source]};
+  const sent={state:"sent",contract:{...terms(source),body:"Original"}};
+  assert.deepEqual(latestContract(sent,data),terms(source));
+  assert.deepEqual(latestContract({...sent,state:"draft"},data),terms(source));
+  assert.equal(latestContract({state:"sent"},data).templateId,"default");
+  assert.equal(latestContract(sent,{}),null);
+  assert.equal(latestContract({...sent,contract:terms(source)},data),null);
+  for(const state of ["accepted","declined","converted"])assert.equal(latestContract({...sent,state},data),null);
+  for(const key of ["clientSignature","clientContractSignature","studioContractSignature"])
+    assert.equal(latestContract({...sent,[key]:{}},data),null);
+  assert.equal(sent.contract.body,"Original");
 });
 
 test("contracts default to VGDev LLC and saved copies remain independent of the library",()=>{

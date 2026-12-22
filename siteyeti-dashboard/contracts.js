@@ -43,7 +43,7 @@ export function terms({id,templateId=id,title,body}){
     throw Error("Enter a contract title and up to 30,000 characters of terms.");
   return copy;
 }
-export function contractLibrary({data,btn,escapeText:h},signedCount=0){
+export function contractLibrary({data,btn,escapeText:h}){
   const cards=templates(data).map(t=>{
     const parts=agreementParts(t.body);
     const count=parts.filter(part=>part.heading).length;
@@ -57,8 +57,7 @@ export function contractLibrary({data,btn,escapeText:h},signedCount=0){
       '<div class="invoice-actions">'+btn("Preview","contract-preview",t.id,"primary")+btn("Edit","contract-edit",t.id)+
       btn("Duplicate","contract-copy",t.id)+'</div></article>';
   }).join("");
-  const jump=signedCount?'<button class="link" id="find-contract">Signed contracts ('+signedCount+')</button>':"";
-  return '<section class="offer-group contract-library"><div class="split"><h2>Contract templates</h2>'+jump+'</div><div class="offer-grid">'+cards+'</div></section>';
+  return '<section class="offer-group contract-library"><h2>Contract templates</h2><div class="offer-grid">'+cards+'</div></section>';
 }
 export function templateSheet(h,template,offer){
   return agreementSheet(h,{title:template.title.trim()||"Untitled agreement",body:template.body.trim()||"Your contract terms will appear here."},{

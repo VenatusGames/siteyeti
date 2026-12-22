@@ -129,7 +129,7 @@ header{margin-bottom:28px}
 .product-card{padding:16px;gap:8px;background:linear-gradient(150deg,#f5f3ff,white 45%)}
 .product-card .tag{color:#6445a1;background:#ede8ff}
 .record-card>.split{flex-wrap:nowrap}
-.record-card>.split strong,.record-price,.proposal-card .record-copy h2{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.record-card>.split strong,.record-price{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .record-card .tag{flex:none}
 .record-copy{min-height:0;overflow:hidden}
 .record-copy p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;margin-top:5px}
@@ -146,11 +146,6 @@ header{margin-bottom:28px}
 .record-price:has(.price-pair){font-size:20px;white-space:normal}
 .record-actions{display:flex;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
 .record-actions button{flex:1;padding:9px 6px}
-.proposal-card .record-actions{gap:5px}
-.proposal-card .record-actions button{padding-inline:3px;font-size:13px}
-.proposal-heading{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
-.proposal-card{padding:16px;gap:8px}
-.proposal-card .record-actions{padding-top:10px}
 .proposal-badges{display:inline-flex;gap:5px;align-items:center}
 .proposal-meta .proposal-badges .tag,.proposal-meta>.tag{padding:4px 8px;font-size:clamp(11px,4cqi,13px);white-space:nowrap}
 .offer-tile .proposal-meta .proposal-badges .tag:first-child{background:var(--ice);color:#0c65a7}
@@ -161,7 +156,12 @@ header{margin-bottom:28px}
 .signature-pending,.signature-signed{font-weight:650;white-space:nowrap}
 .proposal-sign,.proposal-signed{min-width:0;margin:24px 0;padding:18px 20px;border:1px solid var(--line);border-radius:14px;break-inside:avoid}
 .proposal-sign{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;background:#f5faff}
-.finance-tabs:has([data-action="contract-tab"]) button{padding-inline:clamp(10px,3vw,22px)}
+#document-tabs{margin-bottom:18px;max-width:100%;flex-wrap:wrap}
+#document-tabs button{padding-inline:clamp(10px,2vw,22px)}
+@media(max-width:620px){
+ #document-tabs{display:grid;width:100%;grid-template-columns:1fr 1fr}
+ #document-tabs button{padding-inline:4px;font-size:clamp(12px,3.6vw,15px)}
+}
 dialog.contract-dialog{width:min(680px,95%);max-height:90dvh;overflow:auto;overflow-wrap:anywhere}
 .contract-dialog textarea{height:42vh;resize:vertical;line-height:1.6}
 .contract-dialog footer,.contract-dialog .tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
@@ -793,6 +793,13 @@ nav .unread-count{margin-left:auto}
 .invoice-actions button{flex:1;padding:0 5px;height:clamp(32px,12cqi,44px);font-size:max(12px,4.4cqi);white-space:nowrap}
 .invoice-actions button.primary::after{content:"";position:absolute;inset:0;border-radius:18px}
 .invoice-actions button:not(.primary){position:relative;flex:auto}
+.proposal-card{position:relative;grid-template-rows:25% 13% 10% 1fr 14% 17%}
+.proposal-card .offer-lines{grid-template-columns:minmax(0,1fr)}
+.proposal-card .invoice-actions button{padding-inline:3px;flex:1 1 auto}
+.proposal-card .offer-bottom strong{text-align:right}
+.proposal-card .proposal-meta small{white-space:nowrap}
+.proposal-card .proposal-meta .tag{font-size:clamp(10px,3.8cqi,13px)}
+.proposal-card:focus-within{border-color:#7abbee}
 .contract-empty{margin-top:14px}
 .contract-tile{position:relative;grid-template-rows:29% 15% 1fr 20%}
 .contract-tile:focus-within{border-color:var(--blue)}
@@ -805,7 +812,6 @@ nav .unread-count{margin-left:auto}
 .template-tile .offer-meta .tag{background:#e2f2ff;color:#095e9f}
 .template-tile .offer-meta .custom{background:#efebff;color:#6045a1}
 .template-tile .invoice-actions button{flex:1 1 auto;font-size:clamp(12px,4.25cqi,15px)}
-.signed-archive{border-top:1px solid var(--line);padding-top:20px}
 .signed-archive h2 .tag{vertical-align:middle;margin-left:4px}
 .signed-archive .contract-excerpt p{font-weight:600;color:#285574;-webkit-line-clamp:1}
 .signed-archive .contract-excerpt small{display:block;margin-top:1cqi;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
@@ -842,7 +848,6 @@ dialog.template-editor{width:min(1200px,96vw);padding:0;overflow:hidden;overscro
  .template-editor .template-paper{display:none}
  .template-editor form{padding:18px;container-type:inline-size}
  .template-editor form>.offer-banner{display:flex;margin:-18px -18px 0;height:clamp(84px,30cqi,130px);flex:none}
- #find-contract{font-size:13px;padding-inline:0}
  .contract-library>.split{gap:5px}
  .contract-library h2{font-size:20px}
  .template-editor form textarea{height:34dvh}
@@ -854,7 +859,11 @@ body:has(.signed-view[open]){overflow:hidden}
 dialog.signed-view{width:min(960px,96vw);max-height:94dvh;padding:0;background:#f2f7fb;overscroll-behavior:contain}
 .signed-actions{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:white;border-bottom:1px solid var(--line)}
 .signed-actions [role=alert]{font-size:13px}
-.signed-view .proposal-sheet{border:none;border-radius:0}
+.refresh-details{padding:18px 24px;background:white}
+.refresh-details details{margin:12px 0}
+.refresh-details summary{cursor:pointer;color:var(--blue);font-weight:600}
+.refresh-details h3{margin-top:16px}
+.signed-view .proposal-sheet{border:none;border-radius:0;scroll-margin-top:75px}
 .signed-view .sheet-hills{border-radius:0}
 .signed-view .sheet-body p{margin-top:4px}
 .signed-view .agreement-copy p{color:#344e65;line-height:1.65;white-space:pre-wrap}
@@ -872,6 +881,9 @@ dialog.signed-view{width:min(960px,96vw);max-height:94dvh;padding:0;background:#
  .signed-view .sheet-summary{display:block}
  .signed-view .sheet-totals{margin-top:10px}
  .signed-actions{flex-wrap:wrap}
+ .signed-view .signed-actions .tools{order:2;width:100%;justify-content:center}
+ .signed-view .signed-actions button{font-size:14px;padding:7px 10px}
+ .signed-view .proposal-sheet{scroll-margin-top:115px}
  .signed-actions [role=alert]:not(:empty){order:3}
 }
 .invoice-actions .danger:hover{background:#ffefed;border-color:#f0c6bc}

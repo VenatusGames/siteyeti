@@ -42,6 +42,7 @@ const paths={
  Demos:"M2 4h20v14H2zM8 21h8M12 18v3M10 8l5 3-5 3z",
  "Site Portal":"M3 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M9.5 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M19 7v6M16 10h6",
  Proposals:"M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5",
+ Documents:"M8 3h8l5 5v10H8zM16 3v5h5M3 7v15h13M11 11h7m-7 3h5",
  Contracts:"M12 21H4V3h14v6M8 8h6M8 12h3M13 17l7-7 3 3-7 7-4 1z",
  Invoices:"M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6",
  Billing:"M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20M6 15h4",
@@ -52,7 +53,7 @@ const paths={
  Settings:"M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z",
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
-const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal","Contracts"].includes(name));
+const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal","Contracts","Invoices","Proposals"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",unread,selectedSite="",stopPlanning,stopDemos,siteDirectory,clientPanels;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
@@ -64,14 +65,15 @@ const expenseContext=()=>({...context(),money,metric,filters});
 data.clients=[];
 data.emailTemplates=[];
 data.contractTemplates=[];
-let contractsTab=false;
+const documentTabs=["Proposals","Contracts","Signed Documents","Invoices"];
+let documentTab="Proposals";
 const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|invoices|proposals|contracts|sites|settings))?$/);
 const portal=portalRoute?.[1];
 let proposalId=null,clientId=null,notifications=null;
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
 const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,invoiceList,showClient,changeInvoice,open:id=>{
-  contractsTab=false;section="Proposals";proposalId=id;render();window.scrollTo(0,0);
+  documentTab="Proposals";section="Documents";proposalId=id;render();window.scrollTo(0,0);
 }});
 const subscriptions=[];
 const siteChecks=new Map();
@@ -223,7 +225,8 @@ function reset(){
   $("#fields").replaceChildren();
   $("#who").textContent="";
   roomId=invite;
-  contractsTab=false;
+  documentTab="Proposals";
+  $("#document-tabs").hidden=true;
   proposalId=null;
   clientId=null;
   $("nav").replaceChildren();
@@ -486,7 +489,7 @@ function renderContent(html){
   for(const removed of previous.values())removed.remove();
 }
 function visibleContracts(){
-  if(!portal&&!invite&&!review&&section==="Proposals"&&contractsTab&&!proposalId)return allSigned(data);
+  if(!portal&&!invite&&!review&&section==="Documents"&&documentTab==="Signed Documents"&&!proposalId)return allSigned(data);
   return signedFor(data,portal||clientId,!!portal);
 }
 function render(){
@@ -530,13 +533,18 @@ function render(){
   const currency='<select aria-label="Reporting currency" id="money">'+currencies.map(c=>'<option '+(money===c?"selected":"")+'>'+c+'</option>').join("")+'</select>';
   const create=btn("+ New invoice","create","","primary");
   $("#actions").innerHTML="";
+  const tabs=$("#document-tabs");
+  const documents=section==="Documents"&&!portal;
+  if(documents&&proposalId&&!data.proposals.some(p=>p.id===proposalId))proposalId=null;
+  tabs.hidden=!documents||!!proposalId;
   let html="";
   if(section==="Billing"){
     billingPage({...context(),currencies,money,listSearch},billing,!!portal,$("#content"),$("#actions"));
     return;
   }
-  const searchable=section==="Sites"||section==="Invoices"||section==="Contracts"||
-    (section==="Proposals"&&(portal||(!proposalId&&!contractsTab)))||
+  const list=documents?documentTab:section;
+  const searchable=section==="Sites"||list==="Invoices"||section==="Contracts"||
+    (list==="Proposals"&&!proposalId)||
     (!portal&&((section==="Clients"&&!clientId)||(section==="Messages"&&!roomId)));
   if(!searchable)listSearch.hide();
   if(currentPortal){
@@ -586,33 +594,30 @@ function render(){
   }else if(section==="Planning"){
     stopPlanning=mountPlanning({...context(),editor:()=>replyName||user.email},$("#content"),$("#actions"));
     return;
-  }else if(section==="Proposals"){
+  }else if(documents){
     const selected=data.proposals.find(p=>p.id===proposalId);
     const waiting=data.proposals.filter(needsStudio);
     if(selected)$("#title").textContent="Proposal preview";
-    const tabs='<div class="finance-tabs" role="group" aria-label="Proposal tools">'+["Proposals","Contracts"].map(name=>
-      '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(contractsTab===(name==="Contracts"))+'">'+name+
-      (name==="Contracts"&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("")+'</div>';
+    tabs.innerHTML=documentTabs.map(name=>
+      '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(documentTab===name)+'">'+name+
+      (name==="Contracts"&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("");
     $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):
-      contractsTab?btn("+ New template","contract-new","","primary"):btn("+ New proposal","proposal-new","","primary");
-    const queue=contractsTab&&waiting.length?'<section class="panel"><h2>Awaiting your signature</h2>'+proposalList(context(),waiting)+'</section>':"";
-    if(contractsTab&&!selected){
+      documentTab==="Invoices"?create:documentTab==="Contracts"?btn("+ New template","contract-new","","primary"):
+      documentTab==="Proposals"?btn("+ New proposal","proposal-new","","primary"):"";
+    if(documentTab==="Signed Documents"&&!selected){
       const input=$("#contract-search");
       const previous=input&&{value:input.value,focused:document.activeElement===input,start:input.selectionStart,end:input.selectionEnd};
       const records=visibleContracts();
-      renderContent(tabs+queue+contractLibrary(context(),records.length)+signedArchive(context(),records));
+      renderContent(signedArchive(context(),records));
       bindArchive($(".signed-archive"),data,records,previous);
-      const jump=$("#find-contract");
-      if(jump)jump.onclick=()=>{
-        $(".signed-archive").scrollIntoView({block:"start"});
-        $("#contract-search").focus({preventScroll:true});
-      };
       return;
     }
-    html=selected?proposalPage(context(),selected):tabs+proposalList(context(),data.proposals,true);
-  }else if(section==="Invoices"){
-    $("#actions").innerHTML=create;
-    html=invoiceList(data.invoices);
+    if(selected)html=proposalPage(context(),selected);
+    else if(documentTab==="Contracts"){
+      const queue=waiting.length?'<section class="offer-group"><h2>Awaiting your signature</h2>'+proposalList(context(),waiting,true)+'</section>':"";
+      html=queue+contractLibrary(context());
+    }else if(documentTab==="Invoices")html=invoiceList(data.invoices);
+    else html=proposalList(context(),data.proposals,true);
   }else if(section==="Products"){
     $("#actions").innerHTML=btn("+ New product","product-new","","primary");
     productPage(context(),$("#content"));
@@ -644,7 +649,7 @@ function render(){
       clientPanels={id:activeClient.id,name:activeClient.name,notes,work,stop(){stopNotes();stopWork();}};
     }
   }
-  if(searchable)listSearch.bind(section,data,!!portal);
+  if(searchable)listSearch.bind(list,data,!!portal);
   if($("#report-range")){
     $("#report-range").onchange=e=>{reportView.range=e.target.value;reportView.month="";render();};
     bindMonthlyChart($("#content"),reportView);
@@ -884,10 +889,10 @@ function edit(record,proposal=false,client=null,reuse=null){
         if(proposal){
           if(!user)throw Error("Sign in again to save.");
           await prepareProposal(context(),invoice,revision,contract);
-          contractsTab=false;
+          documentTab="Proposals";
           revision++;
           proposalId=invoice.id;
-          section="Proposals";
+          section="Documents";
           return;
         }
         if(!user || record?.state==="paid") throw Error("Reopen this invoice before editing.");
@@ -959,8 +964,14 @@ document.addEventListener("click",async e=>{
       }
       return;
     }
-    if(action==="nav"&&adminSections.includes(id)){roomId=null;proposalId=null;clientId=null;section=id;contractsTab=false;financeTab="Revenue";render();}
-    if(action==="contract-tab"){contractsTab=id==="Contracts";render();return;}
+    if(action==="nav"&&(adminSections.includes(id)||documentTabs.includes(id))){
+      roomId=proposalId=clientId=null;
+      section=documentTabs.includes(id)?"Documents":id;
+      documentTab=documentTabs.includes(id)?id:"Proposals";
+      financeTab="Revenue";
+      render();
+    }
+    if(action==="contract-tab"&&documentTabs.includes(id)){documentTab=id;render();return;}
     if(["contract-new","contract-preview","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
     if(action==="billing-client"){
       section="Billing";

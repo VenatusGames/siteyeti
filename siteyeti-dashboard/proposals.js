@@ -2,9 +2,9 @@ import {doc,runTransaction,onSnapshot,updateDoc,serverTimestamp} from "firebase/
 import {amounts,frequencyLabel} from "./amounts.js";
 import {priceMarkup,linePriceMarkup} from "./price-markup.js";
 import {confirmRemoval} from "./confirm-removal.js";
-import {templates,terms} from "./contracts.js";
+import {templates,terms,templateSheet} from "./contracts.js";
 import {signaturePad} from "./signature-pad.js";
-import {sheetHero,agreementSheet} from "./document-cards.js";
+import {sheetHero,agreementSheet,documentBanner,previewLines} from "./document-cards.js";
 
 const status={draft:"Draft",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
 const final=p=>p.state==="accepted"||p.state==="converted";
@@ -28,6 +28,55 @@ function signatureRecord(p,h,sig=p.clientSignature,label="Client signature"){
 }
 const reference=(db,id)=>doc(db,"proposals",id);
 const stamp=revision=>({updated:serverTimestamp(),revision:revision+1});
+
+export function latestContract(p,data){
+  if(!p||!["draft","sent"].includes(p.state)||p.clientSignature||p.clientContractSignature||p.studioContractSignature)return null;
+  const source=templates(data).find(t=>t.id===(p.contract?.templateId||"default"));
+  if(!source)return null;
+  const next=terms(source);
+  return p.contract?.title===next.title&&p.contract?.body===next.body?null:next;
+}
+
+function reviewRefresh(ctx,p,offer){
+  const next=latestContract(p,ctx.data);
+  if(!next)return ctx.toast("No contract update available.");
+  const dialog=document.createElement("dialog");
+  dialog.className="contract-dialog template-view refresh-dialog";
+  dialog.setAttribute("aria-label","Update contract");
+  dialog.innerHTML='<div class="signed-actions"><button autofocus>Cancel</button><button class="primary">Use latest template</button></div>'+
+    '<div class="refresh-details"><h2>Update contract</h2><p>This replaces any custom terms on this proposal. Pricing stays the same.'+
+    (p.state==="sent"?" The existing client link stays active.":"")+'</p>'+
+    (p.contract?'<details><summary>Current terms</summary><h3>'+ctx.escapeText(p.contract.title)+'</h3><p class="description">'+ctx.escapeText(p.contract.body)+'</p></details>':"")+
+    '<p class="danger" role="alert"></p><h3>Latest template</h3></div>'+templateSheet(ctx.escapeText,next,offer);
+  const cancel=dialog.querySelector("button"),apply=dialog.querySelector(".primary");
+  cancel.onclick=()=>dialog.close();
+  dialog.oncancel=e=>{if(cancel.disabled)e.preventDefault();};
+  dialog.onclose=()=>dialog.remove();
+  apply.onclick=async()=>{
+    cancel.disabled=apply.disabled=true;
+    try{
+      const ref=reference(ctx.db,p.id);
+      await runTransaction(ctx.db,async tx=>{
+        const current=(await tx.get(ref)).data();
+        if(!current||current.revision!==p.revision||current.state!==p.state)
+          throw Error("The proposal changed. Close this preview and review it again.");
+        const saved=await tx.get(doc(ctx.db,"contractTemplates",next.templateId));
+        const check=latestContract(current,{contractTemplates:saved.exists()?[{...saved.data(),id:saved.id}]:[]});
+        if(!check||check.templateId!==next.templateId||check.title!==next.title||check.body!==next.body)
+          throw Error("The contract changed. Close this preview and review it again.");
+        if(new Blob([current.snapshot,JSON.stringify(next)]).size>560000)throw Error("This proposal is too large to sign. Shorten the descriptions or terms.");
+        tx.update(ref,{contract:next,...stamp(current.revision)});
+      });
+      dialog.close();
+      ctx.toast("Contract updated for this proposal.");
+    }catch(error){
+      dialog.querySelector('[role="alert"]').textContent=error.message;
+      cancel.disabled=apply.disabled=false;
+    }
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+}
 
 // Only optional lines get decision slots. Required lines are included as a group.
 export function selected(offer,choices){
@@ -79,22 +128,28 @@ export function proposalList({btn,escapeText:h,price},list,cards=false){
   if(!list.length)return '<p class="empty">Create a proposal to let a client choose their services.</p>';
   const entries=list.map(p=>{
     const offer=JSON.parse(p.snapshot);
-    const {total,originalTotal}=amounts(final(p)?selected(offer,p.choices):offer);
-    const displayTotal=priceMarkup(n=>price(n,offer.currency),total,originalTotal);
+    const chosen=final(p)?selected(offer,p.choices):offer;
+    const {total,originalTotal,lines,cycles}=amounts(chosen);
+    const money=n=>price(n,offer.currency);
+    const displayTotal=priceMarkup(money,total,originalTotal);
     if(cards){
       const editable=p.state==="draft"||p.state==="sent";
       const client=offer.client||"No client selected";
-      const count=final(p)?selected(offer,p.choices).items.length:p.count;
-      return '<article class="record-card proposal-card" data-record="'+h(p.id)+'"><div class="proposal-heading"><strong title="'+h(offer.number)+'">'+h(offer.number)+'</strong>'+proposalBadges(p)+'</div>'+
-        '<div class="record-copy"><h2 title="'+h(client)+'">'+h(client)+'</h2><p>'+h(offer.issue)+' · '+count+(count===1?" item":" items")+'</p></div>'+
-        '<div><small>'+(final(p)?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong class="record-price">'+displayTotal+'</strong></div>'+
-        '<div class="record-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+btn("Delete","proposal-delete",p.id,"danger")+'</div></article>';
+      const count=chosen.items.length;
+      const label=cycles.length?"First bill":final(p)?p.clientSignature?"Approved total":"Selected total":"All items";
+      return '<article class="offer-tile proposal-card '+h(p.state)+'" data-record="'+h(p.id)+'">'+
+        documentBanner("Proposal",offer.number,h)+
+        '<div class="offer-meta proposal-meta">'+proposalBadges(p)+'<small>'+h(offer.issue)+'</small></div>'+
+        '<div class="invoice-party"><h4 title="'+h(client)+'">'+h(client)+'</h4><small>'+count+(count===1?" item":" items")+'</small></div>'+
+        '<div class="offer-lines">'+previewLines(chosen,lines,money,h,2)+'</div>'+
+        '<div class="offer-bottom"><small>'+label+'</small><strong>'+displayTotal+'</strong></div>'+
+        '<div class="invoice-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+btn("Delete","proposal-delete",p.id,"danger")+'</div></article>';
     }
     return '<div class="row"><div><strong>'+h(offer.number)+' · '+h(offer.client||"No client")+'</strong><small>'+h(p.email)+'</small></div>'+
       '<div class="tools"><strong>'+displayTotal+'</strong>'+proposalBadges(p)+
       btn("Open","proposal-open",p.id)+'</div></div>';
   }).join("");
-  return cards?'<section class="widget-grid">'+entries+'</section>':entries;
+  return cards?'<section class="offer-grid">'+entries+'</section>':entries;
 }
 function shareUrl(id){
   const url=new URL(location.href);
@@ -112,18 +167,19 @@ function preview(ctx,p,offer,lines,chosen){
     [contact,address].filter(Boolean).map(value=>'<p>'+h(value)+'</p>').join("")+'</div>';
   const totals=p.state==="declined"?'<strong class="sheet-declined">Proposal declined</strong>':
     '<div class="sheet-totals">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Proposal total")+'</div>';
-  const actions=[
+  const actions=ctx.signedCopy?"":[
     p.state==="draft"&&btn("Share proposal","proposal-share",p.id,"primary"),
     shareable&&btn("Copy review link","proposal-copy",p.id,"primary"),
     needsStudio(p)&&btn("Countersign contract","proposal-sign-contract",p.id,"primary"),
     !p.contract&&p.state==="accepted"&&p.clientSignature&&data.clients.some(c=>c.id===p.clientId)&&btn("Create invoice","proposal-convert",p.id),
     p.state==="converted"&&data.invoices.some(i=>i.id===p.id)&&btn("View invoice","edit",p.id),
+    latestContract(p,data)&&btn("Update contract","proposal-refresh",p.id),
     (p.state==="draft"||p.state==="sent")&&btn("Edit","proposal-edit",p.id),
     btn("Reuse","proposal-reuse",p.id),
     p.active&&btn(p.state==="sent"?"Withdraw":"Revoke link","proposal-revoke",p.id,"link danger"),
     btn("Delete","proposal-delete",p.id,"link danger")
   ].filter(Boolean).join("");
-  return `<div class="proposal-preview">
+  const tools=ctx.signedCopy?"":`
     <div class="sheet-tools">
       <div class="split">${proposalBadges(p)}
         <div class="tools">${actions}</div>
@@ -131,7 +187,8 @@ function preview(ctx,p,offer,lines,chosen){
       ${shareable?'<details><summary>Private review link for '+h(recipient.email||recipient.username)+'</summary><input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'"></details>':""}
       ${p.state==="sent"&&!recipient?'<p>Client access is disabled.</p>':""}
       ${issue?'<p class="danger" role="status">'+h(issue)+'</p>':""}
-    </div>
+    </div>`;
+  return `<div class="proposal-preview">${tools}
     <article class="proposal-sheet" aria-label="Proposal ${h(offer.number)}">
       ${sheetHero("Proposal",offer.number,h)}
       <div class="sheet-body">
@@ -277,7 +334,7 @@ export function watchProposal(ctx){
   const {db,review,blocked,toast}=ctx;
   const ref=reference(db,review);
   const content=document.querySelector("#content");
-  let clientId;
+  let clientId,reviewedRevision;
   const unavailable=()=>{
     if(!clientId)return blocked();
     content.innerHTML='<section class="panel"><h2>Proposal no longer available</h2><a href="#client/'+encodeURIComponent(clientId)+'">Back to Client Portal</a></section>';
@@ -287,6 +344,9 @@ export function watchProposal(ctx){
     if(snap.metadata.hasPendingWrites)return;
     const p=snap.data();
     if(!p?.active)return unavailable();
+    if(p.state==="sent"&&reviewedRevision!=null&&p.revision!==reviewedRevision)
+      toast("Contract updated. Review the new terms and confirm your choices again.");
+    reviewedRevision=p.revision;
     clientId=p.clientId;
     content.innerHTML=proposalPage(ctx,{...p,id:review})+
       '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'">Back to Client Portal</a>';
@@ -369,6 +429,7 @@ export async function proposalAction(ctx,action,id){
   const offer=JSON.parse(p.snapshot);
   const ref=reference(db,id);
   if(action==="proposal-open")return open(id);
+  if(action==="proposal-refresh")return reviewRefresh(ctx,p,offer);
   if(action==="proposal-sign-contract"&&needsStudio(p))return countersign(ctx,p,offer);
   if(action==="proposal-reuse")return edit(null,true,null,offer);
   if(action==="proposal-edit" && p.state==="draft")return edit({...p,invoice:offer},true);
