@@ -4,8 +4,8 @@
     "subject": "atlas pest"
   },
   "dev": {
-    "sha": "07894d4ac8149d1fe1d516aaabb7d7f492616beb",
-    "subject": "demos"
+    "sha": "ea6d88183948e585d08a6c8472d4e8ac500d031a",
+    "subject": "purchases separated out for clients"
   },
   "demo": {
     "sha": "8efb35bbe3cea3b35dea4f09e8faacdb003c2498",
