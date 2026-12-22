@@ -4,8 +4,8 @@
     "subject": "Route siteYeti inquiries to the verified inbox and allow time for delivery confirmation"
   },
   "dev": {
-    "sha": "7e46b63a8c233e2a71aaea3162d56ac24033b209",
-    "subject": "demo branch deployment"
+    "sha": "6a598bec87ae9c6180ba8a3b130ab289515bc455",
+    "subject": "Merge branch 'dev' of https://github.com/VenatusGames/siteyeti into dev"
   },
   "demo": {
     "sha": "bb5443ca4b9133ab9678b65900e7337605661a29",

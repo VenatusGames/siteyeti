@@ -216,6 +216,26 @@ header{margin-bottom:28px}
 .site-controls button:first-child{flex:1;background:var(--ice);border-color:#c7e5fa;color:#0762a8}
 .site-controls button:first-child:hover{background:#d9efff}
 .site-controls .danger:hover{background:#ffeee9}
+.site-controls:has(.portal-open){gap:5px}
+.site-controls:has(.portal-open) button{padding-inline:5px;white-space:nowrap}
+button.portal-open{color:#075da4;border-color:#99cff2;font-weight:650}
+.client-dialog .portal-switch{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--ice);border-radius:12px;padding:14px;margin-bottom:5px}
+.portal-switch small{display:block;font-weight:400}
+.client-dialog .portal-switch input{appearance:none;flex:none;width:44px;height:25px;padding:3px;border:none;border-radius:20px;background:#869aa9;cursor:pointer}
+.portal-switch input:before{content:"";display:block;width:19px;height:19px;border-radius:50%;background:white;transition:transform .15s}
+.portal-switch input:checked{background:var(--blue)}
+.portal-switch input:checked:before{transform:translateX(19px)}
+.portal-switch input:disabled{cursor:default;opacity:.5}
+.site-access .portal-site{display:block;color:var(--blue);margin-top:10px;overflow-wrap:anywhere}
+.site-access section,.site-access form{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+.site-access input{width:100%;font-weight:400}
+.site-access .people strong{overflow-wrap:anywhere;min-width:0}
+.site-access .people .row{flex-wrap:wrap;gap:5px}
+.site-access .danger:empty{display:none}
+.portal-setup{margin-top:16px;padding:14px;background:var(--ice);border-radius:12px}
+.portal-setup summary{font-weight:600;cursor:pointer}
+.portal-setup input{font:13px monospace}
+.portal-setup a{font-size:14px}
 @media(max-width:560px){.site-grid,.widget-grid{justify-items:center}}
 .profiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:18px}
 .identity{display:flex;align-items:center;gap:15px;min-width:0;overflow-wrap:anywhere}
