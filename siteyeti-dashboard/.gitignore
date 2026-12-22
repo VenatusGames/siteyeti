@@ -6,3 +6,5 @@ dist/
 # Private workspace access policy and real-account fixtures
 firestore.rules
 rules.test.mjs
+functions/.env*
+functions/.secret*

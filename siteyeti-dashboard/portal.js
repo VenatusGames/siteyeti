@@ -3,7 +3,7 @@ import {amounts} from "./amounts.js";
 import {documentBanner,previewLines} from "./document-cards.js";
 import {selected,needsSignature,proposalBadges,proposalStatus} from "./proposals.js";
 
-export const portalSections=["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages"];
+export const portalSections=["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages","Settings"];
 const go=(label,section,style="link")=>'<button class="'+style+'" data-action="portal-nav" data-id="'+section+'">'+label+'</button>';
 
 function proposals({escapeText:h,arrowOut,price},list){
@@ -57,6 +57,23 @@ export function portalPage(ctx,section,selectedSite){
   const bills=list=>list.length?invoiceList(list):"<p>No invoices yet.</p>";
   const panel=(title,body,more)=>'<section class="panel"><div class="split"><h2>'+title+'</h2>'+
     (more?go("View all",more):"")+'</div>'+body+'</section>';
+  if(section==="Settings"){
+    const state=ctx.notifications;
+    const status=!state?"Loading…":state.error?"Settings unavailable. Reload to try again.":state.pending?"Saving…":state.enabled?"On":"Off";
+    const address=client.email?"Email on file · <strong>"+h(client.email)+"</strong>.":"No email address is linked. Contact siteYeti to add one.";
+    return `<section class="panel notification-settings">
+      <div class="notification-row">
+        <h2 id="email-title">Email notifications</h2>
+        <button type="button" role="switch" aria-labelledby="email-title" aria-describedby="email-info"
+          aria-checked="${!!state?.enabled}" data-action="toggle-notifications" ${!state||state.error||state.pending?"disabled":""}>
+          <span aria-hidden="true"></span>${state?.error?"Unavailable":status}
+        </button>
+      </div>
+      <p id="email-info">Get emails about support replies, invoices, proposals and changes to your sites and tools.</p>
+      <p>${address} You can always find updates in your portal.</p>
+      ${state?.error?'<p role="alert">'+status+'</p>':""}
+    </section>`;
+  }
   if(section==="Sites")return data.sites.length?projects(data.sites):panel("Sites & tools",projects([]));
   if(section==="Analytics")return analytics(ctx,selectedSite);
   if(section==="Messages")return '<section class="panel support"><h2>Message siteYeti</h2><p>Chat directly with the team managing your sites.</p>'+

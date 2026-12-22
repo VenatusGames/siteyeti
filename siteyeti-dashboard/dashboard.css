@@ -658,10 +658,10 @@ textarea{flex:1;resize:vertical}
  main .home-link{display:flex}
  nav{margin:0;display:flex;grid-area:2/1/3/3;overflow:auto}
  nav button{font-size:14px;padding:9px 12px;gap:6px;flex:none}
- .portal nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
- .portal nav button{justify-content:center;padding:9px 2px;gap:5px;font-size:clamp(12px,3.45vw,14px)}
+ .portal nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+ .portal nav button{grid-column:span 2;justify-content:center;padding:9px 2px;gap:5px;font-size:clamp(12px,3.45vw,14px)}
  .portal nav svg{width:16px;height:16px}
- .portal nav button:last-child:nth-child(7){grid-column:1/-1}
+ .portal nav button:nth-last-child(-n+2){grid-column:span 3}
  .account{border:none;padding:0;display:flex;align-items:center;margin:0}.account small{display:none}
  .account button{padding:8px;font-size:13px}
  #admin-name{display:block;max-width:26vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
@@ -669,3 +669,15 @@ textarea{flex:1;resize:vertical}
  main{padding:22px 4%}header{margin-bottom:18px}h1{font-size:30px}.panel,.metric{padding:16px}
  .tools{gap:6px}.tools button{padding:7px 10px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric strong{font-size:22px}
 }
+
+.notification-settings{max-width:660px}
+.notification-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.notification-settings p{margin-top:12px}
+.notification-settings p+p{border-top:1px solid var(--line);padding-top:14px;overflow-wrap:anywhere}
+.notification-row button{min-height:44px;min-width:96px;color:var(--muted);background:#f4f8fc}
+.notification-row span{display:block;width:36px;border-radius:20px;background:#678297;padding:3px}
+.notification-row span:before{content:"";display:block;width:15px;height:15px;background:white;border-radius:50%}
+.notification-row [aria-checked=true]{color:var(--blue);background:var(--ice)}
+.notification-row [aria-checked=true] span{background:var(--blue)}
+.notification-row [aria-checked=true] span:before{transform:translateX(15px)}
+@media(prefers-reduced-motion:no-preference){.notification-row span:before{transition:transform .16s}}

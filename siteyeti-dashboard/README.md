@@ -24,6 +24,21 @@ Before the first live send, confirm that [Gmail API](https://console.cloud.googl
 
 Publish the reviewed Firestore rules with the new staff-only emailTemplates collection before using this version. Run `node --test mail.test.mjs` for local tests using a simulated transport. Review the sender and recipient before a real send. Check Gmail’s Sent folder before retrying any ambiguous result. Messages are sent as HTML and plain text with the mascot embedded. Replies return to Gmail and are separate from portal chat.
 
+### Automatic client notifications
+
+The client sidebar has **Settings → Email notifications**. The switch defaults to on for active profiles with a linked email and applies across their portal logins. Profiles without an email only receive portal updates. Manual staff emails are independent of this preference.
+
+After activation, Firestore triggers send staff replies, invoice status and signature updates, proposal shares and withdrawals, and visible site or tool changes. Chat emails include the staff reply. Document notices link to the authenticated portal and omit financial details. Draft saves, a client's own actions, and routine health checks are silent. The sender is `notifications@siteyeti.dev`. Replies go to `vgdevmail@gmail.com` and stay in Gmail.
+
+**Setup before launch**
+
+1. Add `siteyeti.dev` in [Resend Domains](https://resend.com/domains). Follow [Resend's Namecheap guide](https://resend.com/docs/guides/dns/namecheap) to add the exact sending records, preserving existing website and inbox records. Verify the domain and create a sending-only [API key](https://resend.com/api-keys) restricted to it.
+2. Confirm the project supports [Firebase Functions deployment](https://firebase.google.com/docs/functions/get-started). From `siteyeti-dashboard`, run `npm --prefix functions ci`. Store the key at the hidden prompt with `firebase functions:secrets:set RESEND_API_KEY --project siteyeti-dev`. Keep the key out of client code, Git and chat.
+3. Review the local, Git-ignored `firestore.rules` and `rules.test.mjs`. The document `clients/{id}/preferences/notifications` permits only the active linked client to get, create or update their own boolean `emailEnabled` and server timestamp `updated`. Run `npm test`, `node --test dashboard.test.mjs mail.test.mjs` and `npm --prefix functions test` locally.
+4. When approved for release, publish the reviewed rules and the dashboard build before enabling email. Verify Settings saves and survives a reload. Deploy the backend separately with `firebase deploy --only functions:notifications --project siteyeti-dev`. This activates real notifications for future qualifying events. Verify delivery with a controlled account and check that switching off suppresses the next email.
+
+Delivery uses [Resend idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys) for duplicate events. The handlers recheck client access, the current destination and preferences on each attempt. Review Firebase logs and Resend delivery records for failures.
+
 ### Clients and access
 
 Create a profile under **Clients → New client** with just a name. Profiles without a login stay private. Choose one or both methods on the saved profile.
@@ -89,7 +104,7 @@ Only recorded payments reduce net income. Recurring estimates use the active sch
 Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit and then share it again. **Reuse** opens a new draft with a new number and date. It copies all original items, their requirements, pricing, discounts, tax, currency and sender details. The client, billing address, notes, signatures and client decisions start blank. Check the item text before sharing with another client. Completed proposals keep their original decisions.
 
 1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
-2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. Sharing sends no email. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
+2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. When notifications are enabled, sharing also emails the linked client. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
 3. The client decides on each optional item, types their full name and confirms consent to sign. Changing the selections resets consent. **Sign and approve** saves the choices, name, account ID and signing time together. Declining the proposal needs no signature and creates no invoice.
 4. After signature, the open team dashboard (or the next staff session) creates one draft invoice. It recalculates discounts and tax for the approved lines. Free services remain visible. The draft starts with a 14-day payment window from conversion. Staff issue the invoice to collect separate invoice signatures. The proposal preview and printed copy show the client's signed name and timestamp.
 

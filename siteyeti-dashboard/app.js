@@ -37,9 +37,10 @@ const paths={
  Revenue:"M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 12h.5M18 12h-.5",
  Messages:"M4 4h16v13H9l-5 4zM8 9h8m-8 4h5",
  Email:"M3 5h18v14H3zM3 6l9 7 9-7",
+ Settings:"M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z",
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
-const adminSections=Object.keys(paths).filter(name=>name!=="Analytics");
+const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",stopInbox=[],selectedSite="",stopPlanning;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
@@ -50,7 +51,9 @@ const filters={search:"",client:"",billing:""};
 const expenseContext=()=>({...context(),money,metric,filters});
 data.clients=[];
 data.emailTemplates=[];
-let proposalId=null,clientId=null,portal=location.hash.match(/^#client\/([a-zA-Z0-9]{20})$/)?.[1];
+const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|invoices|proposals|sites|settings))?$/);
+const portal=portalRoute?.[1];
+let proposalId=null,clientId=null,notifications=null;
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
 const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,invoiceList,showClient,changeInvoice,open:id=>{
@@ -183,6 +186,7 @@ function reset(){
   stopChat?.();
   stopInbox.splice(0).forEach(stop=>stop());
   replyName=selectedSite="";
+  notifications=null;
   $("#admin-name").hidden=true;
   $("#password-login").reset();
   $("#password-login [name=password]").type="password";
@@ -320,10 +324,18 @@ async function authorize(account){
     document.body.classList.add("portal");
     document.title="siteYeti · Client Portal";
     $("#who").textContent=password?"@"+permit.data().username:user.email;
-    section="Overview";
+    section=portalSections.find(name=>name.toLowerCase()===portalRoute[2])||"Overview";
     clientId=roomId=portal;
     data.clients=[{...permit.data(),id:portal}];
     watchPortal(context(),portal,subscriptions,render);
+    const preference=doc(db,"clients",portal,"preferences","notifications");
+    subscriptions.push(onSnapshot(preference,{includeMetadataChanges:true},snap=>{
+      notifications={enabled:snap.data()?.emailEnabled!==false,pending:snap.metadata.hasPendingWrites};
+      if(section==="Settings")render();
+    },()=>{
+      notifications={error:true};
+      if(section==="Settings")render();
+    }));
     return;
   }
   if(review){
@@ -478,7 +490,7 @@ function render(){
   if(!searchable)listSearch.hide();
   if(portal){
     if(section==="Overview")$("#title").textContent="Client Portal";
-    html=portalPage({...context(),sites},section,selectedSite);
+    html=portalPage({...context(),sites,notifications},section,selectedSite);
   }else if(section==="Revenue"||section==="Overview"){
     $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):
       section==="Revenue"&&!expenseError?btn("+ Add expense","expense-new","","primary"):"");
@@ -796,6 +808,14 @@ document.addEventListener("click",async e=>{
   button.disabled=true;
   try{
     if(portal){
+      if(action==="toggle-notifications" && notifications && !notifications.error && !notifications.pending){
+        const emailEnabled=!notifications.enabled;
+        try{
+          await setDoc(doc(db,"clients",portal,"preferences","notifications"),{emailEnabled,updated:serverTimestamp()});
+          toast(emailEnabled?"Email notifications turned on.":"Email notifications turned off.");
+        }catch{toast("Couldn’t save your email preference. Please try again.");}
+        if(section==="Settings")document.querySelector('[data-action="toggle-notifications"]')?.focus({preventScroll:true});
+      }
       if(action==="edit"&&invoice)edit(invoice);
       if(action==="portal-nav"&&portalSections.includes(id)){
         section=id;

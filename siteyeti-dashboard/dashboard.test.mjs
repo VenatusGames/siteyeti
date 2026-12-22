@@ -205,7 +205,7 @@ test("client dashboard separates review, history and empty analytics by site",()
            {id:"b",label:"Second",url:"https://two.example/",result:"HTTP 200"}],
     proposals:[{id:"one",state:"sent",snapshot},{id:"two",state:"declined",snapshot},{id:"three",state:"converted",clientSignature:{name:"Sam"},choices:"DA",snapshot}]
   }};
-  assert.deepEqual(portalSections,["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages"]);
+  assert.deepEqual(portalSections,["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages","Settings"]);
   const offers=portalPage(ctx,"Proposals");
   assert.match(offers,/#proposal\/one" aria-label="Review proposal P-1/);
   assert.match(offers,/Past proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);
@@ -252,4 +252,22 @@ test("status checks distinguish confirmed HTTP codes from hidden and failed resp
   assert.deepEqual(await probe(async()=>{throw new TypeError("connection failed")}),["Unreachable","bad"]);
   assert.deepEqual(await probe(async()=>{throw new DOMException("timeout","TimeoutError")}),["Timed out","bad"]);
   assert.deepEqual(await probe(async(_,options)=>({status:options.method==="HEAD"?405:200})),["Online · 200","ok"]);
+});
+
+test("client notification settings show the saved state and never offer a recipient override",()=>{
+  const ctx={data:{clients:[{email:"client@example.org"}]},escapeText:String};
+  const page=()=>portalPage(ctx,"Settings");
+  assert.match(page(),/disabled/);
+  for(const enabled of [true,false]){
+    ctx.notifications={enabled};
+    assert.match(page(),new RegExp('aria-checked="'+enabled+'"'));
+    assert.match(page(),/client@example.org/);
+    assert.doesNotMatch(page(),/<input|disabled/);
+  }
+  ctx.notifications={enabled:false,pending:true};
+  assert.match(page(),/disabled/);
+  ctx.notifications={error:true};
+  assert.match(page(),/role="alert"/);
+  ctx.data.clients[0].email="";
+  assert.match(page(),/No email address/);
 });
