@@ -171,15 +171,22 @@ dialog.contract-dialog{width:min(680px,95%);max-height:90dvh;overflow:auto;overf
 .contract-dialog footer,.contract-dialog .tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 .contract-dialog .split{margin-top:12px}
 .contract-dialog .sign-consent{font-size:15px;font-weight:400;margin:4px 0;line-height:1.5}
-.agreement{border-top:1px solid var(--line);padding-top:24px;margin-top:26px;scroll-margin-top:18px;overflow-wrap:anywhere}
-.agreement h2{margin:14px 0 6px}
+.agreement{margin-top:26px;scroll-margin-top:18px;overflow-wrap:anywhere}
+.agreement .sheet-body>h2{margin:14px 0 6px}
+.agreement .sheet-foot{margin-top:20px}
+.agreement-marks{break-inside:avoid}
+.agreement footer{display:flex;justify-content:flex-end}
 .agreement .parties{color:var(--muted);font-weight:600}
 .agreement-copy{margin:18px 0 24px;font-size:15px;line-height:1.65}
 .agreement-copy p{white-space:pre-wrap;margin:5px 0 15px}
 .agreement-copy h3{font-size:17px;break-after:avoid}
 .contract-sign [role=alert]:empty{display:none}
 @media print{
- .agreement{break-before:page;margin:0;padding-top:8px}
+ .agreement{break-before:page;margin:0}
+ .agreement-marks{display:flex;gap:12px}
+ .agreement-marks .proposal-signed{flex:1;display:block;margin:6px 0;padding:10px}
+ .agreement-marks .proposal-signed img{max-width:160px}
+ .offer .instruction,.offer .decision{display:none}
  .agreement button,.contract-sign,body:has(#print-contract) :is(aside,main>header,.home-link,.out-link,.offer footer,.proposal-sign,#toast){display:none!important}
  body:has(#print-contract) :is(#workspace,main,#content,.offer){display:block;width:100%;max-width:none;padding:0;margin:0;border:0;box-shadow:none}
  .agreement-copy{font-size:12px;line-height:1.45}
@@ -644,6 +651,14 @@ textarea{flex:1;resize:vertical}
  .sheet-foot img{width:24px}
 }
 .offer .instruction{margin:18px 0;background:var(--ice);padding:14px 16px;border-radius:10px;color:#215879;overflow-wrap:anywhere}
+@media screen{.offer>.sheet-hero{display:none}}
+@media print{
+ .offer>.sheet-hero{margin-bottom:14px}
+ .client-review .offer .service{break-inside:avoid;padding-block:10px}
+ .client-review .offer .proposal-signed{margin:12px 0}
+ .client-review #proposal-total{break-inside:avoid}
+ .client-review .agreement .sheet-body{padding:0 2%}
+}
 .offer h2,.service h3,.description{overflow-wrap:anywhere}
 .review-url{width:100%;margin-top:12px;color:var(--blue);font-size:14px}
 .service{padding:22px 0}
@@ -782,6 +797,39 @@ nav .unread-count{margin-left:auto}
 .invoice-actions button{flex:1;padding:0 5px;height:clamp(32px,12cqi,44px);font-size:max(12px,4.4cqi);white-space:nowrap}
 .invoice-actions button.primary::after{content:"";position:absolute;inset:0;border-radius:18px}
 .invoice-actions button:not(.primary){position:relative;flex:auto}
+.contract-empty{margin-top:14px}
+.contract-tile{position:relative;grid-template-rows:29% 15% 1fr 20%}
+.contract-tile:focus-within{border-color:var(--blue)}
+.contract-tile .offer-meta small{font-size:max(11px,4cqi)}
+.contract-excerpt{margin:1cqi 6% 3cqi;overflow:hidden;overflow-wrap:anywhere}
+.contract-excerpt h4,.contract-excerpt p{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.contract-excerpt h4{font:560 6cqi/1.14 Fredoka,sans-serif;margin:0 0 2cqi;-webkit-line-clamp:2}
+.contract-excerpt p{font-size:4.5cqi;line-height:1.36;-webkit-line-clamp:2}
+.contract-tile .invoice-actions{padding-top:3cqi;border-top:1px solid var(--line)}
+body:has(.signed-view[open]){overflow:hidden}
+dialog.signed-view{width:min(960px,96vw);max-height:94dvh;padding:0;background:#f2f7fb;overscroll-behavior:contain}
+.signed-actions{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:white;border-bottom:1px solid var(--line)}
+.signed-actions [role=alert]{font-size:13px}
+.signed-view .proposal-sheet{border:none;border-radius:0}
+.signed-view .sheet-hills{border-radius:0}
+.signed-view .sheet-body p{margin-top:4px}
+.signed-view .agreement-copy p{color:#344e65;line-height:1.65;white-space:pre-wrap}
+.signed-view .sheet-labels{gap:10px}
+.signed-view .sheet-labels h3:last-child{display:block}
+.signed-view .signature-signed{background:#dcf6e8;color:#056444}
+.signed-view .service .price-pair{white-space:normal;flex-wrap:wrap}
+.signed-view .proposal-signed img{height:auto;width:min(245px,100%)}
+.signed-view .proposal-signed small{white-space:normal}
+@media(max-width:600px){
+ .signed-view .sheet-parties{gap:12px;margin:16px 0}
+ .signed-view .sheet-parties strong{margin:0}
+ .signed-view .sheet-hero h2{font-size:clamp(22px,7vw,34px)}
+ .signed-view .sheet-hero{min-height:100px;padding-block:16px 24px}
+ .signed-view .sheet-summary{display:block}
+ .signed-view .sheet-totals{margin-top:10px}
+ .signed-actions{flex-wrap:wrap}
+ .signed-actions [role=alert]:not(:empty){order:3}
+}
 .invoice-actions .danger:hover{background:#ffefed;border-color:#f0c6bc}
 @media(max-width:560px){.offer-grid{justify-items:center}}
 .site-selector [aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}

@@ -8,7 +8,7 @@ if (app.includes("demo-siteyeti") || app.includes("127.0.0.1:8787")) throw Error
 if (!readFileSync(new URL("config.js",source),"utf8").includes("siteyeti-dev")) throw Error("Missing Firebase web configuration");
 mkdirSync(new URL("assets/",output),{recursive:true});
 for (const file of [
-  "index.html", "config.js", "app.js", "dashboard.css", "invoice.js", "invoice.css", "site-portal.mjs", "site-portal.md",
+  "index.html", "config.js", "app.js", "dashboard.css", "invoice.js", "invoice.css", "contract-pdf.js", "site-portal.mjs", "site-portal.md",
   "assets/alpine.svg", "assets/siteyeti.svg", "assets/yeti-face.svg",
   "assets/fredoka-latin.woff2", "assets/Fredoka-OFL.txt"
 ]) copyFileSync(new URL(file,source),new URL(file,output));

@@ -3,9 +3,10 @@ import {clientAvatar} from "./client-picture.js";
 import {amounts} from "./amounts.js";
 import {priceMarkup} from "./price-markup.js";
 import {documentBanner,previewLines} from "./document-cards.js";
+import {signedCards} from "./signed-contracts.js";
 import {selected,needsSignature,needsContract,proposalBadges,proposalStatus} from "./proposals.js";
 
-export const portalSections=["Overview","Sites","Site Portal","Analytics","Proposals","Invoices","Billing","Messages","Settings"];
+export const portalSections=["Overview","Sites","Site Portal","Analytics","Proposals","Contracts","Invoices","Billing","Messages","Settings"];
 export function clientPortals({clients,sites}){
   const client=clients[0];
   if(!client?.active)return [];
@@ -87,6 +88,7 @@ export function portalPage(ctx,section,selectedSite){
   }
   if(section==="Sites")return data.sites.length?projects(data.sites):panel("Sites & tools",projects([]));
   if(section==="Analytics")return analytics(ctx,selectedSite);
+  if(section==="Contracts")return '<section class="offer-group"><h2>Signed contracts</h2>'+signedCards(ctx,client.id,true)+'</section>';
   if(section==="Messages")return '<section class="panel support"><h2>Message siteYeti</h2><p>Chat directly with the team managing your sites.</p>'+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
   const pending=data.proposals.filter(p=>needsSignature(p)||needsContract(p));

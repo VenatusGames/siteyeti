@@ -7,6 +7,7 @@ import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
 import {portalSections,portalPage,clientPortals,clientSections} from "./portal.js";
 import {contractLibrary,editTemplate,templates,terms} from "./contracts.js";
+import {signedFor,showContract,contractDocument} from "./signed-contracts.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
@@ -41,6 +42,7 @@ const paths={
  Demos:"M2 4h20v14H2zM8 21h8M12 18v3M10 8l5 3-5 3z",
  "Site Portal":"M3 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M9.5 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M19 7v6M16 10h6",
  Proposals:"M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5",
+ Contracts:"M12 21H4V3h14v6M8 8h6M8 12h3M13 17l7-7 3 3-7 7-4 1z",
  Invoices:"M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6",
  Billing:"M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20M6 15h4",
  Products:"M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
@@ -50,7 +52,7 @@ const paths={
  Settings:"M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z",
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
-const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal"].includes(name));
+const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal","Contracts"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",unread,selectedSite="",stopPlanning,stopDemos,siteDirectory,clientPanels;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
@@ -63,7 +65,7 @@ data.clients=[];
 data.emailTemplates=[];
 data.contractTemplates=[];
 let contractsTab=false;
-const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|invoices|proposals|sites|settings))?$/);
+const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|invoices|proposals|contracts|sites|settings))?$/);
 const portal=portalRoute?.[1];
 let proposalId=null,clientId=null,notifications=null;
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
@@ -213,7 +215,7 @@ function reset(){
   document.body.classList.remove("portal");
   $(".document-editor")?.remove();
   siteChecks.clear();
-  document.querySelectorAll(".product-dialog,.contract-dialog").forEach(dialog=>{dialog.close();dialog.remove();});
+  document.querySelectorAll(".product-dialog,.contract-dialog,.signed-view").forEach(dialog=>{dialog.close();dialog.remove();});
   $("dialog").close();
   $("#workspace").hidden=true;
   $("#gate").hidden=false;
@@ -485,6 +487,8 @@ function renderContent(html){
 }
 function render(){
   if(!user)return;
+  const viewer=$(".signed-view");
+  if(viewer&&!signedFor(data,portal||clientId,!!portal).some(p=>p.id===viewer.dataset.record))viewer.close();
   const activeClient=!portal&&section==="Clients"&&data.clients.find(c=>c.id===clientId);
   if(clientPanels&&(!activeClient||clientPanels.id!==activeClient.id||clientPanels.name!==activeClient.name)){
     clientPanels.stop();
@@ -527,7 +531,7 @@ function render(){
     billingPage({...context(),currencies,money,listSearch},billing,!!portal,$("#content"),$("#actions"));
     return;
   }
-  const searchable=section==="Sites"||section==="Invoices"||
+  const searchable=section==="Sites"||section==="Invoices"||section==="Contracts"||
     (section==="Proposals"&&(portal||(!proposalId&&!contractsTab)))||
     (!portal&&((section==="Clients"&&!clientId)||(section==="Messages"&&!roomId)));
   if(!searchable)listSearch.hide();
@@ -894,6 +898,26 @@ document.addEventListener("click",async e=>{
   const invoice=data.invoices.find(x=>x.id===id);
   button.disabled=true;
   try{
+    if(action==="signed-view"||action==="signed-download"){
+      const lookup=()=>signedFor(data,portal||clientId,!!portal).find(p=>p.id===id);
+      const record=lookup();
+      if(!record)throw Error("This signed agreement is no longer available.");
+      if(action==="signed-view")return showContract(context(),record);
+      const previous=button.textContent;
+      button.textContent="Preparing…";
+      const errorBox=button.closest(".signed-view")?.querySelector('[role="alert"]');
+      if(errorBox)errorBox.textContent="";
+      try{
+        const {downloadPDF}=await import(new URL("contract-pdf.js"+editorQuery,location.href).href);
+        await downloadPDF(contractDocument(record,price),()=>user&&lookup()?.revision===record.revision);
+      }catch(error){
+        console.error(error);
+        const message="Couldn’t download the contract. Reopen it and try again.";
+        if(errorBox)errorBox.textContent=message;
+        else toast(message);
+      }finally{button.textContent=previous;}
+      return;
+    }
     if(portal){
       if(action==="toggle-notifications" && notifications && !notifications.error && !notifications.pending){
         const emailEnabled=!notifications.enabled;

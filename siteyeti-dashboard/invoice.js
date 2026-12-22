@@ -525,9 +525,13 @@ function preparePrint() {
   if(proposal){
     const agreement=document.createElement("section");
     agreement.className="printed print-agreement";
+    const hero=document.createElement("div");
+    hero.className="hero";
+    hero.innerHTML='<img class="hills" src="assets/alpine.svg" alt=""><div><h1>Contract</h1><strong></strong></div><img class="logo" src="assets/siteyeti.svg" alt="siteYeti">';
+    hero.querySelector("strong").textContent=current.number;
     const heading=document.createElement("h2");
     heading.textContent=contract.title;
-    agreement.append(heading,"VGDev LLC · "+current.client+" · "+current.number+"\n\n"+contract.body);
+    agreement.append(hero,heading,"VGDev LLC · "+current.client+" · "+current.number+"\n\n"+contract.body);
     $("main").append(agreement);
   }
   $(".totals").style.gridColumn = "2";

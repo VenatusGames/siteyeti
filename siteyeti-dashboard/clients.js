@@ -2,6 +2,7 @@ import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setD
 import {amounts} from "./amounts.js";
 import {changeCredentials} from "./credentials.js";
 import {proposalBadges} from "./proposals.js";
+import {signedCards} from "./signed-contracts.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {bindPicture,clientAvatar,pictureFields} from "./client-picture.js";
 
@@ -88,6 +89,7 @@ export function profile(ctx,c){
     '<section class="panel">'+head("Proposals",btn("+ New proposal","client-offer",c.id))+
     (proposals.map(p=>'<div class="row"><strong>'+h(JSON.parse(p.snapshot).number)+'</strong><div class="tools">'+proposalBadges(p)+
       btn("Open","proposal-open",p.id)+'</div></div>').join("")||'<p>No proposals yet.</p>')+'</section>'+
+    '<section class="panel">'+head("Signed contracts")+signedCards(ctx,c.id)+'</section>'+
     '<section class="panel">'+head("Correspondence")+
     (old.length?'<div class="tools">'+old.map(r=>btn("Earlier chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';

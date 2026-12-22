@@ -145,7 +145,9 @@ Discounted prices show the original amount crossed out on the left. Line amounts
 
 Mark a priced item **Free** to show its original line amount crossed out beside **Free**. A free item without a recorded price shows **Free** alone. Free items contribute zero to subtotals, tax and renewals. Free products can store an optional original unit price, which carries over to documents in the same currency.
 
-**Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. Workspace actions and private review links stay off the printed page. Clients make selections in **Proposals → Review** or via their review link.
+**Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. The linked contract starts on a separate page immediately after the proposal. Workspace actions and private review links stay off the printed page. Clients make selections in **Proposals → Review** or via their review link.
+
+After countersigning, find **Signed contracts** on the admin client profile or open **Contracts** in the Client Portal. Each card opens a read-only copy. **Download PDF** creates a file locally in the browser with the approved proposal first, then the saved contract terms and both signatures. The client sees only active proposals linked to their own profile. Revoking access hides the client copy, and deleting the original proposal removes the signed contract from both portals.
 
 Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit and then share it again. **Reuse** opens a new draft with a new number and date. It copies all original items, their requirements, pricing, discounts, tax, currency and sender details. The client, billing address, notes, signatures and client decisions start blank. Check the item text before sharing with another client. Completed proposals keep their original decisions.
 

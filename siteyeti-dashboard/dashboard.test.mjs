@@ -14,6 +14,38 @@ import {profileItems,serviceFromProduct} from "./client-work.js";
 import {clientAvatar} from "./client-picture.js";
 import {templates,terms} from "./contracts.js";
 import {needsContract,needsStudio} from "./proposals.js";
+import {signedCards,contractDocument,signedFor} from "./signed-contracts.js";
+
+test("signed contract cards isolate clients and use the agreed proposal and both signatures",()=>{
+  const signedAt={toDate:()=>new Date("2026-12-23T00:00:00Z")};
+  const snapshot=JSON.stringify({client:"Taylor",currency:"USD",number:"P-4",discount:{type:"percent",value:10},
+    items:[{name:"Setup",required:true,rate:100,qty:1},{name:"Hosting",billing:"monthly",rate:20,qty:1},{name:"Skipped",rate:400,qty:1}]});
+  const record={id:"signed",clientId:"one",active:true,state:"converted",snapshot,choices:"AD",
+    contract:{title:"Support agreement",body:"1. Scope\nOriginal terms"},clientSignature:{signedAt,name:"Taylor"},
+    clientContractSignature:{signedAt,image:"data:image/png;base64,iVBORw0KGgoAAA=="},studioContractSignature:{signedAt,name:"Team"}};
+  const data={clients:[{name:"Taylor",id:"one"}],invoices:[],sites:[],proposals:[
+    record,{...record,id:"other",clientId:"two"},{...record,id:"revoked",active:false},
+    {...record,id:"missing",studioContractSignature:null},{...record,id:"pending",state:"accepted"},
+    {...record,id:"unconfirmed",studioContractSignature:{signedAt:null}},{...record,id:"old",contract:null}
+  ]};
+  assert.deepEqual(signedFor(data,"one",true).map(p=>p.id),["signed"]);
+  assert.deepEqual(signedFor(data,"one",false).map(p=>p.id),["signed","revoked"]);
+  const ctx={data,price:n=>"$"+n/100,escapeText:v=>String(v??""),btn:label=>label};
+  assert.match(signedCards(ctx,"one"),/contract-tile.*Fully signed.*Support agreement.*View.*Download PDF/s);
+  assert.doesNotMatch(portalPage(ctx,"Contracts"),/data-record="(other|revoked|missing|pending|old)"/);
+  const file=contractDocument(record,ctx.price);
+  assert.deepEqual(file.items.map(item=>item.name),["Setup","Hosting"]);
+  assert.deepEqual(file.totals.slice(-2),[["First bill","$108",true],["Monthly thereafter","$20"]]);
+  assert.equal(file.paragraphs[0].body,"Original terms");
+  assert.equal(file.originalTotal,"$120");
+  assert.equal(file.signatures[0].image,record.clientContractSignature.image);
+  assert.equal(file.signatures[1].name,"Team");
+  for(const review of [true,false]){
+    const page=proposalPage({...ctx,review},record);
+    assert.match(page,/Client signature.*agreement proposal-sheet.*Contract.*Original terms.*Client contract signature.*VGDev LLC signature/s);
+    assert.equal(page.match(/agreement proposal-sheet/g).length,1);
+  }
+});
 
 test("contracts default to VGDev LLC and saved copies remain independent of the library",()=>{
   const starter=templates({})[0];
@@ -32,7 +64,7 @@ test("contract signatures follow proposal approval and replace duplicate invoice
   const p={id:"p",state:"sent",active:true,contract:terms(templates({})[0]),choices:"",snapshot,optional:0,count:1};
   const ctx={escapeText:String,price:String,btn:name=>name,arrowOut:"",data:{clients:[],sites:[],invoices:[],proposals:[p]}};
   const client=()=>proposalPage({...ctx,review:true},p);
-  assert.match(client(),/Web services agreement.*Sign and approve/s);
+  assert.match(client(),/Sign and approve.*agreement proposal-sheet.*Web services agreement/s);
   assert.doesNotMatch(client(),/class="contract-sign"/);
   Object.assign(p,{state:"accepted",clientSignature:{name:"Client"}});
   assert.equal(needsContract(p),true);
@@ -361,7 +393,7 @@ test("client dashboard separates review, history and empty analytics by site",()
            {id:"b",label:"Second",url:"https://two.example/",result:"HTTP 200"}],
     proposals:[{id:"one",state:"sent",snapshot},{id:"two",state:"declined",snapshot},{id:"three",state:"converted",clientSignature:{name:"Sam"},choices:"DA",snapshot}]
   }};
-  assert.deepEqual(clientSections(clientPortals(ctx.data)),["Overview","Sites","Analytics","Proposals","Invoices","Billing","Messages","Settings"]);
+  assert.deepEqual(clientSections(clientPortals(ctx.data)),["Overview","Sites","Analytics","Proposals","Contracts","Invoices","Billing","Messages","Settings"]);
   const offers=portalPage(ctx,"Proposals");
   assert.match(offers,/#proposal\/one" aria-label="Review proposal P-1/);
   assert.match(offers,/Past proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);

@@ -1,6 +1,18 @@
 import {amounts,frequencies} from "./amounts.js";
 import {priceMarkup,linePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 
+export function sheetHero(title,number,h){
+  return '<div class="sheet-hero"><img class="sheet-hills" src="assets/alpine.svg" alt="">'+
+    '<div><h2>'+title+'</h2><strong>'+h(number)+'</strong></div><img class="sheet-logo" src="assets/siteyeti.svg" alt="siteYeti"></div>';
+}
+
+export function agreementParts(body){
+  return body.split(/\n\s*\n/).map(paragraph=>{
+    const [heading,...lines]=paragraph.split("\n");
+    return /^\d+\. /.test(heading)&&lines.length?{heading,body:lines.join("\n")}:{body:paragraph};
+  });
+}
+
 export function documentBanner(title,number,h){
   return '<div class="offer-banner"><div><h3>'+title+'</h3><span title="'+h(number)+'">'+h(number)+
     '</span></div><img src="assets/siteyeti.svg" alt=""></div>';
