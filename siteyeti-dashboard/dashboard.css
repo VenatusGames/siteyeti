@@ -542,8 +542,31 @@ textarea{flex:1;resize:vertical}
 #login-error{color:#962a30;background:#fff2f2;padding:10px 12px;border-radius:10px;overflow-wrap:anywhere}
 #login-error:empty{display:none}
 #admin-name{max-width:100%;overflow-wrap:anywhere;color:#91d8ff}
-.last-message{overflow-wrap:anywhere}
-.last-message.client-reply{font-weight:600;color:var(--blue)}
+.chat-card{position:relative;container-type:inline-size;padding:16px;gap:10px}
+.chat-card:hover,.chat-card:focus-within{border-color:#83bee9;box-shadow:0 5px 16px #1232480a}
+.chat-card .avatar{width:40px;height:40px;border-radius:13px;font-size:17px}
+.chat-client small,.chat-preview strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.chat-client h2{font-size:clamp(19px,8cqi,24px);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.chat-client small{margin-top:2px;font-size:13px}
+.chat-preview{container:chat-text / size;flex:1;min-height:0;overflow:hidden;border-radius:12px;padding:10px 12px;background:#f2f6fa}
+.chat-preview strong{font-size:13px;color:var(--muted);margin-bottom:3px}
+.chat-preview strong:empty{display:none}
+.chat-preview.client-reply{background:var(--ice)}
+.chat-preview.client-reply strong{color:var(--blue)}
+.last-message{color:#385870;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.4}
+.chat-footer{display:flex;justify-content:space-between;align-items:center;gap:5px}
+.chat-footer time{font-size:12px;color:var(--muted)}
+.chat-footer .link{flex:none;gap:4px;padding:4px 0}
+.chat-footer button:after{content:"";position:absolute;inset:0;border-radius:17px}
+.chat-footer .arrow{width:17px;height:17px}
+@container chat-text (min-height:83px){.last-message{-webkit-line-clamp:3}}
+@container chat-text (max-height:62px){.last-message{-webkit-line-clamp:1}}
+@container (max-width:238px){
+ .chat-preview{padding:7px 9px}
+ .last-message{font-size:13px}
+ .chat-footer time{font-size:11px}
+ .chat-footer .link{font-size:13px}
+}
 .portal-hero{padding:28px 5%;border-radius:20px;background:linear-gradient(90deg,#e1f4ff 8%,#e1f4ffe3 40%,transparent 86%),url(assets/alpine.svg) center/cover;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .portal-hero img{width:min(25%,145px);filter:drop-shadow(0 8px 12px #16578920)}
 .portal-hero small{font-weight:600;color:#115c92}

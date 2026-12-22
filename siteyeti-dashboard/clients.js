@@ -39,7 +39,7 @@ export function watchPortal(ctx,id,subscriptions,render){
     });
   }
 }
-function initials(c){
+export function initials(c){
   return c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase();
 }
 function identity(c,h){

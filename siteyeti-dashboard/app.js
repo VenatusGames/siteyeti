@@ -13,7 +13,7 @@ import {createListSearch} from "./list-search.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
-import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
+import {clientAction,directory,profile,ownProfile,watchPortal,initials} from "./clients.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
 import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal} from "./proposals.js";
 
@@ -544,10 +544,25 @@ function render(){
 }
 function messages(){
   const room=data.rooms.find(x=>x.id===roomId);
-  if(!room)return '<section class="panel">'+(data.rooms.map(r=>{
-    const c=data.clients.find(client=>client.id===r.clientId);
-    return '<div class="row" data-chat="'+escapeText(r.id)+'"><div>'+escapeText(c?c.name+(c.email?" · "+c.email:""):r.email)+'<small>'+(c?(c.active?"Client Portal":"Portal disabled"):"Archived")+'</small><p class="last-message"></p></div>'+btn("Open","room",r.id)+'</div>';
-  }).join("")||empty("No conversations","Create a client profile to start a private chat."))+'</section>';
+  if(!room){
+    if(!data.rooms.length)return '<section class="panel">'+empty("No conversations","Create a client profile to start a private chat.")+'</section>';
+    const clients=new Map(data.clients.map(c=>[c.id,c]));
+    return '<section class="widget-grid inbox-grid" aria-label="Conversations">'+data.rooms.map(r=>{
+      const c=clients.get(r.clientId);
+      const name=c?.name||r.email||"Archived conversation";
+      const contact=c?.email||(c?.username?"@"+c.username:c?.contact);
+      const active=c?.active&&r.active;
+      const status=!c?"Archived":!r.active?"Chat closed":active?"Client Portal":"Portal disabled";
+      return `<article class="record-card chat-card" data-chat="${escapeText(r.id)}">
+        <div class="split"><span class="avatar" aria-hidden="true">${escapeText(initials({name}))}</span>
+          <span class="tag ${active?"paid":""}">${status}</span></div>
+        <div class="chat-client"><h2 title="${escapeText(name)}">${escapeText(name)}</h2>
+          ${contact?'<small title="'+escapeText(contact)+'">'+escapeText(contact)+'</small>':""}</div>
+        <div class="chat-preview"><strong></strong><p class="last-message">No messages yet.</p></div>
+        <div class="chat-footer"><time></time><button class="link" data-action="room" data-id="${escapeText(r.id)}" aria-label="Open chat with ${escapeText(name)}">Open chat ${arrowOut}</button></div>
+      </article>`;
+    }).join("")+'</section>';
+  }
   return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":data.clients.find(c=>c.id===room.clientId)?.name||room.email)+'</h2>'+
     (invite?"":btn("All chats","room"))+
     '</div><div class="thread" aria-live="polite"></div>'+(room.active&&room.clientId?'<form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form>':'<p>This conversation is closed.</p>')+'</section>';
@@ -556,14 +571,21 @@ function watchInbox(){
   for(const row of document.querySelectorAll("[data-chat]")){
     const ref=collection(db,"rooms",row.dataset.chat,"messages");
     stopInbox.push(onSnapshot(query(ref,orderBy("updated","desc"),limit(1)),snap=>{
-      const message=snap.docs[0]?.data();
-      if(!message)return;
+      const message=snap.docs[0]?.data({serverTimestamps:"estimate"});
       const preview=row.querySelector(".last-message");
-      preview.textContent=(message.staff?message.senderName||"siteYeti":"Client")+" · "+message.body.slice(0,100);
-      preview.classList.toggle("client-reply",!message.staff);
-      row.dataset.time=String(message.updated?.toMillis()||Date.now());
+      const time=row.querySelector("time");
+      const date=message?.updated?.toDate();
+      row.querySelector(".chat-preview strong").textContent=message?(message.staff?message.senderName||"siteYeti":"Client"):"";
+      preview.textContent=message?message.body.slice(0,200):"No messages yet.";
+      preview.parentElement.classList.toggle("client-reply",!!message&&!message.staff);
+      time.textContent=date?date.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+      time.title=date?when(message.updated):"";
+      if(date)time.dateTime=date.toISOString();
+      else time.removeAttribute("datetime");
+      row.dataset.time=String(date?.getTime()||0);
+      if(!row.isConnected)return;
       const next=[...row.parentNode.children].find(other=>other!==row&&Number(other.dataset.time||0)<Number(row.dataset.time));
-      row.parentNode.insertBefore(row,next||null);
+      if(row.nextElementSibling!==(next||null))row.parentNode.insertBefore(row,next||null);
     },()=>{}));
   }
 }
