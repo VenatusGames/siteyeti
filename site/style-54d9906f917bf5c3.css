@@ -26,10 +26,6 @@ html { scroll-behavior:smooth; scroll-padding-top:var(--inset); --inset:92px; }
   .scroll-thumb:is(:hover,.held)::before { background:#327cbb; }
 }
 @media (forced-colors:active) { .scroll-thumb { display:none; } }
-@media (pointer:coarse) {
-  html { scroll-snap-type:y mandatory; }
-  main > section,footer { scroll-snap-align:start; scroll-snap-stop:always; }
-}
 body { margin: 0; background: #f6fbfe; color: var(--ink); font-family: "Aptos","Helvetica Neue",Arial,sans-serif; -webkit-font-smoothing: antialiased; }
 button,input,select,textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -635,11 +631,9 @@ nav a { font-size:clamp(12px,3.4vw,15px); }
   .contact-actions { flex-direction:column; gap:4px; }
   .contact-actions .button { width:100%; min-height:50px; }
   #contact-status { text-align:center; }
-  html:has(#contact-form :focus) { scroll-snap-type:none; }
 }
 @media(max-height:580px) and (orientation:landscape) {
   .contact-section { padding-block:12px; }
-  html:has(#contact-form :focus) { scroll-snap-type:none; }
 }
 @media(forced-colors:active) {
   .topics input:checked + span { outline:3px solid Highlight; }
