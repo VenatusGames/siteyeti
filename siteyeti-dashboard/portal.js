@@ -3,7 +3,7 @@ import {clientAvatar} from "./client-picture.js";
 import {amounts} from "./amounts.js";
 import {priceMarkup} from "./price-markup.js";
 import {documentBanner,previewLines} from "./document-cards.js";
-import {selected,needsSignature,proposalBadges,proposalStatus} from "./proposals.js";
+import {selected,needsSignature,needsContract,proposalBadges,proposalStatus} from "./proposals.js";
 
 export const portalSections=["Overview","Sites","Site Portal","Analytics","Proposals","Invoices","Billing","Messages","Settings"];
 export function clientPortals({clients,sites}){
@@ -25,7 +25,7 @@ function proposals({escapeText:h,arrowOut,price},list){
     const offer=approved?selected(original,p.choices):original;
     const {lines,total,originalTotal}=amounts(offer);
     const money=n=>price(n,offer.currency);
-    const action=p.state==="sent"?"Review":needsSignature(p)?"Sign":"View";
+    const action=p.state==="sent"?"Review":needsSignature(p)?"Sign":needsContract(p)?"Sign contract":"View";
     const issued=offer.issue?new Date(offer.issue+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
     const preview=previewLines(offer,lines,money,h,3);
     const extra=offer.items.length-3;
@@ -89,13 +89,13 @@ export function portalPage(ctx,section,selectedSite){
   if(section==="Analytics")return analytics(ctx,selectedSite);
   if(section==="Messages")return '<section class="panel support"><h2>Message siteYeti</h2><p>Chat directly with the team managing your sites.</p>'+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
-  const pending=data.proposals.filter(needsSignature);
+  const pending=data.proposals.filter(p=>needsSignature(p)||needsContract(p));
   const open=data.invoices.filter(i=>i.state==="open");
   const group=(title,list,more=false)=>list.length?
     '<section class="offer-group"><div class="split"><h2>'+title+'</h2>'+(more?go("View all","Proposals"):"")+'</div>'+proposals(ctx,list)+'</section>':
     panel(title,proposals(ctx,list),more?"Proposals":"");
   if(section==="Proposals")return group("Ready for review",pending)+
-    (pending.length<data.proposals.length?group("Past proposals",data.proposals.filter(p=>!needsSignature(p))):"");
+    (pending.length<data.proposals.length?group("Past proposals",data.proposals.filter(p=>!needsSignature(p)&&!needsContract(p))):"");
   if(section==="Invoices")return data.invoices.length?bills(data.invoices):panel("Your invoices",bills([]));
   const metrics=[["Active sites & tools",data.sites.length,"Sites"],["Proposals to review",pending.length,"Proposals"],["Unpaid invoices",open.length,"Invoices"]];
   return '<section class="portal-hero"><div><small>'+h(client.name)+'</small><h2>Welcome'+(client.contact?", "+h(client.contact):"")+'!</h2>'+

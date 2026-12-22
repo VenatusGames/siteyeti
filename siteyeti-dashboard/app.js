@@ -6,6 +6,7 @@ import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
 import {portalSections,portalPage,clientPortals,clientSections} from "./portal.js";
+import {contractLibrary,editTemplate,templates,terms} from "./contracts.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
@@ -22,7 +23,7 @@ import {emailPage,resetEmail,recipientFromClient} from "./email.js";
 import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
 import {clientAvatar} from "./client-picture.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
-import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal} from "./proposals.js";
+import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal,needsStudio} from "./proposals.js";
 
 const $=s=>document.querySelector(s);
 const listSearch=createListSearch();
@@ -60,13 +61,15 @@ const filters={search:"",client:"",billing:""};
 const expenseContext=()=>({...context(),money,metric,filters});
 data.clients=[];
 data.emailTemplates=[];
+data.contractTemplates=[];
+let contractsTab=false;
 const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|invoices|proposals|sites|settings))?$/);
 const portal=portalRoute?.[1];
 let proposalId=null,clientId=null,notifications=null;
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
 const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,invoiceList,showClient,changeInvoice,open:id=>{
-  section="Proposals";proposalId=id;render();window.scrollTo(0,0);
+  contractsTab=false;section="Proposals";proposalId=id;render();window.scrollTo(0,0);
 }});
 const subscriptions=[];
 const siteChecks=new Map();
@@ -210,7 +213,7 @@ function reset(){
   document.body.classList.remove("portal");
   $(".document-editor")?.remove();
   siteChecks.clear();
-  document.querySelectorAll(".product-dialog").forEach(dialog=>{dialog.close();dialog.remove();});
+  document.querySelectorAll(".product-dialog,.contract-dialog").forEach(dialog=>{dialog.close();dialog.remove();});
   $("dialog").close();
   $("#workspace").hidden=true;
   $("#gate").hidden=false;
@@ -218,6 +221,7 @@ function reset(){
   $("#fields").replaceChildren();
   $("#who").textContent="";
   roomId=invite;
+  contractsTab=false;
   proposalId=null;
   clientId=null;
   $("nav").replaceChildren();
@@ -524,7 +528,7 @@ function render(){
     return;
   }
   const searchable=section==="Sites"||section==="Invoices"||
-    (section==="Proposals"&&(portal||!proposalId))||
+    (section==="Proposals"&&(portal||(!proposalId&&!contractsTab)))||
     (!portal&&((section==="Clients"&&!clientId)||(section==="Messages"&&!roomId)));
   if(!searchable)listSearch.hide();
   if(currentPortal){
@@ -576,9 +580,15 @@ function render(){
     return;
   }else if(section==="Proposals"){
     const selected=data.proposals.find(p=>p.id===proposalId);
+    const waiting=data.proposals.filter(needsStudio);
     if(selected)$("#title").textContent="Proposal preview";
-    $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):btn("+ New proposal","proposal-new","","primary");
-    html=selected?proposalPage(context(),selected):proposalList(context(),data.proposals,true);
+    const tabs='<div class="finance-tabs" role="group" aria-label="Proposal tools">'+["Proposals","Contracts"].map(name=>
+      '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(contractsTab===(name==="Contracts"))+'">'+name+
+      (name==="Contracts"&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("")+'</div>';
+    $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):
+      contractsTab?btn("+ New contract","contract-new","","primary"):btn("+ New proposal","proposal-new","","primary");
+    const queue=contractsTab&&waiting.length?'<section class="panel"><h2>Awaiting your signature</h2>'+proposalList(context(),waiting)+'</section>':"";
+    html=selected?proposalPage(context(),selected):tabs+(contractsTab?queue+contractLibrary(context()):proposalList(context(),data.proposals,true));
   }else if(section==="Invoices"){
     $("#actions").innerHTML=create;
     html=invoiceList(data.invoices);
@@ -832,11 +842,14 @@ function edit(record,proposal=false,client=null,reuse=null){
       initial:record?structuredClone(record.invoice):null,
       reuse:reuse?structuredClone(reuse):null,
       proposal,
+      contracts:proposal?templates(data).map(terms):[],
+      contract:record?.contract,
+      contractInvoice:!!record?.contractId,
       invoices:proposal?data.proposals.map(x=>({number:JSON.parse(x.snapshot).number})):data.invoices.map(x=>({number:x.invoice.number})),
       closeEditor:()=>{frame.remove();render();},
       readOnly:!!portal||!!issued,
       signing:issued?signingInfo(record):null,
-      withdraw:issued&&!portal?()=>withdrawInvoice(record):null,
+      withdraw:issued&&!portal&&!record.contractId?()=>withdrawInvoice(record):null,
       sign:async (image,version)=>{
         const {canSign,side}=invoiceProgress(record,!!portal);
         if(!canSign||record.revision!==version)throw Error("This invoice changed. Review it again before signing.");
@@ -844,11 +857,12 @@ function edit(record,proposal=false,client=null,reuse=null){
         await changeInvoice(record.id,version,{[side+"Signature"]:{image,uid:user.uid,signedAt:serverTimestamp()}});
         toast("Signature saved");
       },
-      save:async invoice=>{
+      save:async (invoice,contract)=>{
         if(portal)throw Error("Read-only invoice.");
         if(proposal){
           if(!user)throw Error("Sign in again to save.");
-          await prepareProposal(context(),invoice,revision);
+          await prepareProposal(context(),invoice,revision,contract);
+          contractsTab=false;
           revision++;
           proposalId=invoice.id;
           section="Proposals";
@@ -903,7 +917,9 @@ document.addEventListener("click",async e=>{
       }
       return;
     }
-    if(action==="nav"&&adminSections.includes(id)){roomId=null;proposalId=null;clientId=null;section=id;financeTab="Revenue";render();}
+    if(action==="nav"&&adminSections.includes(id)){roomId=null;proposalId=null;clientId=null;section=id;contractsTab=false;financeTab="Revenue";render();}
+    if(action==="contract-tab"){contractsTab=id==="Contracts";render();return;}
+    if(["contract-new","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
     if(action==="billing-client"){
       section="Billing";
       billing.client=id;

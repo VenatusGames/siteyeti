@@ -35,6 +35,14 @@
  <div id="signing" hidden><strong id="step" role="status"></strong><button id="withdraw" hidden>Edit invoice</button><button id="sign-now" class="primary" hidden>Sign invoice</button></div>
  <div id="locked" hidden>Signed invoice · Editing will clear both signatures.<button id="unlock">Edit invoice</button></div>
  <label id="clientPicker" hidden>Client profile <select id="clientSelect"></select></label>
+ <section id="contractPicker" hidden>
+   <label>Contract <select id="contractSelect"></select></label>
+   <details><summary>Review or customize terms</summary>
+     <p>Edits here apply only to this proposal. Manage shared templates in Proposals / Contracts.</p>
+     <label>Contract title<input id="contractTitle" maxlength="120"></label>
+     <label>Contract terms<textarea id="contractBody" maxlength="30000"></textarea></label>
+   </details>
+ </section>
  <article>
   <header class="hero">
     <img class="hills" src="assets/alpine.svg" alt="">
@@ -85,6 +93,7 @@
         <small class="cycle" hidden>Includes the first period of each recurring service. Item discounts repeat. Document discounts apply only to the first bill.</small>
       </div>
     </section>
+    <p id="contractReference" hidden></p>
     <section class="signatures" aria-label="Signatures">
       <div><h2>Client signature</h2><button class="sign" data-side="client" aria-label="Client signature"></button><div class="sign-date"></div></div>
       <div><h2>siteYeti signature</h2><button class="sign" data-side="studio" aria-label="siteYeti signature"></button><div class="sign-date"></div></div>

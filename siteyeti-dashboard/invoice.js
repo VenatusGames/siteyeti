@@ -24,6 +24,26 @@ if(proposal){
 }
 const blankItem = () => ({name:"", description:"", qty:"1", rate:""});
 let current, edits = 0, saved = 0;
+let contract;
+if(proposal){
+  const {contracts,contract:savedTerms}=window.editor;
+  const select=$("#contractSelect"),title=$("#contractTitle"),body=$("#contractBody");
+  $("#contractPicker").hidden=false;
+  if(savedTerms)select.add(new Option(savedTerms.title+" · Saved copy","saved"));
+  contracts.forEach((c,i)=>select.add(new Option(c.title+(i?"":" · Default"),c.templateId)));
+  function choose(c){
+    contract={...c};
+    title.value=c.title;
+    body.value=c.body;
+  }
+  choose(savedTerms||contracts[0]);
+  select.onchange=()=>{
+    choose(select.value==="saved"?savedTerms:contracts.find(c=>c.templateId===select.value));
+    persist();
+  };
+  title.oninput=()=>{contract.title=title.value;persist();};
+  body.oninput=()=>{contract.body=body.value;persist();};
+}
 
 function dateAfter(days = 0) {
   const d = new Date();
@@ -41,7 +61,7 @@ function nextInvoice() {
   }
   return {
     id: crypto.randomUUID(), number:(proposal?"PRO-":"INV-") + String(last+1).padStart(3,"0"),
-    sender:current?.sender || "siteYeti by VGDev", contact:current?.contact ?? "vgdevmail@gmail.com",
+    sender:current?.sender || "siteYeti by VGDev LLC", contact:current?.contact ?? "vgdevmail@gmail.com",
     address:current?.address || "", client:"", email:"", billing:"",
     issue:dateAfter(), due:dateAfter(14), tax:"0", currency:current?.currency || "USD", notes:"",
     items:[blankItem()], signatures:{}
@@ -164,7 +184,7 @@ function resizeField(el) {
     el.style.width = Math.max(7,el.value.length + 0.6) + "ch";
   }
 }
-function fitAll() { all("textarea,.number input").forEach(resizeField); }
+function fitAll() { all("article textarea,.number input").forEach(resizeField); }
 const items=$("#items");
 function moveRow(row,to){
   const from=[...items.children].indexOf(row);
@@ -293,6 +313,11 @@ function addRow(item) {
 }
 function openInvoice(doc) {
   current = doc;
+  if(window.editor.contractInvoice){
+    $(".signatures").hidden=true;
+    $("#contractReference").hidden=false;
+    $("#contractReference").textContent="Signed agreement on file · VGDev LLC · Proposal "+current.proposalNumber;
+  }
   current.clientId=clientId||"";
   const client=clients.find(c=>c.id===clientId);
   if(!initial && client){current.client=client.name;current.email=client.email;}
@@ -367,7 +392,7 @@ $("#create").onclick = async () => {
   $("#create").disabled = true;
   $("#status").textContent = "Saving…";
   try {
-    await save(structuredClone(current));
+    await save(structuredClone(current),contract);
     saved = revision;
     $("#status").textContent = saved === edits ? "Saved" : "Unsaved changes";
   } catch (error) {
@@ -497,6 +522,14 @@ function preparePrint() {
     el.after(copy);
   }
   $(".notes").classList.toggle("empty", !current.notes.trim());
+  if(proposal){
+    const agreement=document.createElement("section");
+    agreement.className="printed print-agreement";
+    const heading=document.createElement("h2");
+    heading.textContent=contract.title;
+    agreement.append(heading,"VGDev LLC · "+current.client+" · "+current.number+"\n\n"+contract.body);
+    $("main").append(agreement);
+  }
   $(".totals").style.gridColumn = "2";
   $("#taxAmount").parentElement.classList.toggle("empty", !Number(current.tax));
 }

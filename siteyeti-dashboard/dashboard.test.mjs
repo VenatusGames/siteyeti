@@ -12,6 +12,48 @@ import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount} from "./unread.js";
 import {profileItems,serviceFromProduct} from "./client-work.js";
 import {clientAvatar} from "./client-picture.js";
+import {templates,terms} from "./contracts.js";
+import {needsContract,needsStudio} from "./proposals.js";
+
+test("contracts default to VGDev LLC and saved copies remain independent of the library",()=>{
+  const starter=templates({})[0];
+  assert.equal(starter.id,"default");
+  assert.match(starter.body,/VGDev LLC.*termination.*Limitation of liability.*disputes/s);
+  const custom={id:"default",title:"Support",body:"Initial terms",revision:1};
+  const saved=terms(templates({contractTemplates:[custom]})[0]);
+  custom.body="New terms";
+  assert.deepEqual(saved,{templateId:"default",title:"Support",body:"Initial terms"});
+  assert.throws(()=>terms({...custom,body:"  "}));
+  assert.throws(()=>terms({...custom,body:"a".repeat(30001)}));
+});
+
+test("contract signatures follow proposal approval and replace duplicate invoice signing",()=>{
+  const snapshot=JSON.stringify({number:"PRO-4",client:"Client",currency:"USD",items:[{name:"Design",qty:1,rate:100,required:true}]});
+  const p={id:"p",state:"sent",active:true,contract:terms(templates({})[0]),choices:"",snapshot,optional:0,count:1};
+  const ctx={escapeText:String,price:String,btn:name=>name,arrowOut:"",data:{clients:[],sites:[],invoices:[],proposals:[p]}};
+  const client=()=>proposalPage({...ctx,review:true},p);
+  assert.match(client(),/Web services agreement.*Sign and approve/s);
+  assert.doesNotMatch(client(),/class="contract-sign"/);
+  Object.assign(p,{state:"accepted",clientSignature:{name:"Client"}});
+  assert.equal(needsContract(p),true);
+  assert.equal(needsStudio(p),false);
+  assert.match(portalPage(ctx,"Proposals"),/Ready for review.*Sign contract/s);
+  assert.match(client(),/Client signature.*Client contract signature.*Sign contract/s);
+  assert.doesNotMatch(proposalPage(ctx,p),/Countersign contract|Create invoice/);
+  p.clientContractSignature={name:"Client"};
+  assert.equal(needsStudio(p),true);
+  assert.equal(needsContract(p),false);
+  assert.match(proposalPage(ctx,p),/Countersign contract/);
+  assert.doesNotMatch(client(),/Countersign contract|class="contract-sign"/);
+  Object.assign(p,{state:"converted",studioContractSignature:{name:"Team"}});
+  assert.match(client(),/Fully signed.*Client contract signature.*VGDev LLC signature.*Team/s);
+  for(const portal of [true,false]){
+    const bill={contractId:p.id,state:"open"};
+    assert.equal(invoiceProgress(bill,portal).canSign,false);
+    assert.equal(invoiceProgress(bill,portal).ready,true);
+    assert.equal(invoiceProgress({...bill,state:"paid"},portal).ready,false);
+  }
+});
 
 test("client avatars use a local thumbnail or fall back to escaped initials",()=>{
   const h=value=>value.replaceAll("<","&lt;");

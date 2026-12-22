@@ -20,8 +20,8 @@ export function invoiceProgress(record,clientView){
   const {state,studioSignature,clientSignature}=record;
   const missing=[!studioSignature&&"siteYeti",!clientSignature&&"client"].filter(Boolean);
   const side=clientView?"client":"studio";
-  const canSign=state==="open"&&!record[side+"Signature"];
-  const ready=state==="open"&&!missing.length;
+  const canSign=state==="open"&&!record.contractId&&!record[side+"Signature"];
+  const ready=state==="open"&&(!!record.contractId||!missing.length);
   const label=state==="paid"?"Paid":state==="draft"?"Draft":ready?"Awaiting payment":
     "Awaiting "+missing.join(" & ")+" signature"+(missing.length===2?"s":"");
   return {label,canSign,ready,side};

@@ -94,7 +94,7 @@ Each profile has its own conversation. Standalone chat and proposal links cannot
 
 Products and individual lines default to one-time. Each monthly, quarterly and annual charge appears once on the first bill. The renewal totals for each period include item discounts and tax. Document-wide discounts apply to the first bill only. The schedule does not create future bills or charge payment methods. The Firestore product rules must allow `quarterly` and `annual` before saving those defaults to the library.
 
-Invoice cards on both dashboards show the payment status, due or payment date, an item preview and the full total. Only staff see drafts. Overdue items remain marked **Unpaid** until staff record payment.
+Invoice cards on both dashboards show the payment status, due or payment date, an item preview and the full total. Only staff see drafts. Overdue items remain marked **Unpaid** until staff record payment. Invoices issued by countersigning a contract start at **Awaiting payment** and keep the approved scope and pricing locked. The following signature steps apply to standalone and older draft invoices.
 
 1. Link a client profile and choose **Issue**. The invoice becomes read-only and the card shows who still needs to sign. Enable the client’s portal login so they can sign.
 2. Each party opens **Sign → Sign invoice** and draws or types their own signature. Either side can sign first. The final button saves the image, authenticated account ID and server timestamp. Signing does not transfer money. Existing open invoices require both new signatures. Earlier paid invoices retain their paid status.
@@ -137,6 +137,10 @@ Only recorded payments reduce net income. Recurring estimates use the active sch
 
 ### Proposals and invoices
 
+In **Proposals → Contracts**, edit the default VGDev LLC agreement, create a new template or duplicate an existing one. Templates are private to staff. The starter language assumes a business engagement and needs legal review for the applicable jurisdiction, including termination, recurring charges, ownership, electronic consent and liability limits.
+
+Every new or reused proposal starts with the current default. Use **Contract** in the editor to select a template, then **Review or customize terms** to change only this proposal. Saving captures a separate copy. A reopened draft keeps its saved copy until you choose another version. Review the client’s legal name, business contact information and agreement before sharing. The client can read the complete contract before approving any items.
+
 Discounted prices show the original amount crossed out on the left. Line amounts include quantity. The original total includes tax on the same items before any discounts. Recurring prices reflect item discounts, while document discounts apply only to the first bill.
 
 Mark a priced item **Free** to show its original line amount crossed out beside **Free**. A free item without a recorded price shows **Free** alone. Free items contribute zero to subtotals, tax and renewals. Free products can store an optional original unit price, which carries over to documents in the same currency.
@@ -148,7 +152,11 @@ Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit 
 1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
 2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. When notifications are enabled, sharing also emails the linked client. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
 3. The client decides on each optional item, then chooses **Draw** to sign by hand or **Type** to enter their full name. Changing the selections, signing method or signature resets consent. After confirming consent, the client selects **Sign and approve** to save the choices, signature, account ID and signing time together. Declining the proposal needs no signature and creates no invoice.
-4. After signature, the open team dashboard (or the next staff session) creates one draft invoice. It recalculates discounts and tax for the approved lines. Free services remain visible. The draft starts with a 14-day payment window from conversion. Staff issue the invoice to collect separate invoice signatures. The proposal preview and printed copy show the client's drawn signature or typed name and the signing time.
+4. The client signs the attached agreement separately. They can return through **Proposals → Sign contract**. Both sides can use **Print / PDF** to retain a copy with the decisions, signatures and signing times.
+5. An admin opens **Proposals → Contracts → Awaiting your signature**, reviews the approved work and selects **Countersign contract**. Countersigning for VGDev LLC issues one read-only invoice immediately, due in 14 days. Both actions succeed or fail together. The invoice includes only approved items, with discounts and tax recalculated.
+6. After receiving payment, select **Mark paid** in Invoices. Recurring items appear under **Services** and one-time items under **Purchases**. Marking the invoice unpaid removes those entries. The agreement remains signed. Save a PDF before deleting any proposal because deletion also removes the contract and its signatures.
+
+Previously shared proposals without a contract retain the original approval and draft invoice process. Withdraw and reshare an unanswered proposal to include a contract. Existing signed proposals and invoices are unchanged.
 
 **Awaiting signature** includes previously accepted or invoiced proposals without a recorded signature. The client can sign their original selections while the review link is active. This leaves existing invoices unchanged. **Signed** stays visible after conversion.
 
