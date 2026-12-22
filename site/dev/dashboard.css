@@ -300,8 +300,35 @@ textarea{flex:1;resize:vertical}
 .client-review main{max-width:940px;padding:26px 0 56px;width:94%}
 .client-review header{background:url(assets/siteyeti.svg) right 5% center/36% auto no-repeat,url(assets/alpine.svg) center/100% 100% no-repeat;height:138px;margin:0;padding:0 5% 10px;border-radius:16px 16px 0 0}
 .client-review .panel{border-radius:0 0 16px 16px;padding:16px 5% 30px;border-top:none}
-.portal .panel:not(.profile){border-radius:16px;border:1px solid var(--line);padding:22px 4%}
-.portal .profile{background:white}
+.password-entry{width:78%;margin:0 auto 18px}
+.password-entry summary{color:var(--blue);cursor:pointer;font-weight:600}
+#password-login{display:grid;text-align:left;gap:12px;margin-top:16px}
+#password-login label{display:grid;gap:4px}
+#password-login input{width:100%}
+#admin-name{max-width:100%;overflow-wrap:anywhere;color:#91d8ff}
+.last-message{overflow-wrap:anywhere}
+.last-message.client-reply{font-weight:600;color:var(--blue)}
+.portal-hero{padding:28px 5%;border-radius:20px;background:linear-gradient(90deg,#e1f4ff 8%,#e1f4ffe3 40%,transparent 86%),url(assets/alpine.svg) center/cover;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.portal-hero img{width:min(25%,145px);filter:drop-shadow(0 8px 12px #16578920)}
+.portal-hero small{font-weight:600;color:#115c92}
+.portal-hero h2{font-size:clamp(25px,3vw,38px);margin:4px 0 18px}
+.portal-counts,.traffic-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.portal-count{justify-content:flex-start;padding:18px;gap:14px;border-radius:16px;border-color:var(--line);text-align:left}
+.portal-count strong,.traffic-metrics strong{font:600 28px Fredoka,sans-serif;color:var(--blue);display:block}
+.portal-count strong{padding:6px 12px;border-radius:12px;background:var(--ice)}
+.portal .panel>.split+p{margin:16px 0 0}
+.portal .panel,.site-selector button{overflow-wrap:anywhere}
+.portal .site-owner{display:none}
+.site-selector [aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
+.site-summary small{display:block;margin-top:5px}
+.traffic-metrics{margin:20px 0}
+.traffic-chart{height:210px;display:grid;place-items:center;text-align:center;border-radius:12px;background:repeating-linear-gradient(0deg,#f5fbff,#f5fbff 41px,#d9ebf5 41px,#d9ebf5 42px)}
+.traffic-chart div{background:#ffffffed;border:1px solid var(--line);border-radius:12px;padding:18px;margin:12px}
+.support .thread{min-height:35dvh;max-height:55dvh}
+@media(max-width:900px){
+ .portal-counts,.traffic-metrics{gap:8px}
+ .portal-count{flex-direction:column;gap:6px;padding:12px 5px;text-align:center;font-size:13px}
+}
 .profile-card .identity>div,.profile .identity>div{min-width:0}
 @media(max-width:600px){.profile-card .counts{font-size:13px}.panel .row>div{max-width:100%}}
 @media(max-width:600px){.client-review header{height:95px}.client-review h1{font-size:clamp(19px,5.5vw,29px)}}
@@ -316,7 +343,13 @@ textarea{flex:1;resize:vertical}
  main .home-link{display:flex}
  nav{margin:0;display:flex;grid-area:2/1/3/3;overflow:auto}
  nav button{font-size:14px;padding:9px 12px;gap:6px;flex:none}
- .account{border:none;padding:0}.account small{display:none}
+ .portal nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .portal nav button{justify-content:center;padding:9px 2px;gap:5px;font-size:clamp(12px,3.45vw,14px)}
+ .portal nav svg{width:16px;height:16px}
+ .account{border:none;padding:0;display:flex;align-items:center;margin:0}.account small{display:none}
+ .account button{padding:8px;font-size:13px}
+ #admin-name{display:block;max-width:26vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .client-review aside{flex-wrap:wrap}
  main{padding:22px 4%}header{margin-bottom:18px}h1{font-size:30px}.panel,.metric{padding:16px}
  .tools{gap:6px}.tools button{padding:7px 10px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric strong{font-size:22px}
 }
