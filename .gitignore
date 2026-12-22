@@ -1,2 +1,8 @@
 node_modules/
 /dist/
+# Only encrypted previews belong in the public repository.
+/demos/*
+!/demos/README.md
+!/demos/[0-9]*/
+/demos/[0-9]*/*
+!/demos/[0-9]*/preview.bin

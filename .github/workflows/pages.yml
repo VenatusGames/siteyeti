@@ -1,0 +1,160 @@
+name: Build and deploy SiteYeti
+run-name: '${{ github.ref_name }}: ${{ github.event.head_commit.message || github.sha }}'
+
+on:
+  push:
+    branches: [dev, demo, main]
+  workflow_dispatch:
+
+concurrency:
+  group: siteyeti-pages
+  queue: max
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/demo'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        id: configure
+        uses: actions/configure-pages@v6
+
+      - name: Check out the pushed revision
+        id: checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: current
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        id: node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Build the pushed revision
+        id: build
+        working-directory: current
+        run: |
+          echo "Building ${GITHUB_REF_NAME} at ${GITHUB_SHA} with Node $(node --version)."
+          npm run build:pages
+
+      - name: Assemble with the previously published files
+        id: snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git --hostname github.com
+          node current/scripts/stage-pages.mjs
+
+      - name: Verify entry points and local assets
+        id: verify
+        run: node current/scripts/check-pages.mjs snapshot/site
+
+      - name: Record the deployment snapshot
+        id: record
+        shell: bash
+        working-directory: snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT_TIP: ${{ steps.snapshot.outputs.tip }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all -- site revisions.json
+          git commit --allow-empty -m "Pages run ${GITHUB_RUN_ID} attempt ${GITHUB_RUN_ATTEMPT}"
+          echo "Recording candidate snapshot $(git rev-parse HEAD) for run ${GITHUB_RUN_ID}, attempt ${GITHUB_RUN_ATTEMPT}."
+          git push --force-with-lease="refs/tags/siteyeti-pages-state:${SNAPSHOT_TIP}" origin HEAD:refs/tags/siteyeti-pages-state
+
+      - name: Upload the shared site
+        id: upload
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: snapshot/site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Wait before retrying Pages
+        id: retry_wait
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "First deploy failed. Retrying the same artifact in 20 seconds."
+          sleep 20
+
+      - name: Retry GitHub Pages deployment
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Write deployment summary
+        if: ${{ always() }}
+        uses: actions/github-script@v8
+        continue-on-error: true
+        env:
+          JOB_STATUS: ${{ job.status }}
+          PUBLISHED: ${{ steps.deployment.outcome == 'success' || steps.deployment_retry.outcome == 'success' }}
+          PHASES: |
+            Configure Pages|${{ steps.configure.outcome }}
+            Check out source|${{ steps.checkout.outcome }}
+            Set up Node.js|${{ steps.node.outcome }}
+            Build pushed branch|${{ steps.build.outcome }}
+            Assemble site|${{ steps.snapshot.outcome }}
+            Verify site|${{ steps.verify.outcome }}
+            Record snapshot|${{ steps.record.outcome }}
+            Upload artifact|${{ steps.upload.outcome }}
+            Deploy to Pages|${{ steps.deployment.outcome }}
+            Wait to retry|${{ steps.retry_wait.outcome }}
+            Retry Pages deployment|${{ steps.deployment_retry.outcome }}
+        with:
+          script: |
+            const { appendFileSync, existsSync, readFileSync } = require('node:fs');
+            const env = process.env;
+            const summary = [
+              '### SiteYeti deployment',
+              '',
+              `- Result: **${env.JOB_STATUS}**`,
+              `- Trigger: ${env.GITHUB_REF_NAME} at ${env.GITHUB_SHA}`,
+              `- Run: ${env.GITHUB_RUN_ID}, attempt ${env.GITHUB_RUN_ATTEMPT}`,
+              '',
+              '| Phase | Outcome |',
+              '| --- | --- |',
+            ];
+
+            for (const phase of env.PHASES.trim().split(/\r?\n/)) {
+              const [label, outcome] = phase.split('|', 2);
+              summary.push(`| ${label} | ${outcome || 'skipped'} |`);
+            }
+
+            if (env.JOB_STATUS === 'failure') {
+              summary.push('', 'Open the matching failed step in the job logs for details.');
+            }
+            const metadata = 'snapshot/revisions.json';
+            if (existsSync(metadata)) {
+              summary.push('', env.PUBLISHED === 'true' ? '#### Published revisions' : '#### Candidate revisions');
+              const revisions = JSON.parse(readFileSync(metadata, 'utf8'));
+              for (const [branch, revision] of Object.entries(revisions)) {
+                const url = branch === 'main' ? 'https://siteyeti.dev/' : `https://siteyeti.dev/${branch}/`;
+                const subject = revision.subject.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+                summary.push(`- [${branch}](${url}) at ${revision.sha} <code>${subject}</code>`);
+              }
+            }
+            appendFileSync(env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n');
