@@ -6,5 +6,9 @@
   "dev": {
     "sha": "07894d4ac8149d1fe1d516aaabb7d7f492616beb",
     "subject": "demos"
+  },
+  "demo": {
+    "sha": "8efb35bbe3cea3b35dea4f09e8faacdb003c2498",
+    "subject": "demo stuff"
   }
 }
