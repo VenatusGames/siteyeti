@@ -1,4 +1,5 @@
 import {amounts,savings,billingOptions,frequencies} from "./amounts.js";
+import {signaturePad} from "./signature-pad.js";
 import {priceMarkup,linePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 "use strict";
 
@@ -444,80 +445,33 @@ $("#unlock").onclick = () => {
   showSignatures();
   persist();
 };
-const canvas = $("canvas"), ctx = canvas.getContext("2d"), typed = $("#typed");
-let version, drawing, hasInk, submitting=false;
+const typed=$("#typed");
+const pad=signaturePad({canvas:$("#signDialog canvas"),typed,draw:$("#draw"),type:$("#type"),clear:$("#clear"),changed:updateSignActions});
+let version,submitting=false;
 function updateSignActions() {
-  const empty = typed.hidden ? !hasInk : !typed.value.trim();
+  const empty = typed.hidden ? !pad.hasInk : !typed.value.trim();
   $("#apply").disabled = empty || submitting;
-}
-function clearPad() {
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  typed.value = "";
-  drawing = null;
-  hasInk = false;
-  updateSignActions();
-}
-function switchMode(draw) {
-  canvas.hidden = !draw;
-  typed.hidden = draw;
-  $("#draw").classList.toggle("active",draw);
-  $("#type").classList.toggle("active",!draw);
-  if (!draw) typed.focus();
-  updateSignActions();
+  for(const el of all("#signDialog button:not(#apply),#typed"))el.disabled=submitting;
 }
 for (const button of all(".sign")) button.onclick = () => {
   if (!valid()) return;
   version=signing.revision;
   $("#sign-error").textContent="";
   $("#signTitle").textContent = button.getAttribute("aria-label");
-  clearPad();
-  switchMode(true);
+  pad.reset();
+  pad.setMode(true);
+  updateSignActions();
   $("#signDialog").showModal();
 };
-$("#draw").onclick = () => switchMode(true);
-$("#type").onclick = () => switchMode(false);
-$("#clear").onclick = clearPad;
-typed.oninput = updateSignActions;
-function point(event) {
-  const rect = canvas.getBoundingClientRect();
-  return [(event.clientX-rect.left)*canvas.width/rect.width,(event.clientY-rect.top)*canvas.height/rect.height];
-}
-canvas.onpointerdown = e => {
-  if (e.button !== 0 || drawing !== null) return;
-  drawing = e.pointerId;
-  canvas.setPointerCapture(drawing);
-  ctx.lineWidth = 6;
-  ctx.lineCap = ctx.lineJoin = "round";
-  ctx.strokeStyle = "#163958";
-  ctx.beginPath();
-  ctx.moveTo(...point(e));
-};
-canvas.onpointermove = e => {
-  if (drawing !== e.pointerId) return;
-  const pos = point(e);
-  ctx.lineTo(...pos);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(...pos);
-  hasInk = true;
-  updateSignActions();
-};
-canvas.onlostpointercapture = () => { drawing = null; };
+$("#signDialog").oncancel=e=>{if(submitting)e.preventDefault();};
 $("#apply").onclick = async () => {
-  if (submitting||(typed.hidden ? !hasInk : !typed.value.trim()))return;
-  if (!typed.hidden) {
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    ctx.fillStyle = "#163958";
-    ctx.font = 'italic 145px "Segoe Script", "Brush Script MT", cursive';
-    ctx.textAlign = "center";
-    ctx.fillText(typed.value.trim(),600,225,1120);
-  }
+  if (submitting||$("#apply").disabled)return;
   submitting=true;
   updateSignActions();
   try{
-    await window.editor.sign(canvas.toDataURL(),version);
+    await window.editor.sign(pad.image(),version);
     $("#signDialog").close();
-    clearPad();
+    pad.reset();
   }catch(error){
     $("#sign-error").textContent=error.message;
   }finally{

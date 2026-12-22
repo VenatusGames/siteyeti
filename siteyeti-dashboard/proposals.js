@@ -2,6 +2,7 @@ import {doc,runTransaction,onSnapshot,updateDoc,serverTimestamp} from "firebase/
 import {amounts,frequencyLabel} from "./amounts.js";
 import {priceMarkup,linePriceMarkup} from "./price-markup.js";
 import {confirmRemoval} from "./confirm-removal.js";
+import {signaturePad} from "./signature-pad.js";
 
 const status={draft:"Draft",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
 const final=p=>p.state==="accepted"||p.state==="converted";
@@ -16,7 +17,8 @@ function signatureRecord(p,h){
   const sig=p.clientSignature;
   if(!sig)return "";
   const date=sig.signedAt?.toDate().toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"});
-  return '<div class="proposal-signed"><div><h3>Client signature</h3><strong>'+h(sig.name)+'</strong></div>'+
+  const mark=sig.image?'<img src="'+h(sig.image)+'" alt="Drawn client signature">':'<strong>'+h(sig.name)+'</strong>';
+  return '<div class="proposal-signed"><div><h3>Client signature</h3>'+mark+'</div>'+
     '<div><span class="tag signature-signed">Signed</span><small>'+h(date)+'</small></div></div>';
 }
 const reference=(db,id)=>doc(db,"proposals",id);
@@ -177,7 +179,11 @@ export function proposalPage(ctx,p){
     lines+(offer.notes?'<p class="description terms">'+h(offer.notes)+'</p>':"")+
     (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Selected total")+'</div>')+
     (needsSignature(p)?'<fieldset class="proposal-sign"><legend>Client signature</legend>'+
-      '<label for="proposal-name">Type your full name to sign</label><input id="proposal-name" autocomplete="name" maxlength="120" required placeholder="Full name">'+
+      '<div class="signature-tools"><div class="finance-tabs" role="group" aria-label="Signature method">'+
+      '<button type="button" id="proposal-draw" aria-pressed="false">Draw</button><button type="button" id="proposal-type" aria-pressed="true">Type</button></div>'+
+      '<button type="button" class="link" id="proposal-clear">Clear</button></div>'+
+      '<canvas id="proposal-ink" width="1200" height="360" aria-label="Draw your signature" hidden></canvas>'+
+      '<input id="proposal-name" autocomplete="name" maxlength="120" aria-label="Type your full name to sign" placeholder="Type your full name to sign">'+
       '<label class="sign-consent"><input type="checkbox" id="proposal-consent" required>I agree to sign electronically and approve the selected items, pricing and terms above.</label></fieldset>'+
       '<footer>'+(choosing?'<button id="decline" class="danger">Decline proposal</button>':"")+'<button class="primary" id="accept" disabled>Sign and approve</button></footer>':
       signatureRecord(p,h))+'</section>';
@@ -218,12 +224,19 @@ export function watchProposal(ctx){
     const accept=content.querySelector("#accept");
     const decline=content.querySelector("#decline");
     const controls=[...content.querySelectorAll("[data-slot]")];
+    const pad=signaturePad({
+      canvas:content.querySelector("#proposal-ink"),typed:name,
+      draw:content.querySelector("#proposal-draw"),type:content.querySelector("#proposal-type"),
+      clear:content.querySelector("#proposal-clear"),
+      changed(){consent.checked=false;refresh();}
+    });
     const refresh=()=>{
       const items=selected(offer,choices);
       const remaining=choices.filter(c=>!c).length;
       content.querySelector("#proposal-total").innerHTML=summary(ctx,items,"Selected total");
       fieldset.disabled=!!remaining||!items.items.length;
-      accept.disabled=fieldset.disabled||!/\p{L}/u.test(name.value)||!consent.checked;
+      const signed=name.hidden?pad.hasInk:/\p{L}/u.test(name.value);
+      accept.disabled=fieldset.disabled||!signed||!consent.checked;
       accept.textContent=remaining?remaining+" left to review":items.items.length?"Sign and approve":"No items selected";
       for(const b of controls)b.setAttribute("aria-pressed",String(choices[b.dataset.slot]===b.dataset.choice));
     };
@@ -232,16 +245,19 @@ export function watchProposal(ctx){
       choices[b.dataset.slot]=b.dataset.choice;
       refresh();
     };
-    name.oninput=()=>{consent.checked=false;refresh();};
     consent.onchange=refresh;
     async function respond(yes){
       if(yes&&accept.disabled)return;
-      if(!confirm(yes?"Sign and approve as "+name.value.trim()+"? Your selections will be final.":"Decline the entire proposal? No invoice will be created."))return;
+      const method=name.hidden?"with your drawn signature":"as "+name.value.trim();
+      if(!confirm(yes?"Sign and approve "+method+"? Your selections will be final.":"Decline the entire proposal? No invoice will be created."))return;
       for(const b of [accept,decline,fieldset,...controls])if(b)b.disabled=true;
       try{
         const response=stamp(p.revision);
         if(choosing)Object.assign(response,{state:yes?"accepted":"declined",choices:yes?choices.join(""):""});
-        if(yes)response.clientSignature={name:name.value.trim(),uid:ctx.uid,signedAt:serverTimestamp()};
+        if(yes){
+          const mark=name.hidden?{image:pad.image()}:{name:name.value.trim()};
+          response.clientSignature={...mark,uid:ctx.uid,signedAt:serverTimestamp()};
+        }
         await updateDoc(ref,response);
       }catch{
         toast("Your response was not saved. Reload to check the latest proposal.");

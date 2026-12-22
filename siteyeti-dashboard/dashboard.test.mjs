@@ -166,11 +166,18 @@ test("proposal signatures gate approval and legacy conversion, with separate bad
     assert.equal(needsSignature(p),true);
     assert.match(proposalBadges(p),/Awaiting signature/);
     assert.match(proposalPage({...ctx,review:true},p),/proposal-name.*proposal-consent.*Sign and approve/s);
+    assert.match(proposalPage({...ctx,review:true},p),/proposal-draw.*proposal-type.*proposal-clear.*proposal-ink/s);
   }
   for(const state of ["draft","declined"])assert.doesNotMatch(proposalBadges({state}),/signature|Signed/);
   assert.doesNotMatch(proposalPage(ctx,legacy),/Create invoice/);
   convertAccepted(ctx);
   assert.match(proposalPage(ctx,signed),/Approved.*Signed.*Client signature.*Taylor &amp; Co/s);
+  const drawn={...signed,clientSignature:{image:"data:image/png;base64,iVBORw0KGgoAAA==",signedAt:signed.clientSignature.signedAt}};
+  for(const review of [true,false]){
+    const page=proposalPage({...ctx,review},drawn);
+    assert.match(page,/Client signature.*<img src="data:image\/png;base64,.*Drawn client signature/s);
+    assert.doesNotMatch(page,/proposal-ink|proposal-name|proposal-consent/);
+  }
   assert.doesNotMatch(proposalPage({...ctx,review:true},signed),/proposal-name|Awaiting signature/);
   assert.match(proposalBadges({...signed,state:"converted"}),/Invoiced.*Signed/);
 });

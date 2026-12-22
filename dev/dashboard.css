@@ -164,7 +164,13 @@ header{margin-bottom:28px}
 .proposal-sign:disabled{opacity:.65}
 .proposal-sign legend{padding-inline:6px;font:550 20px Fredoka,sans-serif}
 #proposal-name,.proposal-signed strong{font:italic 25px/1.45 "Segoe Script","Brush Script MT",cursive;color:var(--ink)}
-#proposal-name{width:100%;max-width:460px}
+.signature-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;max-width:520px}
+.signature-tools .finance-tabs button{padding:8px clamp(12px,4vw,24px)}
+#proposal-name,#proposal-ink{width:100%;max-width:520px;min-width:0}
+#proposal-ink{aspect-ratio:10/3;height:auto;background:linear-gradient(white 79%,#deebf4 79%,#deebf4 80%,white 80%);border:1px solid #c7dce9;border-radius:10px;cursor:crosshair;touch-action:none;user-select:none}
+.proposal-sign:disabled #proposal-ink{pointer-events:none}
+.proposal-signed>div{min-width:0;max-width:100%}
+.proposal-signed img{display:block;width:260px;max-width:100%;height:auto;margin-top:4px}
 #proposal-name::placeholder{font:16px "Segoe UI",sans-serif;color:var(--muted)}
 .sign-consent{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
 .sign-consent input{flex:none;width:18px;height:18px;accent-color:var(--blue);margin:3px 0}

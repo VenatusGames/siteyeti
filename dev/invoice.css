@@ -178,7 +178,9 @@ dialog header{justify-content:space-between;margin-bottom:16px}
 dialog h2{font:550 24px/1.1 var(--round);text-transform:none;letter-spacing:0;margin:0;color:var(--navy)}
 dialog footer{margin-top:18px}
 #clear{margin-right:auto}
-#modes button{min-height:34px}
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--ice);border-radius:12px;padding:4px}
+#modes button{min-height:38px;background:transparent;border:0;color:var(--ink)}
+#modes button[aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 2px 6px #1639561a}
 canvas,#typed{margin-top:12px;border:1px solid #c7dce9;border-radius:10px;width:100%;background:linear-gradient(transparent 79%,#deebf4 79%,#deebf4 80%,transparent 80%);display:block;touch-action:none;cursor:crosshair;aspect-ratio:10/3}
 #typed{font:italic 30px Georgia,serif;text-align:center;cursor:text;touch-action:auto}
 dialog p,.entry small{font-size:14px;color:var(--muted)}

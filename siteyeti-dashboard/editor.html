@@ -132,7 +132,7 @@
 <dialog id="signDialog" aria-labelledby="signTitle">
   <header><h2 id="signTitle"></h2><button class="icon close" aria-label="Close"><svg><use href="#close"/></svg></button></header>
   <p>By signing, you agree to the items, amounts and terms on this invoice. Your signature will be saved immediately.</p>
-  <div id="modes"><button id="draw">Draw</button><button id="type">Type</button></div>
+  <div id="modes" role="group" aria-label="Signature method"><button type="button" id="draw" aria-pressed="true">Draw</button><button type="button" id="type" aria-pressed="false">Type</button></div>
   <canvas width="1200" height="360" aria-label="Draw your signature"></canvas>
   <input id="typed" maxlength="50" placeholder="Type your name" aria-label="Typed signature" hidden>
   <p id="sign-error" role="alert"></p>
