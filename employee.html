@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Employee Login | DelGuerico’s</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="employee.css">
+  <script src="employee.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="wrap mast">
+    <a class="brand" href="index.html" aria-label="DelGuerico’s home">
+      <span class="wordmark"><img src="assets/logo.jpg" alt=""></span>
+      <span>Wrecking &amp; Salvage, Inc.</span>
+    </a>
+    <a class="visit" href="index.html">View website ↗</a>
+    <button id="logout" hidden>Sign out</button>
+  </div>
+</header>
+<main>
+  <section id="access">
+    <div class="road"><img src="assets/truck.webp" alt=""></div>
+    <form id="login">
+      <h1>Employee Login</h1>
+      <p class="muted" id="intro">Sign in to manage the DelGuerico’s website.</p>
+      <label>Work email<input type="email" required autocomplete="username" name="email"></label>
+      <label>Password<input name="password" required type="password" maxlength="256" autocomplete="current-password"></label>
+      <p class="feedback" role="alert"></p>
+      <button class="button" type="submit">Sign in</button>
+      <p class="help">Need access? Ask your website administrator for a private invitation.</p>
+    </form>
+  </section>
+  <section id="desk" class="wrap" hidden>
+    <aside><h2>Website editor</h2><p id="who"></p><div id="tabs"></div></aside>
+    <div id="workspace">
+      <div id="feedback" role="status" hidden></div>
+      <div id="panel"></div>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap base">
+  <span>DelGuerico’s Wrecking &amp; Salvage, Inc.</span>
+  <a class="siteyeti-credit" href="https://siteyeti.dev/" target="_blank" rel="noopener">Made by <img src="assets/yeti-face.svg" width="38" height="38" alt=""> <strong>siteYeti</strong></a>
+</div></footer>
+</body>
+</html>
