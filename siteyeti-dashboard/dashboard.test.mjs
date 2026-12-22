@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
 import {probeSite,siteStatus} from "./site-health.js";
-import {portalPage,clientSections,clientPortals,clientDestination,documentTabs} from "./portal.js";
+import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentTabs,clientDocumentTabs} from "./portal.js";
 import {loginError} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
@@ -16,27 +16,28 @@ import {templates,terms,contractLibrary,templateSheet} from "./contracts.js";
 import {needsContract,needsStudio,latestContract} from "./proposals.js";
 import {signedCards,contractDocument,signedFor,allSigned,signedArchive} from "./signed-contracts.js";
 
-test("document tabs share one order and older client links keep their destinations",()=>{
-  assert.deepEqual(documentTabs,["Proposals","Contracts","Invoices","Signed Documents"]);
+test("clients have one proposal and contract tab while admins retain the template library",()=>{
+  assert.deepEqual(adminDocumentTabs,["Proposals","Contracts","Invoices","Signed Documents"]);
+  assert.deepEqual(clientDocumentTabs,["Proposals","Invoices","Signed Documents"]);
   for(const [path,target] of [["proposals","Proposals"],["invoices","Invoices"],["contracts","Signed Documents"],
-    ["documents","Documents"],["documents/contracts","Contracts"],["documents/signed-documents","Signed Documents"],
+    ["documents","Documents"],["documents/contracts","Proposals"],["documents/signed-documents","Signed Documents"],
     ["documents/invoices","Invoices"],["documents/proposals","Proposals"],["messages","Messages"],[undefined,"Overview"]]){
     assert.equal(clientDestination(path),target);
   }
 });
 
-test("client contracts show only this client's active agreements in progress",()=>{
-  const contract={title:"Hosting",body:"Monthly support"};
+test("the same client proposal card follows both approvals and the studio countersignature",()=>{
+  const contract={title:"Hosting & support",body:"Monthly support"};
   const p={clientId:"one",active:true,state:"sent",contract,snapshot:JSON.stringify({number:"P-7",items:[]})};
   const accepted={...p,state:"accepted",clientSignature:{name:"Taylor"}};
-  const data={clients:[{id:"one"}],proposals:[{...p,id:"first"},{...accepted,id:"second"},
-    {...accepted,id:"third",clientContractSignature:{name:"Taylor"}},{...p,id:"other",clientId:"two"},
-    {...p,id:"revoked",active:false},{...p,id:"draft",state:"draft"},{...p,id:"done",state:"converted"},
-    {...p,id:"declined",state:"declined"},{...p,id:"legacy",contract:null}]};
-  const html=portalPage({data,escapeText:String,arrowOut:""},"Contracts");
-  assert.equal(html.match(/contract-tile/g).length,3);
-  assert.match(html,/#proposal\/first\/contract.*Review contract.*Your signature needed.*Sign contract.*Awaiting VGDev LLC.*View contract/s);
-  assert.doesNotMatch(html,/data-record="(other|revoked|draft|done|declined|legacy)"|Edit template|Countersign/);
+  const data={clients:[{id:"one"}],invoices:[],proposals:[{...p,id:"first"},{...accepted,id:"second"},
+    {...accepted,id:"third",clientContractSignature:{name:"Taylor"}},{...p,id:"legacy",contract:null}]};
+  const html=portalPage({data,price:String,escapeText:v=>String(v).replaceAll("&","&amp;"),arrowOut:""},"Proposals");
+  assert.equal(html.match(/href="#proposal\//g).length,4);
+  assert.equal(html.match(/Contract · Hosting &amp; support/g).length,3);
+  assert.match(html,/#proposal\/first".*Review.*#proposal\/second".*Sign contract.*Awaiting VGDev LLC signature.*#proposal\/third"/s);
+  assert.doesNotMatch(html,/contract-tile|\/contract"|Edit template|Countersign/);
+  assert(matchesQuery("hosting")(searchIndex("Proposals",data,true).get("first")));
 });
 
 test("template cards and unsaved previews use the branded agreement layout",()=>{

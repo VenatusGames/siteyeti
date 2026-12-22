@@ -137,7 +137,7 @@ Only recorded payments reduce net income. Recurring estimates use the active sch
 
 ### Documents
 
-Both portals group **Proposals**, **Contracts**, **Invoices** and **Signed Documents** under **Documents**. Overview shortcuts open the corresponding tabs. Clients use **Contracts** to review agreements in progress and **Signed Documents** to view and download completed agreements.
+The admin **Documents** section has **Proposals**, **Contracts**, **Invoices** and **Signed Documents** tabs. Clients see **Proposals & Contracts**, **Invoices** and **Signed Documents**. Each proposal card opens one document with the proposal followed by its attached agreement. Overview shortcuts open the corresponding tabs.
 
 In **Documents → Contracts**, edit the default VGDev LLC agreement, create a new template or duplicate an existing one. Templates are private to staff. The starter language assumes a business engagement and needs legal review for the applicable jurisdiction, including termination, recurring charges, ownership, electronic consent and liability limits.
 
@@ -147,7 +147,7 @@ Discounted prices show the original amount crossed out on the left. Line amounts
 
 Mark a priced item **Free** to show its original line amount crossed out beside **Free**. A free item without a recorded price shows **Free** alone. Free items contribute zero to subtotals, tax and renewals. Free products can store an optional original unit price, which carries over to documents in the same currency.
 
-**Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. The linked contract starts on a separate page immediately after the proposal. Workspace actions and private review links stay off the printed page. Clients make selections in **Proposals → Review** or via their review link.
+**Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. The linked contract starts on a separate page immediately after the proposal. Workspace actions and private review links stay off the printed page. Clients make selections in **Documents → Proposals & Contracts → Review** or via their review link.
 
 In **Documents → Contracts**, use **Preview** on a template card to see the branded agreement. The desktop editor previews changes while you type. Use **Preview** on smaller screens or **Preview contract** in Proposal Studio to see the formatted terms before saving.
 
@@ -162,7 +162,7 @@ Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit 
 1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
 2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. When notifications are enabled, sharing also emails the linked client. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
 3. The client decides on each optional item, then chooses **Draw** to sign by hand or **Type** to enter their full name. Changing the selections, signing method or signature resets consent. After confirming consent, the client selects **Sign and approve** to save the choices, signature, account ID and signing time together. Declining the proposal needs no signature and creates no invoice.
-4. The client signs the attached agreement separately. They can return through **Documents → Contracts → Sign contract**. Both sides can use **Print / PDF** to retain a copy with the decisions, signatures and signing times.
+4. The client signs the attached agreement in the same document after approving the proposal. To resume, open **Documents → Proposals & Contracts** and choose **Sign contract** on the proposal card. Both sides can use **Print / PDF** to retain a copy with the decisions, signatures and signing times.
 5. An admin opens **Documents → Contracts → Awaiting your signature**, reviews the approved work and selects **Countersign contract**. Countersigning for VGDev LLC issues one read-only invoice immediately, due in 14 days. Both actions succeed or fail together. The invoice includes only approved items, with discounts and tax recalculated.
 6. After receiving payment, select **Mark paid** in **Documents → Invoices**. Recurring items appear under **Services** and one-time items under **Purchases**. Marking the invoice unpaid removes those entries. The agreement remains signed. Save a PDF before deleting any proposal because deletion also removes the contract and its signatures.
 

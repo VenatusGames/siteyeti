@@ -72,8 +72,8 @@ export function createListSearch(){
       el,text:index.get(el.dataset.record??el.dataset.site??el.dataset.chat??el.dataset.index)||""
     }));
     bar.hidden=false;
-    input.placeholder=placeholder;
-    input.setAttribute("aria-label",placeholder);
+    input.placeholder=portal&&section==="Proposals"?"Search proposals or contracts":placeholder;
+    input.setAttribute("aria-label",input.placeholder);
     if(input.value!==(queries.get(section)||""))input.value=queries.get(section)||"";
     input.oninput=()=>{
       const active=!!input.value.trim();

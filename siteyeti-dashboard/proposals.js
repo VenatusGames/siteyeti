@@ -235,7 +235,7 @@ export function proposalPage(ctx,p){
   let instruction="";
   if(choosing)instruction=(p.count>p.optional?"Required items are included. ":"")+(p.optional?"Approve or decline every optional item. ":"")+"Sign below to approve, or decline the entire proposal.";
   if(final(p))instruction=p.clientSignature?"Your signature and selections are confirmed.":"Review your saved selections and sign below. Your selections are locked.";
-  if(choosing&&p.contract)instruction+=" Review the agreement below. You’ll sign it separately after approving the proposal.";
+  if(choosing&&p.contract)instruction+=" After approval, sign the contract on the next page of this document.";
   if(needsContract(p))instruction="Proposal approved. Review and sign the contract below to send it to VGDev LLC.";
   if(needsStudio(p))instruction="You signed the contract. VGDev LLC will countersign before issuing your invoice.";
   if(p.studioContractSignature)instruction="Both parties signed the agreement. You can find your invoice in the Client Portal.";
@@ -348,7 +348,8 @@ export function watchProposal(ctx,openContract=false){
       toast("Contract updated. Review the new terms and confirm your choices again.");
     reviewedRevision=p.revision;
     clientId=p.clientId;
-    const back=openContract?(p.studioContractSignature?"signed-documents":"contracts"):"proposals";
+    document.querySelector("#title").textContent=p.contract?"Proposal & contract":"Your proposal";
+    const back=p.studioContractSignature?"signed-documents":"proposals";
     content.innerHTML=proposalPage(ctx,{...p,id:review})+
       '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'/documents/'+back+'">Back to Client Portal</a>';
     if(openContract||needsContract(p))content.querySelector(".agreement")?.scrollIntoView({block:"start"});

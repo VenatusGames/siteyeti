@@ -5,7 +5,7 @@ import {trackUnread,observeThread} from "./unread.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
-import {portalSections,portalPage,clientPortals,clientSections,documentTabs,clientDestination} from "./portal.js";
+import {portalSections,portalPage,clientPortals,clientSections,adminDocumentTabs,clientDocumentTabs,clientDestination,needsClientReview} from "./portal.js";
 import {contractLibrary,editTemplate,templates,terms,previewTemplate} from "./contracts.js";
 import {allSigned,signedFor,signedArchive,bindArchive,showContract,contractDocument} from "./signed-contracts.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
@@ -24,7 +24,7 @@ import {emailPage,resetEmail,recipientFromClient} from "./email.js";
 import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
 import {clientAvatar} from "./client-picture.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
-import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal,needsStudio,needsContract} from "./proposals.js";
+import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal,needsStudio} from "./proposals.js";
 
 const $=s=>document.querySelector(s);
 const listSearch=createListSearch();
@@ -66,6 +66,7 @@ data.contractTemplates=[];
 let documentTab="Proposals";
 const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|invoices|proposals|contracts|sites|settings|documents(?:\/(?:proposals|contracts|invoices|signed-documents))?))?$/);
 const portal=portalRoute?.[1];
+const documentTabs=portal?clientDocumentTabs:adminDocumentTabs;
 function selectSection(target){
   const isTab=documentTabs.includes(target);
   section=isTab?"Documents":target;
@@ -539,11 +540,13 @@ function render(){
   const documents=section==="Documents";
   if(documents&&proposalId&&!data.proposals.some(p=>p.id===proposalId))proposalId=null;
   tabs.hidden=!documents||!!proposalId;
-  const waiting=documents?data.proposals.filter(portal?needsContract:needsStudio):[];
+  const waiting=documents?data.proposals.filter(portal?needsClientReview:needsStudio):[];
   if(!tabs.hidden){
+    const pendingTab=portal?"Proposals":"Contracts";
     tabs.innerHTML=documentTabs.map(name=>
-      '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(documentTab===name)+'">'+name+
-      (name==="Contracts"&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("");
+      '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(documentTab===name)+'">'+
+      (portal&&name==="Proposals"?"Proposals &amp; Contracts":name)+
+      (name===pendingTab&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("");
   }
   let html="";
   if(section==="Billing"){
@@ -551,7 +554,7 @@ function render(){
     return;
   }
   const list=documents?documentTab:section;
-  const searchable=section==="Sites"||list==="Invoices"||(portal&&(list==="Contracts"||list==="Signed Documents"))||
+  const searchable=section==="Sites"||list==="Invoices"||(portal&&list==="Signed Documents")||
     (list==="Proposals"&&!proposalId)||
     (!portal&&((section==="Clients"&&!clientId)||(section==="Messages"&&!roomId)));
   if(!searchable)listSearch.hide();
