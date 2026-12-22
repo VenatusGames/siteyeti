@@ -6,6 +6,11 @@ export function priceMarkup(money,current,original,suffix=""){
   return pricePair(money(original),now);
 }
 
+export function paidPriceMarkup(money,paid,original){
+  const value=money(paid);
+  return original>paid?'<span class="paid-price">'+value+'</span>':value;
+}
+
 export function freePriceMarkup(money,original){
   return original>0?pricePair(money(original),"Free"):'<span class="free-price">Free</span>';
 }

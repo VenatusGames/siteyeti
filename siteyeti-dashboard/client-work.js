@@ -1,9 +1,9 @@
-import {collection,doc,onSnapshot,runTransaction,serverTimestamp} from "firebase/firestore";
+import {collection,deleteField,doc,onSnapshot,runTransaction,serverTimestamp} from "firebase/firestore";
 import {frequencies,frequencyLabel} from "./amounts.js";
 import {form} from "./clients.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {currencies,matching} from "./products.js";
-import {freePriceMarkup} from "./price-markup.js";
+import {freePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 
 const statuses={active:"Active",paused:"Paused",ended:"Ended"};
 // Classify the saved terms, not today's catalog entry. Keeping the original
@@ -20,7 +20,7 @@ export function serviceFromProduct(p,started){
   return {kind:"service",productId:p.id,name:p.name,details:p.description||"",status:"active",started,
     rate:p.free?p.originalCents||0:p.cents,units:p.units,currency:p.currency,free:p.free,billing:p.billing};
 }
-const amount=s=>Math.round(s.rate*s.units/1000);
+const amount=s=>s.paidCents??Math.round(s.rate*s.units/1000);
 export function profileItems(items,tab){
   const rows=items.filter(item=>tabFor(item)===tab);
   if(tab==="purchases")rows.sort((a,b)=>b.started.localeCompare(a.started));
@@ -42,6 +42,10 @@ function itemTotals(items){
 }
 function servicePrice({price},s){
   const money=n=>s.currency+" "+price(n,s.currency);
+  if(s.invoiceId){
+    if(s.free)return '<span class="free-price">Free</span>';
+    return paidPriceMarkup(money,s.paidCents,Math.round(s.rate*s.units/1000));
+  }
   return s.free?freePriceMarkup(money,amount(s)):money(amount(s));
 }
 
@@ -115,7 +119,9 @@ function editWork(ctx,old,kind,items){
   const item=old||{currency:ctx.money,billing:kind==="purchase"?"once":"monthly",units:1000,status:"active",started:today()};
   const noun=priced?(isPurchase(item)?"purchase":"service"):"responsibility";
   const options=items.map(s=>option(s.id,s.name+(isPurchase(s)?" · Purchase":"")+(s.status==="active"?"":" ("+itemStatus(s)+")"),item.serviceId,h)).join("");
-  const extra=priced?`
+  const extra=item.invoiceId?`
+    <p>Invoice ${h(item.invoiceNumber)} · ${frequencyLabel(item.billing)} · Qty ${item.units/1000} · Paid ${servicePrice(ctx,item)}</p>
+    <label>Status<select name="status"></select></label>`:priced?`
     <div class="expense-fields">
       <label>Unit price<input type="number" name="rate" step="0.01" min="0" max="99999999.99" placeholder="0.00" value="${item.rate?(item.rate/100).toFixed(2):""}"></label>
       <label>Quantity<input name="qty" type="number" required step="0.001" min="0.001" max="99999" value="${item.units/1000}"></label>
@@ -137,30 +143,39 @@ function editWork(ctx,old,kind,items){
     (priced?'<small class="work-destination"></small>':""),async v=>{
       const record={kind:priced?"service":"responsibility",name:v.name.trim(),details:v.details.trim()};
       if(!record.name)throw Error("Enter a name.");
-      if(priced){
+      if(item.invoiceId){
+        record.status=v.status;
+      }else if(priced){
         const rate=Math.round(Number(v.rate)*100);
         if(!v.free&&rate<=0)throw Error("Enter a positive unit price or mark the item free.");
         Object.assign(record,{productId:old?.productId||"",currency:v.currency,rate,units:Math.round(Number(v.qty)*1000),
           free:!!v.free,billing:v.billing,status:v.status,started:v.started});
+        if(v.billing!=="once"&&old?.fulfilled!==undefined)record.fulfilled=deleteField();
       }else Object.assign(record,{serviceId:v.serviceId,owner:v.owner.trim(),due:v.due,done:old?.done||false});
       await save(ctx,old,record);
-      if(priced)ctx.showTab(tabFor(record));
-      toast(priced?(isPurchase(record)?"Purchase saved":"Service saved"):"Responsibility saved");
+      const saved=item.invoiceId?item:record;
+      if(priced)ctx.showTab(tabFor(saved));
+      toast(priced?(isPurchase(saved)?"Purchase saved":"Service saved"):"Responsibility saved");
     });
   box.classList.add("work-dialog");
   if(priced){
     const frequency=box.querySelector("[name=billing]"),status=box.querySelector("[name=status]");
-    frequency.onchange=()=>{
-      const once=frequency.value==="once";
+    const updateFields=()=>{
+      const once=(frequency?.value??item.billing)==="once";
       const selected=status.value||item.status;
       const choices=once?{active:"Recorded",[item.status==="paused"?"paused":"ended"]:"Archived"}:statuses;
       status.innerHTML=Object.entries(choices).map(([k,v])=>option(k,v,selected,h)).join("");
       if(once&&selected!=="active")status.selectedIndex=1;
+      if(item.invoiceId){
+        box.querySelector(".work-destination").textContent="Quantity, price and frequency come from the paid invoice.";
+        return;
+      }
       box.querySelector("h2").textContent=(old?"Edit ":"Add ")+(once?"purchase":"service");
       box.querySelector(".work-date").textContent=once?"Purchase date":"Start date";
       box.querySelector(".work-destination").textContent="Saves to "+(once?"Purchases":"Services")+". No invoice or payment will be created.";
     };
-    frequency.onchange();
+    if(frequency)frequency.onchange=updateFields;
+    updateFields();
   }
   if(!old)return;
   const remove=document.createElement("button");
@@ -197,9 +212,13 @@ export function mountClientWork(context,client,panel){
     const names=new Map(items.map(s=>[s.id,s.name+(isPurchase(s)?" (purchase)":"")]));
     const summary=totals.map(g=>'<span><small>'+(purchases?"Purchase total":frequencyLabel(g.billing))+'</small> <b>'+g.currency+" "+price(g.cents,g.currency)+'</b></span>').join("");
     const edit=button("edit","Edit","link");
+    const badge=s=>purchases&&s.status==="active"?
+      `<select class="tag fulfillment ${s.fulfilled?"paid":"open"}" aria-label="Fulfillment for ${h(s.name)}">
+        <option value="ongoing">Ongoing</option><option value="fulfilled" ${s.fulfilled?"selected":""}>Fulfilled</option>
+      </select>`:'<span class="tag '+(s.status==="active"?"paid":"")+'">'+itemStatus(s)+'</span>';
     const itemRow=s=>`<div class="row work-row" data-record="${h(s.id)}">
-      <div class="work-copy"><strong>${h(s.name)}</strong> <span class="tag ${s.status==="active"?(purchases?"open":"paid"):""}">${itemStatus(s)}</span>
-      <small>${frequencyLabel(s.billing)} · Qty ${s.units/1000} · ${purchases?"Purchased":"Since"} ${dateLabel(s.started)}</small>
+      <div class="work-copy"><strong>${h(s.name)}</strong> ${badge(s)}
+      <small>${frequencyLabel(s.billing)} · Qty ${s.units/1000} · ${s.invoiceId?"Paid":purchases?"Purchased":"Since"} ${dateLabel(s.started)}${s.invoiceId?" · Invoice "+h(s.invoiceNumber):""}</small>
       ${s.details?"<p>"+h(s.details)+"</p>":""}</div><strong class="work-price">${servicePrice(ctx,s)}</strong>${edit}</div>`;
     const taskRow=t=>{
       const meta=[t.serviceId?names.get(t.serviceId)||"Removed item":"",t.owner].filter(Boolean);
@@ -222,6 +241,15 @@ export function mountClientWork(context,client,panel){
       (open.map(taskRow).join("")||"<p>No open responsibilities.</p>")+
       archive("done","Completed",tasks.filter(t=>t.done),taskRow)+'</div>';
   }
+  panel.onchange=async e=>{
+    const control=e.target;
+    if(!control.matches(".fulfillment"))return;
+    const item=items.find(s=>s.id===control.closest("[data-record]").dataset.record);
+    if(!item||!isPurchase(item))return;
+    control.disabled=true;
+    try{await save(ctx,item,{fulfilled:control.value==="fulfilled"});}
+    catch(err){toast(err.message);draw();}
+  };
   panel.onclick=async e=>{
     const control=e.target.closest("[data-work]");
     if(!control)return;

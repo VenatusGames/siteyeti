@@ -206,6 +206,8 @@ header{margin-bottom:28px}
 .work-totals b{color:#095994;font:560 20px/1.2 Fredoka,sans-serif}
 .work-copy{flex:1 1 200px;min-width:0}
 .work-copy .tag{margin-left:4px}
+.work-copy .fulfillment{cursor:pointer;padding:4px 6px;max-width:100%;border-color:currentColor}
+.paid-price{color:#13735f}
 .work-copy small{margin-top:3px}
 .work-copy p{white-space:pre-wrap;margin-top:4px}
 .work-price{text-align:right;font-variant-numeric:tabular-nums}

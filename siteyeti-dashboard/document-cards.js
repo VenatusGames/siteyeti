@@ -1,5 +1,5 @@
 import {amounts,frequencies} from "./amounts.js";
-import {priceMarkup,linePriceMarkup} from "./price-markup.js";
+import {priceMarkup,linePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 
 export function documentBanner(title,number,h){
   return '<div class="offer-banner"><div><h3>'+title+'</h3><span title="'+h(number)+'">'+h(number)+
@@ -53,7 +53,7 @@ export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
       <div class="invoice-party"><h4 title="${client}">${client}</h4><small>${count} ${count===1?"item":"items"}</small></div>
       <div class="offer-lines">${previewLines(i,billing.lines,money,h,2)}</div>
       <small class="billing-step">${state==="open"?label:renewalPrices}</small>
-      <div class="offer-bottom" title="${h(renewals)}"><small>${billing.cycles.length?"First bill":"Total"} · ${h(i.currency)}</small><strong>${priceMarkup(money,billing.total,billing.originalTotal)}</strong></div>
+      <div class="offer-bottom" title="${h(renewals)}"><small>${paid?"Total paid":billing.cycles.length?"First bill":"Total"} · ${h(i.currency)}</small><strong>${(paid?paidPriceMarkup:priceMarkup)(money,billing.total,billing.originalTotal)}</strong></div>
       <div class="invoice-actions">${open}${manage}</div>
     </article>`;
   });

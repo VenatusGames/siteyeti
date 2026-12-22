@@ -92,7 +92,7 @@ input[type=number]{appearance:textfield}
 .row output{font-weight:600;padding-top:5px;overflow-wrap:anywhere}
 .price-pair{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:.42em;max-width:100%;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .price-pair del{color:var(--muted);font-size:.82em;font-weight:400;text-decoration-thickness:1.5px}
-.price-pair ins,.free-price{color:#13735f;text-decoration:none}
+.price-pair ins,.free-price,.paid-price{color:#13735f;text-decoration:none}
 .totals>div:has(.price-pair){flex-wrap:wrap;gap:2px 8px;padding-block:5px}
 .totals output:has(.price-pair){margin-left:auto;text-align:right}
 .total .price-pair{font-size:.87em}

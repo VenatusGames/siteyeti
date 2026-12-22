@@ -11,6 +11,39 @@ import {filterNotes} from "./planning.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount} from "./unread.js";
 import {profileItems,serviceFromProduct} from "./client-work.js";
+import {paidLineAmounts,paidItems} from "./invoice-work.js";
+
+test("paid invoice lines reconcile to the discounted payment across both profile tabs",()=>{
+  const invoice={number:"INV-8",currency:"USD",tax:10,discount:{type:"fixed",value:5},items:[
+    {name:"Hosting",description:"Backups",qty:"2",rate:"50",billing:"monthly",discount:{type:"percent",value:20}},
+    {name:"Brand",qty:"1.25",rate:"20",billing:"once",discount:{type:"fixed",value:5}},
+    {name:"Bonus",qty:1,rate:99,free:true},
+    {name:"",qty:1,rate:""}
+  ]};
+  const rows=paidItems("abc",invoice,"2026-07-02").filter(Boolean);
+  assert.deepEqual(rows.map(x=>x.paidCents),[8360,2090,0]);
+  assert.equal(rows[0].units,2000);
+  assert.equal(rows[1].units,1250);
+  assert.equal(rows[0].details,"Backups");
+  assert.equal(rows[2].billing,"once");
+  assert.equal(rows[0].invoiceId,"abc");
+  assert.equal(rows[0].started,"2026-07-02");
+  const total=tab=>profileItems(rows,tab).totals[0].cents;
+  assert.equal(total("services"),8360);
+  assert.equal(total("purchases"),2090);
+  rows[1].fulfilled=true;
+  assert.equal(total("services")+total("purchases"),amounts(invoice).total);
+});
+
+test("shared discounts handle spare cents, fully discounted lines and zero invoices",()=>{
+  const items=["once","quarterly","annual"].map(billing=>({billing,rate:1,qty:1,name:"Sample"}));
+  assert.deepEqual(paidLineAmounts({items,discount:{type:"fixed",value:0.01}}),[100,100,99]);
+  assert.deepEqual(paidLineAmounts({items,discount:{type:"percent",value:100}}),[0,0,0]);
+  assert.deepEqual(paidLineAmounts({items:items.map(x=>({...x,free:true}))}),[0,0,0]);
+  const rows=paidItems("test",{number:"1",items,currency:"USD",discount:{type:"percent",value:100}},"2026-03-01");
+  assert.equal(profileItems(rows,"purchases").totals[0].cents,0);
+  assert.deepEqual(profileItems(rows,"services").totals.map(x=>x.cents),[0,0]);
+});
 
 test("client services snapshot product terms and total active charges by currency and period",()=>{
   const product={id:"hosting",name:"Hosting",description:"Managed",units:1500,cents:1299,free:false,currency:"USD",billing:"monthly"};
@@ -325,6 +358,10 @@ test("discount displays compare like-for-like prices after selections and tax",(
   assert.match(proposalList(ctx,[proposal],true),selectedTotal);
   for(const client of [false,true]){
     const html=invoiceCards(ctx,[{invoice,state:"open"}],client);
+    const paid=invoiceCards(ctx,[{invoice,state:"paid"}],client);
+    assert.match(paid,/Total paid · USD/);
+    assert.match(paid,/<span class="paid-price">\$357\.50<\/span>/);
+    assert.doesNotMatch(paid,/\$385\.00/);
     assert.match(html,/<del [^>]*>\$385\.00<\/del> <ins [^>]*>\$357\.50<\/ins>/);
     assert.match(html,/<del [^>]*>\$100\.00<\/del> <ins [^>]*>\$80\.00\/mo<\/ins>/);
   }

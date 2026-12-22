@@ -13,6 +13,7 @@ import {ranges,revenueReport,revenuePage,overviewMetrics,bindMonthlyChart} from 
 import {mountPlanning,mountClientNotes} from "./planning.js";
 import {mountDemos} from "./demos.js";
 import {mountClientWork} from "./client-work.js";
+import {syncInvoiceItems} from "./invoice-work.js";
 import {billingPreview,billingPage} from "./billing.js";
 import {createListSearch} from "./list-search.js";
 import {probeSite,siteStatus} from "./site-health.js";
@@ -779,6 +780,7 @@ async function changeInvoice(id,revision,changes){
   return runTransaction(db,async tx=>{
     const snap=await tx.get(ref);
     if((snap.data()?.revision||0)!==revision) throw Error("Another team member changed this invoice. Close and reopen it before saving.");
+    await syncInvoiceItems(tx,{db,id,uid:user.uid,today},snap.data(),changes);
     if(!changes){tx.delete(ref);return;}
     const patch={...changes,revision:revision+1,...stamp()};
     if(snap.exists())tx.update(ref,patch);
@@ -938,10 +940,16 @@ document.addEventListener("click",async e=>{
         await changeInvoice(id,invoice.revision,{state:"open"});
     }
     if(action==="withdraw-invoice")await withdrawInvoice(invoice);
-    if(action==="pay" && invoiceProgress(invoice,false).ready && confirm("Record the full payment today?"))await changeInvoice(id,invoice.revision,{state:"paid",paidAt:serverTimestamp()});
-    if(action==="reopen" && confirm("Undo this payment and reopen the invoice?"))await changeInvoice(id,invoice.revision,{state:"open",paidAt:null});
+    if(action==="pay" && invoiceProgress(invoice,false).ready){
+      const client=data.clients.find(c=>c.id===invoice.clientId);
+      const amount=price(amounts(invoice.invoice).total,invoice.invoice.currency);
+      const message=client?"This adds the items to "+client.name+"’s Services and Purchases.":"No client profile is linked. Only the payment will be recorded.";
+      if(confirm("Record "+amount+" paid today? "+message))
+        await changeInvoice(id,invoice.revision,{state:"paid",paidAt:serverTimestamp()});
+    }
+    if(action==="reopen" && confirm("Undo this payment and reopen the invoice? This removes the profile items added by this payment, including their fulfillment status. Responsibilities stay on the profile."))await changeInvoice(id,invoice.revision,{state:"open",paidAt:null});
     if(action==="delete" && await confirmRemoval("invoice",[invoice.invoice.number,invoice.invoice.client].filter(Boolean).join(" · "),
-      "This removes the invoice and its signatures from both dashboards."+(invoice.state==="paid"?" It also removes the payment from revenue.":"")+" Any linked proposal will remain.")){
+      "This removes the invoice and its signatures from both dashboards."+(invoice.state==="paid"?" It also removes the payment from revenue and the profile items created by this payment.":"")+" Any linked proposal will remain.")){
       await changeInvoice(id,invoice.revision,null);
       toast("Invoice deleted");
     }

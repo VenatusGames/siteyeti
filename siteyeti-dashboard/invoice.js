@@ -1,5 +1,5 @@
 import {amounts,savings,billingOptions,frequencies} from "./amounts.js";
-import {priceMarkup,linePriceMarkup} from "./price-markup.js";
+import {priceMarkup,linePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 "use strict";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -106,7 +106,7 @@ function calculate() {
   discountButton($("#invoiceDiscount"),current.discount,discount);
   $("#discountAmount").textContent = discount ? "−" + format(discount) : "";
   $("#taxAmount").textContent = format(tax);
-  $("#total").innerHTML = priceMarkup(format,total,originalTotal);
+  $("#total").innerHTML = (signing?.state==="paid"?paidPriceMarkup:priceMarkup)(format,total,originalTotal);
   // The amount column changes width when the first or last line discount changes.
   if(hadDiscountedLines!==lines.some(line=>line.original>line.net))fitAll();
   $('[data-field="due"]').min = current.issue;
@@ -394,7 +394,9 @@ function valid() {
 }
 let signing=window.editor.signing;
 window.editor.refresh=info=>{
+  const changed=signing?.state!==info.state;
   signing=info;
+  if(changed)calculate();
   showSignatures();
 };
 function showSignatures() {
