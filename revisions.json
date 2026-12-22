@@ -4,7 +4,7 @@
     "subject": "Route siteYeti inquiries to the verified inbox and allow time for delivery confirmation"
   },
   "dev": {
-    "sha": "3a65f82c67b9c574a6ac8e917a21f96ae8def01a",
-    "subject": "client stuff"
+    "sha": "0e70c4dff8885bbf7c261e3e1a17936f7eba9aff",
+    "subject": "email notifications"
   }
 }
