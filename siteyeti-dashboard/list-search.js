@@ -4,6 +4,7 @@ const lists={
   Sites:["sites",".site-card","Search sites, domains or clients"],
   Proposals:["proposals",".proposal-card, .offer-tile","Search proposals, clients or services"],
   Contracts:["proposals",".contract-tile","Search contracts, proposals or services"],
+  "Signed Documents":["proposals",".contract-tile","Search signed documents"],
   Invoices:["invoices",".invoice-tile","Search invoices, clients or services"],
   Clients:["clients",".profile-card","Search clients, contacts or sites"],
   Messages:["rooms","[data-chat]","Search conversations by client or email"],
@@ -30,10 +31,10 @@ export function searchIndex(section,data,portal=false){
     if(section==="Clients")fields=[clients.get(row.id),...(sitesByClient.get(row.id)||[])];
     if(section==="Messages")fields=[owner,row.email,row.archivedName];
     if(section==="Billing")fields=[owner,row.name,row.description,row.cycle,row.currency];
-    if(section==="Invoices"||section==="Proposals"||section==="Contracts"){
+    if(section==="Invoices"||section==="Proposals"||section==="Contracts"||section==="Signed Documents"){
       const proposal=section!=="Invoices";
       let doc=proposal?JSON.parse(row.snapshot):row.invoice;
-      if((portal||section==="Contracts")&&proposal&&["accepted","converted"].includes(row.state))doc=selected(doc,row.choices);
+      if((portal||section==="Contracts"||section==="Signed Documents")&&proposal&&["accepted","converted"].includes(row.state))doc=selected(doc,row.choices);
       const status=proposal?proposalStatus(row):row.state==="open"?"Unpaid":row.state;
       fields=[owner,doc.client,doc.email,doc.number,doc.proposalNumber,doc.currency,status,row.contract?.title,
         ...doc.items.flatMap(item=>[item.name,item.description])];

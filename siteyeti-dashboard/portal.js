@@ -6,7 +6,14 @@ import {documentBanner,previewLines} from "./document-cards.js";
 import {signedCards} from "./signed-contracts.js";
 import {selected,needsSignature,needsContract,proposalBadges,proposalStatus} from "./proposals.js";
 
-export const portalSections=["Overview","Sites","Site Portal","Analytics","Proposals","Contracts","Invoices","Billing","Messages","Settings"];
+export const portalSections=["Overview","Sites","Site Portal","Analytics","Documents","Billing","Messages","Settings"];
+export const documentTabs=["Proposals","Contracts","Invoices","Signed Documents"];
+export function clientDestination(path){
+  // The original /contracts link opened the archive of completed agreements.
+  if(path==="contracts")return "Signed Documents";
+  const slug=path?.replace(/^documents\//,"");
+  return [...portalSections,...documentTabs].find(name=>name.toLowerCase().replaceAll(" ","-")===slug)||"Overview";
+}
 export function clientPortals({clients,sites}){
   const client=clients[0];
   if(!client?.active)return [];
@@ -40,6 +47,21 @@ function proposals({escapeText:h,arrowOut,price},list){
     </a>`;
   });
   return '<div class="offer-grid">'+cards.join("")+'</div>';
+}
+
+function pendingContracts({data,escapeText:h,arrowOut},clientId){
+  const pending=data.proposals.filter(p=>p.clientId===clientId&&p.active&&p.contract&&["sent","accepted"].includes(p.state));
+  if(!pending.length)return '<p class="contract-empty">No contracts awaiting signatures. Completed agreements are in Signed Documents.</p>';
+  return '<div class="offer-grid">'+pending.map(p=>{
+    const offer=JSON.parse(p.snapshot);
+    const status=needsSignature(p)?"Approve proposal first":needsContract(p)?"Your signature needed":"Awaiting VGDev LLC";
+    const action=needsContract(p)?"Sign contract":needsSignature(p)?"Review contract":"View contract";
+    return '<a class="offer-tile contract-tile" data-record="'+h(p.id)+'" href="#proposal/'+encodeURIComponent(p.id)+'/contract">'+
+      documentBanner("Contract",offer.number,h)+
+      '<div class="offer-meta"><span class="tag signature-pending">'+status+'</span></div>'+
+      '<div class="contract-excerpt"><h4>'+h(p.contract.title)+'</h4><p>'+h(p.contract.body.slice(0,230).replace(/\s+/g," "))+'</p></div>'+
+      '<div class="offer-bottom"><span class="offer-action">'+action+arrowOut+'</span></div></a>';
+  }).join("")+'</div>';
 }
 
 function analytics({data,escapeText:h,arrowOut},id){
@@ -88,7 +110,8 @@ export function portalPage(ctx,section,selectedSite){
   }
   if(section==="Sites")return data.sites.length?projects(data.sites):panel("Sites & tools",projects([]));
   if(section==="Analytics")return analytics(ctx,selectedSite);
-  if(section==="Contracts")return '<section class="offer-group"><h2>Signed contracts</h2>'+signedCards(ctx,client.id,true)+'</section>';
+  if(section==="Contracts")return '<section class="offer-group"><h2>Pending contracts</h2>'+pendingContracts(ctx,client.id)+'</section>';
+  if(section==="Signed Documents")return '<section class="offer-group"><h2>Signed proposals &amp; contracts</h2>'+signedCards(ctx,client.id,true)+'</section>';
   if(section==="Messages")return '<section class="panel support"><h2>Message siteYeti</h2><p>Chat directly with the team managing your sites.</p>'+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
   const pending=data.proposals.filter(p=>needsSignature(p)||needsContract(p));

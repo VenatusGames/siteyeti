@@ -5,7 +5,7 @@ import {trackUnread,observeThread} from "./unread.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
-import {portalSections,portalPage,clientPortals,clientSections} from "./portal.js";
+import {portalSections,portalPage,clientPortals,clientSections,documentTabs,clientDestination} from "./portal.js";
 import {contractLibrary,editTemplate,templates,terms,previewTemplate} from "./contracts.js";
 import {allSigned,signedFor,signedArchive,bindArchive,showContract,contractDocument} from "./signed-contracts.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
@@ -24,7 +24,7 @@ import {emailPage,resetEmail,recipientFromClient} from "./email.js";
 import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
 import {clientAvatar} from "./client-picture.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
-import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal,needsStudio} from "./proposals.js";
+import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal,needsStudio,needsContract} from "./proposals.js";
 
 const $=s=>document.querySelector(s);
 const listSearch=createListSearch();
@@ -32,7 +32,8 @@ const editorVersion=new URL(document.currentScript.src).searchParams.get("v");
 const editorQuery=editorVersion?"?v="+encodeURIComponent(editorVersion):"";
 const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const invite=location.hash.match(/^#chat\/([A-Za-z0-9]{20})$/)?.[1];
-const review=location.hash.match(/^#proposal\/([a-f0-9-]{36})$/)?.[1];
+const reviewRoute=location.hash.match(/^#proposal\/([a-f0-9-]{36})(?:\/(contract))?$/);
+const review=reviewRoute?.[1];
 window.addEventListener("hashchange",()=>location.reload());
 const paths={
  Overview:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
@@ -41,10 +42,7 @@ const paths={
  Sites:"M3 4h18v16H3zM3 9h18M7 6.5h1M11 6.5h1",
  Demos:"M2 4h20v14H2zM8 21h8M12 18v3M10 8l5 3-5 3z",
  "Site Portal":"M3 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M9.5 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M19 7v6M16 10h6",
- Proposals:"M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5",
  Documents:"M8 3h8l5 5v10H8zM16 3v5h5M3 7v15h13M11 11h7m-7 3h5",
- Contracts:"M12 21H4V3h14v6M8 8h6M8 12h3M13 17l7-7 3 3-7 7-4 1z",
- Invoices:"M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6",
  Billing:"M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20M6 15h4",
  Products:"M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
  Revenue:"M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 12h.5M18 12h-.5",
@@ -53,7 +51,7 @@ const paths={
  Settings:"M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z",
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
-const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal","Contracts","Invoices","Proposals"].includes(name));
+const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",unread,selectedSite="",stopPlanning,stopDemos,siteDirectory,clientPanels;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
@@ -65,10 +63,14 @@ const expenseContext=()=>({...context(),money,metric,filters});
 data.clients=[];
 data.emailTemplates=[];
 data.contractTemplates=[];
-const documentTabs=["Proposals","Contracts","Signed Documents","Invoices"];
 let documentTab="Proposals";
-const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|invoices|proposals|contracts|sites|settings))?$/);
+const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|invoices|proposals|contracts|sites|settings|documents(?:\/(?:proposals|contracts|invoices|signed-documents))?))?$/);
 const portal=portalRoute?.[1];
+function selectSection(target){
+  const isTab=documentTabs.includes(target);
+  section=isTab?"Documents":target;
+  documentTab=isTab?target:"Proposals";
+}
 let proposalId=null,clientId=null,notifications=null;
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
@@ -350,7 +352,7 @@ async function authorize(account){
     document.body.classList.add("portal");
     document.title="siteYeti · Client Portal";
     $("#who").textContent=password?"@"+permit.data().username:user.email;
-    section=portalSections.find(name=>name.toLowerCase()===portalRoute[2])||"Overview";
+    selectSection(clientDestination(portalRoute[2]));
     clientId=roomId=portal;
     unread.sync([portal]);
     data.clients=[{...permit.data(),id:portal}];
@@ -366,7 +368,7 @@ async function authorize(account){
     return;
   }
   if(review){
-    subscriptions.push(watchProposal(context()));
+    subscriptions.push(watchProposal(context(),reviewRoute[2]==="contract"));
     return;
   }
   if(invite){
@@ -534,16 +536,22 @@ function render(){
   const create=btn("+ New invoice","create","","primary");
   $("#actions").innerHTML="";
   const tabs=$("#document-tabs");
-  const documents=section==="Documents"&&!portal;
+  const documents=section==="Documents";
   if(documents&&proposalId&&!data.proposals.some(p=>p.id===proposalId))proposalId=null;
   tabs.hidden=!documents||!!proposalId;
+  const waiting=documents?data.proposals.filter(portal?needsContract:needsStudio):[];
+  if(!tabs.hidden){
+    tabs.innerHTML=documentTabs.map(name=>
+      '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(documentTab===name)+'">'+name+
+      (name==="Contracts"&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("");
+  }
   let html="";
   if(section==="Billing"){
     billingPage({...context(),currencies,money,listSearch},billing,!!portal,$("#content"),$("#actions"));
     return;
   }
   const list=documents?documentTab:section;
-  const searchable=section==="Sites"||list==="Invoices"||section==="Contracts"||
+  const searchable=section==="Sites"||list==="Invoices"||(portal&&(list==="Contracts"||list==="Signed Documents"))||
     (list==="Proposals"&&!proposalId)||
     (!portal&&((section==="Clients"&&!clientId)||(section==="Messages"&&!roomId)));
   if(!searchable)listSearch.hide();
@@ -568,7 +576,7 @@ function render(){
   }
   if(portal){
     if(section==="Overview")$("#title").textContent="Client Portal";
-    html=portalPage({...context(),sites,notifications},section,selectedSite);
+    html=portalPage({...context(),sites,notifications},list,selectedSite);
   }else if(section==="Revenue"||section==="Overview"){
     $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):
       section==="Revenue"&&!expenseError?btn("+ Add expense","expense-new","","primary"):"");
@@ -596,11 +604,7 @@ function render(){
     return;
   }else if(documents){
     const selected=data.proposals.find(p=>p.id===proposalId);
-    const waiting=data.proposals.filter(needsStudio);
     if(selected)$("#title").textContent="Proposal preview";
-    tabs.innerHTML=documentTabs.map(name=>
-      '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(documentTab===name)+'">'+name+
-      (name==="Contracts"&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("");
     $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):
       documentTab==="Invoices"?create:documentTab==="Contracts"?btn("+ New template","contract-new","","primary"):
       documentTab==="Proposals"?btn("+ New proposal","proposal-new","","primary"):"";
@@ -921,6 +925,11 @@ document.addEventListener("click",async e=>{
   const invoice=data.invoices.find(x=>x.id===id);
   button.disabled=true;
   try{
+    if(action==="contract-tab"&&section==="Documents"&&documentTabs.includes(id)){
+      documentTab=id;
+      render();
+      return;
+    }
     if(action==="signed-view"||action==="signed-download"){
       const lookup=()=>visibleContracts().find(p=>p.id===id);
       const record=lookup();
@@ -956,9 +965,9 @@ document.addEventListener("click",async e=>{
         render();window.scrollTo(0,0);
       }
       if(action==="edit"&&invoice)edit(invoice);
-      if(action==="portal-nav"&&portalSections.includes(id)){
+      if(action==="portal-nav"&&(portalSections.includes(id)||documentTabs.includes(id))){
         if(id===section&&id==="Site Portal")return;
-        section=id;
+        selectSection(id);
         selectedSite=button.dataset.site||"";
         render();window.scrollTo(0,0);
       }
@@ -966,12 +975,10 @@ document.addEventListener("click",async e=>{
     }
     if(action==="nav"&&(adminSections.includes(id)||documentTabs.includes(id))){
       roomId=proposalId=clientId=null;
-      section=documentTabs.includes(id)?"Documents":id;
-      documentTab=documentTabs.includes(id)?id:"Proposals";
+      selectSection(id);
       financeTab="Revenue";
       render();
     }
-    if(action==="contract-tab"&&documentTabs.includes(id)){documentTab=id;render();return;}
     if(["contract-new","contract-preview","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
     if(action==="billing-client"){
       section="Billing";

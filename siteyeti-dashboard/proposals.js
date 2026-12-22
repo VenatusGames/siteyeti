@@ -330,7 +330,7 @@ function summary({price,escapeText:h},offer,label){
     (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.cycles.length?"First bill":label,a.total,a.originalTotal,"bill-total")+
     (a.cycles.length?a.cycles.map(c=>row(c.label+" thereafter",c.renewal,c.originalRenewal)).join("")+'<small>Item discounts repeat. Proposal discounts apply to the first bill only.</small>':"");
 }
-export function watchProposal(ctx){
+export function watchProposal(ctx,openContract=false){
   const {db,review,blocked,toast}=ctx;
   const ref=reference(db,review);
   const content=document.querySelector("#content");
@@ -348,8 +348,10 @@ export function watchProposal(ctx){
       toast("Contract updated. Review the new terms and confirm your choices again.");
     reviewedRevision=p.revision;
     clientId=p.clientId;
+    const back=openContract?(p.studioContractSignature?"signed-documents":"contracts"):"proposals";
     content.innerHTML=proposalPage(ctx,{...p,id:review})+
-      '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'">Back to Client Portal</a>';
+      '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'/documents/'+back+'">Back to Client Portal</a>';
+    if(openContract||needsContract(p))content.querySelector(".agreement")?.scrollIntoView({block:"start"});
     const print=content.querySelector("#print-contract");
     if(print)print.onclick=()=>window.print();
     const jump=content.querySelector("#go-agreement");
@@ -362,7 +364,6 @@ export function watchProposal(ctx){
       bindContract(form,async mark=>{
         await updateDoc(ref,{clientContractSignature:{...mark,uid:ctx.uid,signedAt:serverTimestamp()},...stamp(p.revision)});
       });
-      content.querySelector(".agreement").scrollIntoView({block:"start"});
     }
     if(!needsSignature(p))return;
     const offer=JSON.parse(p.snapshot);
