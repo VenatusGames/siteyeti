@@ -1,7 +1,7 @@
 import {initializeApp} from "firebase/app";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
 import {getFirestore,doc,collection,addDoc,deleteDoc,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,limit,connectFirestoreEmulator} from "firebase/firestore";
-import {loginWithUsername} from "./credentials.js";
+import {loginWithUsername,loginError} from "./credentials.js";
 import {portalSections,portalPage} from "./portal.js";
 import {amounts} from "./amounts.js";
 import {probeSite,siteStatus} from "./site-health.js";
@@ -68,6 +68,8 @@ function reset(){
   replyName=selectedSite="";
   $("#admin-name").hidden=true;
   $("#password-login").reset();
+  $("#password-login [name=password]").type="password";
+  $("#login-error").textContent="";
   document.body.classList.remove("portal");
   $(".document-editor")?.remove();
   siteChecks.clear();
@@ -133,18 +135,33 @@ async function start(){
     connectFirestoreEmulator(db,"127.0.0.1",8787);
   }
   await setPersistence(auth,browserSessionPersistence);
+  $("#show-password").onchange=e=>{
+    $("#password-login [name=password]").type=e.target.checked?"text":"password";
+  };
   $("#password-login").onsubmit=async event=>{
     event.preventDefault();
     const form=event.currentTarget;
+    if(form.querySelector("button").disabled)return;
+    const {username,password}=form.elements;
+    $("#login-error").textContent="";
     denied=false;
     gate("Checking your login…");
-    try{await loginWithUsername(db,auth,form.elements.username.value,form.elements.password.value);}
-    catch{gate("Could not sign in. Check your username and password or contact siteYeti.",true);}
-    finally{form.elements.password.value="";}
+    const secret=password.value;
+    try{await loginWithUsername(db,auth,username.value,secret);}
+    catch(error){
+      gate("Sign in to your workspace or client portal.",true);
+      $("#login-error").textContent=loginError(error,secret);
+      (error.code==="username-format"?username:password).focus();
+    }finally{
+      password.value="";
+      password.type="password";
+      $("#show-password").checked=false;
+    }
   };
   const provider=new GoogleAuthProvider();
   provider.setCustomParameters({prompt:"select_account"});
   $("#login").onclick=async()=>{
+    $("#login-error").textContent="";
     denied=false;
     gate("Waiting for Google…");
     try{await signInWithPopup(auth,provider);}

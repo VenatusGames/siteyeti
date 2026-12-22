@@ -154,9 +154,10 @@ function credentialForm(ctx,c){
   const h=ctx.escapeText;
   const box=form(c.username?"Manage client login":"Set client login",
     '<p>Set a login for '+h(c.name)+'. Share the credentials privately. Passwords cannot be viewed after saving.</p>'+
-    '<label>Username<input name="username" required minlength="3" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="'+h(c.username)+'"></label>'+
+    '<label>Username<input name="username" required minlength="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+h(c.username)+'"></label>'+
     '<label>New password<input name="password" type="password" required minlength="12" maxlength="128" placeholder="At least 12 characters" autocomplete="new-password"></label>'+
     '<label>Confirm password<input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>'+
+    '<label class="inline"><input class="show-new" type="checkbox">Show passwords</label>'+
     '<label class="inline"><input type="checkbox" name="active" '+(c.active||(!c.username&&!c.email)?"checked":"")+'>Enable portal access</label>'+
     (c.email?'<p>When enabled, '+h(c.email)+' can also sign in with Google.</p>':"")+
     (c.username?'<button type="button" class="link danger remove-login">Remove username login</button>':""),
@@ -164,6 +165,9 @@ function credentialForm(ctx,c){
       if(c.username&&!confirm("Replace this login? Previous username sessions will lose access."))throw Error("Login unchanged.");
       await changeCredentials(ctx,c,fields);
     });
+  box.querySelector(".show-new").onchange=e=>{
+    for(const field of box.querySelectorAll("[autocomplete=new-password]"))field.type=e.target.checked?"text":"password";
+  };
   if(c.username)box.querySelector(".remove-login").onclick=async()=>{
     if(!confirm("Remove username access for "+c.name+"?"+(c.active&&c.email?" Google access will remain enabled.":"")))return;
     try{await changeCredentials(ctx,c,null);box.close();}

@@ -29,8 +29,10 @@
   <details class="password-entry">
     <summary>Sign in with a client username</summary>
     <form id="password-login">
-      <label>Username<input name="username" autocomplete="username" required maxlength="40" autocapitalize="none" spellcheck="false"></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <label>Username<input name="username" autocomplete="username" required autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label class="reveal"><input type="checkbox" id="show-password">Show password</label>
+      <p id="login-error" role="alert"></p>
       <button class="primary" disabled>Sign in to client portal</button>
     </form>
   </details>

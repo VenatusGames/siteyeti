@@ -3,6 +3,18 @@ import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import {portalPage,portalSections} from "./portal.js";
+import {loginError} from "./credentials.js";
+
+test("login help distinguishes service failures without exposing credentials or account existence",()=>{
+  const message=code=>loginError({code,message:"private detail"},"sample");
+  assert.equal(message("auth/user-not-found"),message("auth/wrong-password"));
+  assert.equal(message("auth/invalid-credential"),message("auth/wrong-password"));
+  assert.match(message("auth/too-many-requests"),/wait/);
+  assert.match(message("unavailable"),/connection/);
+  assert.match(message("permission-denied"),/permission-denied/);
+  assert.match(loginError({code:"auth/invalid-credential"},"sample "),/space/);
+  assert.doesNotMatch(message("private detail"),/private detail/);
+});
 
 test("client dashboard separates review, history and empty analytics by site",()=>{
   const snapshot=JSON.stringify({number:"P-1",items:[{name:"Hosting"}]});
