@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { previewBranches } from './pages-routes.mjs';
 
 const branch = process.env.GITHUB_REF_NAME;
 const repository = process.env.GITHUB_REPOSITORY;
@@ -8,6 +8,10 @@ const snapshot = 'snapshot';
 const stateRef = 'refs/tags/siteyeti-pages-state';
 const site = 'snapshot/site';
 const build = 'current/dist';
+
+if (branch !== 'main' && !previewBranches.includes(branch)) {
+  throw new Error(`No Pages deployment path for branch ${branch}.`);
+}
 
 const git = (...args) => execFileSync('git', ['-C', snapshot, ...args], { encoding: 'utf8' }).trim();
 
@@ -47,31 +51,38 @@ if (lastSnapshot) {
   execFileSync('tar', ['-xf', 'snapshot/previous.tar', '-C', 'previous'], { stdio: 'inherit' });
   unlinkSync('snapshot/previous.tar');
   revisions = JSON.parse(readFileSync('previous/revisions.json', 'utf8'));
-} else if (branch === 'dev') {
-  throw new Error('Deploy main successfully before the first dev deployment.');
+} else if (branch !== 'main') {
+  throw new Error(`Deploy main successfully before the first ${branch} deployment.`);
 } else {
   console.log('No successful snapshot found. Preparing the first production deployment.');
 }
 
 if (branch === 'main') {
   console.log('Replacing the production site at /.');
-  if (existsSync(`${build}/dev`)) {
-    throw new Error('The production build uses /dev/, which is reserved for the preview.');
+  for (const preview of previewBranches) {
+    if (existsSync(`${build}/${preview}`)) {
+      throw new Error(`The production build uses /${preview}/, which is reserved for the ${preview} branch.`);
+    }
   }
   cpSync(build, site, { recursive: true });
-  if (revisions.dev) {
-    console.log(`Keeping /dev/ from commit ${revisions.dev.sha}.`);
-    cpSync('previous/site/dev', `${site}/dev`, { recursive: true });
+  for (const preview of previewBranches) {
+    if (!revisions[preview]) continue;
+    console.log(`Keeping /${preview}/ from commit ${revisions[preview].sha}.`);
+    cpSync(`previous/site/${preview}`, `${site}/${preview}`, { recursive: true });
   }
 } else {
-  console.log('Replacing the preview at /dev/.');
-  console.log(`Keeping / from commit ${revisions.main.sha}.`);
-  const previousPreview = resolve('previous/site/dev');
-  cpSync('previous/site', site, {
-    recursive: true,
-    filter: (source) => resolve(source) !== previousPreview,
-  });
-  cpSync(build, `${site}/dev`, { recursive: true });
+  console.log(`Replacing the preview at /${branch}/.`);
+  for (const [publishedBranch, revision] of Object.entries(revisions)) {
+    if (publishedBranch === branch) continue;
+    const route = publishedBranch === 'main' ? '/' : `/${publishedBranch}/`;
+    console.log(`Keeping ${route} from commit ${revision.sha}.`);
+  }
+  mkdirSync(site);
+  for (const entry of readdirSync('previous/site')) {
+    if (entry === branch) continue;
+    cpSync(`previous/site/${entry}`, `${site}/${entry}`, { recursive: true });
+  }
+  cpSync(build, `${site}/${branch}`, { recursive: true });
 }
 
 revisions[branch] = {

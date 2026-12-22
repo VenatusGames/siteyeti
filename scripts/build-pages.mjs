@@ -5,6 +5,7 @@ import { posix } from 'node:path';
 const source = new URL('../', import.meta.url);
 const output = new URL('dist/', source);
 const assetUrls = new Map();
+const pageUrl = process.env.GITHUB_REF_NAME === 'demo' ? 'https://siteyeti.dev/demo/' : 'https://siteyeti.dev/';
 
 function writeOutput(path, contents) {
   const destination = new URL(path, output);
@@ -33,6 +34,12 @@ const stylesheet = readFileSync(new URL('style.css', source), 'utf8').replace(
 versionAsset('style.css', stylesheet);
 
 const html = readFileSync(new URL('index.html', source), 'utf8').replace(
+  /(\scontent=["'])https:\/\/siteyeti\.dev\/(assets\/[\w./-]+)/g,
+  (_, prefix, path) => prefix + pageUrl + assetUrl(path),
+).replace(
+  /(<meta property="og:url" content=")https:\/\/siteyeti\.dev\/"/,
+  (_, prefix) => prefix + pageUrl + '"',
+).replace(
   /(\s(?:src|href)=)(["'])((?:assets\/[\w./-]+)|(?:[\w-]+\.(?:js|css)))\2/g,
   (_, attribute, quote, path) => attribute + quote + assetUrl(path) + quote,
 );
