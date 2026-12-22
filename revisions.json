@@ -4,11 +4,7 @@
     "subject": "atlas pest"
   },
   "dev": {
-    "sha": "15e1910365b64b42fa659179b170266f544ae756",
-    "subject": "client stuff"
-  },
-  "demo": {
-    "sha": "bb5443ca4b9133ab9678b65900e7337605661a29",
-    "subject": "Publish demo with a distinct Pages build revision"
+    "sha": "2c14dae557394dff1d0387cce4ac6377eb6b1ab9",
+    "subject": "imessage preview"
   }
 }
