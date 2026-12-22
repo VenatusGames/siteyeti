@@ -87,7 +87,11 @@ function setupDelivery(contactForm, consult = false) {
 
     const data = new FormData(contactForm);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    // A slow relay can still deliver the email. Keep the original request in flight.
+    const waiting = setTimeout(() => {
+      setStatus('Still waiting for confirmation. Please keep this page open.');
+    }, 8000);
+    const timeout = setTimeout(() => controller.abort(), 60000);
     sendButton.disabled = true;
     sendLabel.textContent = 'Sending…';
     contactForm.setAttribute('aria-busy','true');
@@ -109,8 +113,11 @@ function setupDelivery(contactForm, consult = false) {
       if ([...data].every(([key,value]) => current.get(key) === value)) contactForm.reset();
       setStatus(consult ? 'Request submitted. We’ll confirm a time by email.' : 'Thanks! Your message was submitted.');
     } catch {
-      setStatus('We couldn’t confirm delivery. Try again or email us directly.', true);
+      setStatus(controller.signal.aborted
+        ? 'Confirmation took too long. Your message may have gone through. We’ve kept your details here.'
+        : 'We couldn’t confirm delivery. Your details are still here. You can use the email link to send them directly.', true);
     } finally {
+      clearTimeout(waiting);
       clearTimeout(timeout);
       sendButton.disabled = false;
       sendLabel.textContent = label;

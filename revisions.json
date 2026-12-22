@@ -1,7 +1,7 @@
 {
   "main": {
-    "sha": "c5777c98e7751fd312d9a4cd546366e6e79c617a",
-    "subject": "mobile site fixes"
+    "sha": "d8d02b1808b6b2d40b63b012c9e0d87c7f9d18cd",
+    "subject": "Route siteYeti inquiries to the verified inbox and allow time for delivery confirmation"
   },
   "dev": {
     "sha": "ecaac8379d8a3272b33c95be812da9d5b8489f80",
