@@ -51,6 +51,15 @@ if (lastSnapshot) {
   execFileSync('tar', ['-xf', 'snapshot/previous.tar', '-C', 'previous'], { stdio: 'inherit' });
   unlinkSync('snapshot/previous.tar');
   revisions = JSON.parse(readFileSync('previous/revisions.json', 'utf8'));
+  // Older homepage builds retained preview metadata even when they omitted the
+  // entire directory. Keep validating every directory that actually shipped.
+  const published = readdirSync('previous/site');
+  for (const preview of previewBranches) {
+    if (revisions[preview] && !published.includes(preview)) {
+      console.warn(`Ignoring stale /${preview}/ revision because the published snapshot has no /${preview}/ directory.`);
+      delete revisions[preview];
+    }
+  }
 } else if (branch !== 'main') {
   throw new Error(`Deploy main successfully before the first ${branch} deployment.`);
 } else {

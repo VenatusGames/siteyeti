@@ -11,6 +11,7 @@ import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
 import {ranges,revenueReport,revenuePage,overviewMetrics,bindMonthlyChart} from "./revenue.js";
 import {mountPlanning,mountClientNotes} from "./planning.js";
+import {mountDemos} from "./demos.js";
 import {mountClientWork} from "./client-work.js";
 import {billingPreview,billingPage} from "./billing.js";
 import {createListSearch} from "./list-search.js";
@@ -34,6 +35,7 @@ const paths={
  Clients:"M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M16 4q7 3 0 7m2 4q4 1 4 6",
  Planning:"M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM3 7h5M3 12h5M3 17h5M11 8h5M11 12h5",
  Sites:"M3 4h18v16H3zM3 9h18M7 6.5h1M11 6.5h1",
+ Demos:"M2 4h20v14H2zM8 21h8M12 18v3M10 8l5 3-5 3z",
  "Site Portal":"M3 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M9.5 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M19 7v6M16 10h6",
  Proposals:"M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5",
  Invoices:"M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6",
@@ -47,7 +49,7 @@ const paths={
 };
 const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
-let replyName="",unread,selectedSite="",stopPlanning,siteDirectory,clientPanels;
+let replyName="",unread,selectedSite="",stopPlanning,stopDemos,siteDirectory,clientPanels;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
 let financeTab="Revenue",expenseError=false;
 let billing=billingPreview();
@@ -185,6 +187,8 @@ function reset(){
   listSearch.reset();
   stopPlanning?.();
   stopPlanning=null;
+  stopDemos?.();
+  stopDemos=null;
   resetEmail();
   billing=billingPreview();
   financeTab="Revenue";
@@ -485,6 +489,11 @@ function render(){
     stopPlanning();
     stopPlanning=null;
   }
+  if(stopDemos){
+    if(!portal&&section==="Demos")return;
+    stopDemos();
+    stopDemos=null;
+  }
   $(".document-editor")?.refreshInvoice?.();
   const draft=$("#compose textarea")?.value;
   const sameRoom=$("#compose")?.dataset.room===roomId;
@@ -557,6 +566,9 @@ function render(){
     }else html=finance();
     if(section==="Overview")html+='<section class="panel"><div class="split"><h2>Recent proposals</h2>'+btn("View all","nav","Proposals","link")+'</div>'+proposalList(context(),data.proposals.slice(0,3))+'</section>';
     if(section==="Overview")html+='<div class="'+(data.invoices.length>1?"offer-stack":"wide")+'"><section class="offer-group"><div class="split"><h2>Recent invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
+  }else if(section==="Demos"){
+    stopDemos=mountDemos(context(),$("#content"),$("#actions"));
+    return;
   }else if(section==="Planning"){
     stopPlanning=mountPlanning({...context(),editor:()=>replyName||user.email},$("#content"),$("#actions"));
     return;
