@@ -37,6 +37,7 @@ if(proposal){
     body.value=c.body;
   }
   choose(savedTerms||contracts[0]);
+  $("#previewContract").onclick=()=>window.editor.previewContract(contract,current);
   select.onchange=()=>{
     choose(select.value==="saved"?savedTerms:contracts.find(c=>c.templateId===select.value));
     persist();

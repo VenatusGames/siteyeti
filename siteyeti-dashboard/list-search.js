@@ -33,7 +33,7 @@ export function searchIndex(section,data,portal=false){
     if(section==="Invoices"||section==="Proposals"||section==="Contracts"){
       const proposal=section!=="Invoices";
       let doc=proposal?JSON.parse(row.snapshot):row.invoice;
-      if(portal&&proposal&&["accepted","converted"].includes(row.state))doc=selected(doc,row.choices);
+      if((portal||section==="Contracts")&&proposal&&["accepted","converted"].includes(row.state))doc=selected(doc,row.choices);
       const status=proposal?proposalStatus(row):row.state==="open"?"Unpaid":row.state;
       fields=[owner,doc.client,doc.email,doc.number,doc.proposalNumber,doc.currency,status,row.contract?.title,
         ...doc.items.flatMap(item=>[item.name,item.description])];

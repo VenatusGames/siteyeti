@@ -106,6 +106,9 @@ input[type=number]{appearance:textfield}
 .item-flags select{border:1px solid var(--line);padding:4px;color:var(--ink)}
 #contractPicker{margin:0 0 20px;padding:16px 20px;background:white;border:1px solid var(--line);border-radius:14px}
 #contractPicker label{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600}
+.contract-options{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.contract-options label{min-width:0;flex:1 1 320px}
+#previewContract{color:var(--blue)}
 #contractPicker :is(select,input,textarea){border:1px solid #bfd8eb;border-radius:9px;padding:9px 12px;max-width:100%;min-width:0;font:inherit;font-weight:400}
 #contractPicker summary{cursor:pointer;color:var(--blue);font-weight:600;margin-top:10px}
 #contractPicker p{color:var(--muted);margin:12px 0}

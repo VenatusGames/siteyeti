@@ -4,7 +4,7 @@ import {priceMarkup,linePriceMarkup} from "./price-markup.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {templates,terms} from "./contracts.js";
 import {signaturePad} from "./signature-pad.js";
-import {sheetHero,agreementParts} from "./document-cards.js";
+import {sheetHero,agreementSheet} from "./document-cards.js";
 
 const status={draft:"Draft",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
 const final=p=>p.state==="accepted"||p.state==="converted";
@@ -213,18 +213,13 @@ function contractSection(ctx,p,offer){
   const agreement=p.contract||(p.state==="draft"&&terms(templates(data)[0]));
   if(!agreement)return "";
   const status=p.studioContractSignature?"Fully signed":needsStudio(p)?"Awaiting VGDev LLC signature":needsContract(p)?"Awaiting client signature":p.state==="declined"?"Declined":"Sign after proposal approval";
-  const copy=agreementParts(agreement.body).map(part=>(part.heading?'<h3>'+h(part.heading)+'</h3>':"")+'<p>'+h(part.body)+'</p>').join("");
-  return '<article class="agreement proposal-sheet" aria-label="Contract for '+h(offer.number)+'">'+sheetHero("Contract",offer.number,h)+
-    '<div class="sheet-body"><div class="split"><span class="tag '+(p.studioContractSignature?"signature-signed":"open")+'">'+status+'</span>'+
-    (review?'<button id="print-contract" class="link" type="button">Print / PDF</button>':"")+'</div>'+
-    '<h2>'+h(agreement.title)+'</h2><p class="parties">VGDev LLC (siteYeti) &amp; '+h(offer.client)+' · Proposal '+h(offer.number)+'</p>'+
-    '<div class="agreement-copy">'+copy+'</div>'+
-    '<div class="agreement-marks">'+(p.clientContractSignature?signatureRecord(p,h,p.clientContractSignature,"Client contract signature"):"")+
+  const signing='<div class="agreement-marks">'+(p.clientContractSignature?signatureRecord(p,h,p.clientContractSignature,"Client contract signature"):"")+
     (p.studioContractSignature?signatureRecord(p,h,p.studioContractSignature,"VGDev LLC signature"):"")+
     '</div>'+(review&&p.state==="sent"?'<button id="go-proposal" type="button">Back to proposal</button>':"")+
     (review&&needsContract(p)?contractForm(false):"")+
-    (!review&&needsStudio(p)?btn("Countersign contract","proposal-sign-contract",p.id,"primary"):"")+
-    '<div class="sheet-foot"><img src="assets/yeti-face.svg" alt="">siteYeti <span>siteyeti.dev</span></div></div></article>';
+    (!review&&needsStudio(p)?btn("Countersign contract","proposal-sign-contract",p.id,"primary"):"");
+  return agreementSheet(h,agreement,{number:offer.number,client:offer.client,status,signing,signed:!!p.studioContractSignature,
+    tools:review?'<button id="print-contract" class="link" type="button">Print / PDF</button>':""});
 }
 function bindContract(form,submit){
   const find=s=>form.querySelector(s);

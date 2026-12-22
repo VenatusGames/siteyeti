@@ -147,7 +147,11 @@ Mark a priced item **Free** to show its original line amount crossed out beside 
 
 **Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. The linked contract starts on a separate page immediately after the proposal. Workspace actions and private review links stay off the printed page. Clients make selections in **Proposals → Review** or via their review link.
 
-After countersigning, find **Signed contracts** on the admin client profile or open **Contracts** in the Client Portal. Each card opens a read-only copy. **Download PDF** creates a file locally in the browser with the approved proposal first, then the saved contract terms and both signatures. The client sees only active proposals linked to their own profile. Revoking access hides the client copy, and deleting the original proposal removes the signed contract from both portals.
+In **Proposals → Contracts**, use **Preview** on a template card to see the branded agreement. The desktop editor previews changes while you type. Use **Preview** on smaller screens or **Preview contract** in Proposal Studio to see the formatted terms before saving.
+
+After countersigning, all completed agreements appear under **Proposals → Contracts → Signed contracts**, newest first. Search by client name, contact, email, contract title or proposal number. The search covers current profile details and names saved on the original proposals.
+
+You can also find **Signed contracts** on the admin client profile or open **Contracts** in the Client Portal. Each card opens a read-only copy. **Download PDF** creates a file locally in the browser with the approved proposal first, then the saved contract terms and both signatures. The client sees only active proposals linked to their own profile. Revoking access hides the client copy, and deleting the original proposal removes the signed contract from both portals.
 
 Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit and then share it again. **Reuse** opens a new draft with a new number and date. It copies all original items, their requirements, pricing, discounts, tax, currency and sender details. The client, billing address, notes, signatures and client decisions start blank. Check the item text before sharing with another client. Completed proposals keep their original decisions.
 

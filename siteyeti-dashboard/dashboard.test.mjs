@@ -12,9 +12,42 @@ import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount} from "./unread.js";
 import {profileItems,serviceFromProduct} from "./client-work.js";
 import {clientAvatar} from "./client-picture.js";
-import {templates,terms} from "./contracts.js";
+import {templates,terms,contractLibrary,templateSheet} from "./contracts.js";
 import {needsContract,needsStudio} from "./proposals.js";
-import {signedCards,contractDocument,signedFor} from "./signed-contracts.js";
+import {signedCards,contractDocument,signedFor,allSigned,signedArchive} from "./signed-contracts.js";
+
+test("template cards and unsaved previews use the branded agreement layout",()=>{
+  const h=value=>String(value).replaceAll("<","&lt;");
+  const template={id:"custom",title:"Hosting <draft>",body:"1. Scope\n<sample> copy\n\n2. Billing\nMonthly"};
+  const library=contractLibrary({data:{contractTemplates:[template]},btn:label=>label,escapeText:h},3);
+  assert.equal(library.match(/template-tile/g).length,2);
+  assert.match(library,/Signed contracts \(3\).*Default.*Custom.*2 sections.*Hosting &lt;draft>.*PreviewEditDuplicate/s);
+  const preview=templateSheet(h,template,{client:"Aspen",number:"P-10"});
+  assert.match(preview,/alpine.svg.*P-10.*siteyeti.svg.*Hosting &lt;draft>.*Aspen.*<h3>1. Scope<\/h3>.*&lt;sample> copy.*Client signature.*VGDev LLC signature/s);
+  assert.doesNotMatch(preview,/<sample>|Fully signed|Sign contract/);
+});
+
+test("admin archive includes all completed agreements and finds current and signed client identities",()=>{
+  const mark=day=>({name:"Signer",signedAt:{toDate:()=>new Date(2026,1,day)}});
+  const offer={number:"P-10",client:"Aspen",items:[{name:"Hosting"},{name:"Skipped"}]};
+  const first={id:"old",clientId:"one",active:false,state:"converted",snapshot:JSON.stringify(offer),choices:"AD",
+    contract:{title:"Agreement"},clientSignature:mark(1),clientContractSignature:mark(1),studioContractSignature:mark(2)};
+  const latest={...first,id:"new",active:true,clientId:"two",studioContractSignature:mark(5),
+    snapshot:JSON.stringify({...offer,client:"Spruce",number:"P-11"})};
+  const data={clients:[{id:"one",name:"Renamed Studio",email:"hello@example.com"}],
+    proposals:[first,{...first,id:"pending",state:"accepted"},latest]};
+  const records=allSigned(data);
+  assert.deepEqual(records.map(p=>p.id),["new","old"]);
+  const html=signedArchive({escapeText:String,btn:label=>label},records);
+  assert.match(html,/Spruce.*ViewDownload PDF.*Aspen.*Hosting/s);
+  assert.doesNotMatch(html,/Skipped|pending/);
+  const index=searchIndex("Contracts",{...data,proposals:records});
+  for(const term of ["aspen","REnamed studio","hello@example.com","P-10","Hosting"]){
+    assert(matchesQuery(term)(index.get("old")));
+  }
+  assert(!matchesQuery("Skipped")(index.get("old")));
+  assert.deepEqual(signedFor(data,null,true),[]);
+});
 
 test("signed contract cards isolate clients and use the agreed proposal and both signatures",()=>{
   const signedAt={toDate:()=>new Date("2026-12-23T00:00:00Z")};
@@ -51,6 +84,9 @@ test("contracts default to VGDev LLC and saved copies remain independent of the 
   const starter=templates({})[0];
   assert.equal(starter.id,"default");
   assert.match(starter.body,/VGDev LLC.*termination.*Limitation of liability.*disputes/s);
+  assert.match(starter.body,/All payments to VGDev LLC are final and non-refundable under any circumstances unless .*approved proposal.*applicable law requires a refund/);
+  assert.match(starter.body,/Section 3 applies regardless of which party ends the engagement/);
+  assert.doesNotMatch(starter.body,/will refund unused advances/);
   const custom={id:"default",title:"Support",body:"Initial terms",revision:1};
   const saved=terms(templates({contractTemplates:[custom]})[0]);
   custom.body="New terms";

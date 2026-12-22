@@ -1,6 +1,7 @@
 import {documentBanner,sheetHero,agreementParts} from "./document-cards.js";
 import {amounts,frequencyLabel} from "./amounts.js";
 import {selected} from "./proposals.js";
+import {matchesQuery,searchIndex} from "./list-search.js";
 
 const dateOf=sig=>sig?.signedAt?.toDate();
 const dateLabel=sig=>dateOf(sig).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
@@ -8,25 +9,68 @@ const timeLabel=sig=>dateOf(sig).toLocaleString("en-US",{dateStyle:"medium",time
 
 // Pending writes have no confirmed signature time yet. Revoking client access
 // keeps the staff copy available. No template or live client data enters the file.
-export function signedFor(data,clientId,portal){
-  if(!clientId)return [];
-  return data.proposals.filter(p=>p.clientId===clientId&&(!portal||p.active)&&p.state==="converted"&&
-    p.contract&&dateOf(p.clientSignature)&&dateOf(p.clientContractSignature)&&dateOf(p.studioContractSignature))
+export function allSigned(data){
+  return data.proposals.filter(p=>p.state==="converted"&&p.contract&&dateOf(p.clientSignature)&&
+    dateOf(p.clientContractSignature)&&dateOf(p.studioContractSignature))
     .sort((a,b)=>dateOf(b.studioContractSignature)-dateOf(a.studioContractSignature));
 }
 
-export function signedCards({data,escapeText:h,btn},clientId,portal=false){
-  const records=signedFor(data,clientId,portal);
+export function signedFor(data,clientId,portal){
+  if(!clientId)return [];
+  return allSigned(data).filter(p=>p.clientId===clientId&&(!portal||p.active));
+}
+
+export function signedCards(ctx,clientId,portal=false){
+  return contractGrid(ctx,signedFor(ctx.data,clientId,portal),false);
+}
+
+function contractGrid({escapeText:h,btn},records,showClient){
   if(!records.length)return '<p class="contract-empty">Contracts will appear here once both parties have signed.</p>';
   return '<div class="offer-grid">'+records.map(p=>{
     const offer=JSON.parse(p.snapshot);
     const title=h(p.contract.title);
-    return '<article class="offer-tile contract-tile" data-record="'+h(p.id)+'" aria-label="'+title+' · '+h(offer.number)+'">'+
+    const client=h(offer.client||"Unnamed client");
+    const scope=showClient?selected(offer,p.choices).items.map(item=>item.name).join(" · "):"";
+    const summary=showClient?'<h4 title="'+client+'">'+client+'</h4><p title="'+title+'">'+title+'</p><small>'+h(scope.slice(0,180))+'</small>':
+      '<h4 title="'+title+'">'+title+'</h4><p>'+h(p.contract.body.slice(0,230).replace(/\s+/g," "))+'</p>';
+    return '<article class="offer-tile contract-tile" data-record="'+h(p.id)+'" aria-label="'+client+' · '+title+' · '+h(offer.number)+'">'+
       documentBanner("Contract",offer.number,h)+
       '<div class="offer-meta"><span class="tag signature-signed">Fully signed</span><small>'+dateLabel(p.studioContractSignature)+'</small></div>'+
-      '<div class="contract-excerpt"><h4 title="'+title+'">'+title+'</h4><p>'+h(p.contract.body.slice(0,230).replace(/\s+/g," "))+'</p></div>'+
+      '<div class="contract-excerpt">'+summary+'</div>'+
       '<div class="invoice-actions">'+btn("View","signed-view",p.id,"primary")+btn("Download PDF","signed-download",p.id)+'</div></article>';
   }).join("")+'</div>';
+}
+
+export function signedArchive(ctx,records){
+  return '<section class="offer-group signed-archive" aria-labelledby="signed-title">'+
+    '<div class="split"><h2 id="signed-title">Signed contracts <span class="tag" aria-live="polite">'+records.length+'</span></h2>'+
+    '<label class="archive-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>'+
+    '<input type="search" id="contract-search" aria-label="Search signed contracts by client, title or proposal" placeholder="Search by client, title or proposal"></label></div>'+
+    contractGrid(ctx,records,true)+'<p class="contract-empty" data-no-results hidden>No signed contracts match your search.</p></section>';
+}
+
+export function bindArchive(root,data,records,previous){
+  const input=root.querySelector("#contract-search");
+  const index=searchIndex("Contracts",{clients:data.clients,proposals:records});
+  const cards=[...root.querySelectorAll(".contract-tile")];
+  input.oninput=()=>{
+    const match=matchesQuery(input.value);
+    let visible=0;
+    for(const card of cards){
+      card.hidden=!match(index.get(card.dataset.record));
+      if(!card.hidden)visible++;
+    }
+    root.querySelector("#signed-title .tag").textContent=input.value.trim()?visible+" of "+records.length:records.length;
+    root.querySelector("[data-no-results]").hidden=!records.length||visible>0;
+  };
+  if(previous){
+    input.value=previous.value;
+    if(previous.focused){
+      input.focus({preventScroll:true});
+      input.setSelectionRange(previous.start,previous.end);
+    }
+  }
+  input.oninput();
 }
 
 export function contractDocument(p,price){

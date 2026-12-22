@@ -6,8 +6,8 @@ import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
 import {portalSections,portalPage,clientPortals,clientSections} from "./portal.js";
-import {contractLibrary,editTemplate,templates,terms} from "./contracts.js";
-import {signedFor,showContract,contractDocument} from "./signed-contracts.js";
+import {contractLibrary,editTemplate,templates,terms,previewTemplate} from "./contracts.js";
+import {allSigned,signedFor,signedArchive,bindArchive,showContract,contractDocument} from "./signed-contracts.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
@@ -485,10 +485,14 @@ function renderContent(html){
   }
   for(const removed of previous.values())removed.remove();
 }
+function visibleContracts(){
+  if(!portal&&!invite&&!review&&section==="Proposals"&&contractsTab&&!proposalId)return allSigned(data);
+  return signedFor(data,portal||clientId,!!portal);
+}
 function render(){
   if(!user)return;
   const viewer=$(".signed-view");
-  if(viewer&&!signedFor(data,portal||clientId,!!portal).some(p=>p.id===viewer.dataset.record))viewer.close();
+  if(viewer&&!visibleContracts().some(p=>p.id===viewer.dataset.record))viewer.close();
   const activeClient=!portal&&section==="Clients"&&data.clients.find(c=>c.id===clientId);
   if(clientPanels&&(!activeClient||clientPanels.id!==activeClient.id||clientPanels.name!==activeClient.name)){
     clientPanels.stop();
@@ -590,9 +594,22 @@ function render(){
       '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(contractsTab===(name==="Contracts"))+'">'+name+
       (name==="Contracts"&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("")+'</div>';
     $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):
-      contractsTab?btn("+ New contract","contract-new","","primary"):btn("+ New proposal","proposal-new","","primary");
+      contractsTab?btn("+ New template","contract-new","","primary"):btn("+ New proposal","proposal-new","","primary");
     const queue=contractsTab&&waiting.length?'<section class="panel"><h2>Awaiting your signature</h2>'+proposalList(context(),waiting)+'</section>':"";
-    html=selected?proposalPage(context(),selected):tabs+(contractsTab?queue+contractLibrary(context()):proposalList(context(),data.proposals,true));
+    if(contractsTab&&!selected){
+      const input=$("#contract-search");
+      const previous=input&&{value:input.value,focused:document.activeElement===input,start:input.selectionStart,end:input.selectionEnd};
+      const records=visibleContracts();
+      renderContent(tabs+queue+contractLibrary(context(),records.length)+signedArchive(context(),records));
+      bindArchive($(".signed-archive"),data,records,previous);
+      const jump=$("#find-contract");
+      if(jump)jump.onclick=()=>{
+        $(".signed-archive").scrollIntoView({block:"start"});
+        $("#contract-search").focus({preventScroll:true});
+      };
+      return;
+    }
+    html=selected?proposalPage(context(),selected):tabs+proposalList(context(),data.proposals,true);
   }else if(section==="Invoices"){
     $("#actions").innerHTML=create;
     html=invoiceList(data.invoices);
@@ -847,6 +864,7 @@ function edit(record,proposal=false,client=null,reuse=null){
       reuse:reuse?structuredClone(reuse):null,
       proposal,
       contracts:proposal?templates(data).map(terms):[],
+      previewContract:(template,offer)=>previewTemplate(context(),template,offer),
       contract:record?.contract,
       contractInvoice:!!record?.contractId,
       invoices:proposal?data.proposals.map(x=>({number:JSON.parse(x.snapshot).number})):data.invoices.map(x=>({number:x.invoice.number})),
@@ -899,7 +917,7 @@ document.addEventListener("click",async e=>{
   button.disabled=true;
   try{
     if(action==="signed-view"||action==="signed-download"){
-      const lookup=()=>signedFor(data,portal||clientId,!!portal).find(p=>p.id===id);
+      const lookup=()=>visibleContracts().find(p=>p.id===id);
       const record=lookup();
       if(!record)throw Error("This signed agreement is no longer available.");
       if(action==="signed-view")return showContract(context(),record);
@@ -943,7 +961,7 @@ document.addEventListener("click",async e=>{
     }
     if(action==="nav"&&adminSections.includes(id)){roomId=null;proposalId=null;clientId=null;section=id;contractsTab=false;financeTab="Revenue";render();}
     if(action==="contract-tab"){contractsTab=id==="Contracts";render();return;}
-    if(["contract-new","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
+    if(["contract-new","contract-preview","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
     if(action==="billing-client"){
       section="Billing";
       billing.client=id;

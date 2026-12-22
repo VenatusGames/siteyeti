@@ -13,6 +13,16 @@ export function agreementParts(body){
   });
 }
 
+export function agreementSheet(h,agreement,{number,client,status,signed=false,tools="",signing=""}){
+  const copy=agreementParts(agreement.body).map(part=>(part.heading?'<h3>'+h(part.heading)+'</h3>':"")+'<p>'+h(part.body)+'</p>').join("");
+  const reference=number||"Template";
+  return '<article class="agreement proposal-sheet" aria-label="Contract for '+h(reference)+'">'+sheetHero("Contract",reference,h)+
+    '<div class="sheet-body"><div class="split"><span class="tag '+(signed?"signature-signed":"open")+'">'+h(status)+'</span>'+tools+'</div>'+
+    '<h2>'+h(agreement.title)+'</h2><p class="parties">VGDev LLC (siteYeti) &amp; '+h(client||"Client")+(number?" · Proposal "+h(number):"")+'</p>'+
+    '<div class="agreement-copy">'+copy+'</div>'+signing+
+    '<div class="sheet-foot"><img src="assets/yeti-face.svg" alt="">siteYeti <span>siteyeti.dev</span></div></div></article>';
+}
+
 export function documentBanner(title,number,h){
   return '<div class="offer-banner"><div><h3>'+title+'</h3><span title="'+h(number)+'">'+h(number)+
     '</span></div><img src="assets/siteyeti.svg" alt=""></div>';
