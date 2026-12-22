@@ -60,7 +60,7 @@ Use **Add products** in an invoice or proposal, search the library and select on
 
 Open **Planning → New note** to share a plain-text note with every admin. Open a card to read the full text, edit, pin or delete it. Pins and deletions apply to the whole team. Search covers titles, note text and the most recent editor. Notes use your saved reply name or your account email. If someone else saves first, copy your draft before reopening the latest version.
 
-Use the dotted handle inside the sidebar edge to hide it. Use the dots at the edge of the screen to reopen it. On mobile the handle sits inside the lower edge of the top navigation. The browser remembers each account’s preference.
+Drag the dotted handle left to close the sidebar or right to open it. On mobile, drag up or down from the bottom edge of the navigation. You can also click, tap or use the keyboard. The browser remembers each account’s preference.
 
 ### Billing preview
 

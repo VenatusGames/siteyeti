@@ -76,24 +76,95 @@ function gate(message,enabled=false){
   $("#password-login button").disabled=!enabled;
 }
 function setupDrawer(){
-  const toggle=$("#drawer-toggle");
+  const toggle=$("#drawer-toggle"),workspace=$("#workspace"),sidebar=$("#sidebar");
   toggle.hidden=!!(invite||review);
   const key="siteYeti.sidebar."+user.uid;
-  function display(open){
-    $("#workspace").classList.toggle("drawer-closed",!open);
-    $("#sidebar").hidden=!open;
+  const mobile=matchMedia("(max-width:780px)");
+  let open=true,drag=null,frame=0,suppressClick=false;
+  try{open=toggle.hidden||localStorage.getItem(key)!=="closed";}catch{}
+  function settle(){
+    cancelAnimationFrame(frame);
+    frame=0;
+    workspace.classList.remove("drawer-moving","drawer-dragging");
+    workspace.style.removeProperty("--drawer-size");
+    workspace.classList.toggle("drawer-closed",!open);
+    sidebar.hidden=!open;
+    sidebar.inert=!open;
     toggle.setAttribute("aria-expanded",String(open));
     toggle.title=(open?"Close":"Open")+" sidebar";
     toggle.setAttribute("aria-label",toggle.title);
   }
-  let open=true;
-  try{open=toggle.hidden||localStorage.getItem(key)!=="closed";}catch{}
-  display(open);
-  toggle.onclick=()=>{
-    const expanded=$("#sidebar").hidden;
-    display(expanded);
-    if(expanded)$("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
+  settle();
+  const resize=size=>workspace.style.setProperty("--drawer-size",size+"px");
+  // Keep the panel at its natural size and slide it behind the viewport edge.
+  function measure(){
+    workspace.classList.remove("drawer-closed");
+    sidebar.hidden=false;
+    const full=mobile.matches?sidebar.offsetHeight:sidebar.offsetWidth;
+    const size=open?full:0;
+    resize(size);
+    workspace.classList.add("drawer-moving");
+    return {full,size};
+  }
+  function slide(expanded,{full,size}){
+    workspace.classList.remove("drawer-dragging");
+    open=expanded;
     try{localStorage.setItem(key,expanded?"open":"closed");}catch{}
+    const target=open?full:0;
+    const start=performance.now();
+    const instant=target===size||matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function tick(now){
+      const progress=instant?1:Math.min(1,(now-start)/170);
+      if(progress>=1){
+        settle();
+        if(open)$("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
+        return;
+      }
+      resize(target+(size-target)*(1-progress)**3);
+      frame=requestAnimationFrame(tick);
+    }
+    tick(start);
+  }
+  toggle.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0||drag)return;
+    if(frame)settle();
+    suppressClick=false;
+    const axis=mobile.matches?"clientY":"clientX";
+    drag={id:e.pointerId,axis,start:e[axis]};
+    toggle.setPointerCapture(e.pointerId);
+  };
+  toggle.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const delta=e[drag.axis]-drag.start;
+    if(!drag.full){
+      if(Math.abs(delta)<5)return;
+      suppressClick=true;
+      Object.assign(drag,measure());
+      workspace.classList.add("drawer-dragging");
+    }
+    drag.size=Math.max(0,Math.min(drag.full,(open?drag.full:0)+delta));
+    resize(drag.size);
+  };
+  toggle.onpointerup=toggle.onpointercancel=toggle.onlostpointercapture=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const gesture=drag;
+    drag=null;
+    if(!gesture.full){
+      // A touch tap immediately after swiping may have no synthetic click.
+      if(e.type==="pointerup"&&e.pointerType==="touch"){
+        suppressClick=true;
+        slide(!open,measure());
+      }
+      return;
+    }
+    const distance=open?gesture.full-gesture.size:gesture.size;
+    const change=e.type==="pointerup"&&distance>=Math.min(48,gesture.full/3);
+    slide(change?!open:open,gesture);
+  };
+  toggle.onclick=e=>{
+    if(drag||(suppressClick&&e.detail))return;
+    if(frame)settle();
+    slide(!open,measure());
   };
 }
 function reset(){
