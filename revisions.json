@@ -4,8 +4,8 @@
     "subject": "atlas pest"
   },
   "dev": {
-    "sha": "5fa91aa2c9e20b98fa6b293f5b31c7c8a1da1e47",
-    "subject": "cleanup"
+    "sha": "87704a3cf74ccda3be6c8083adb8194048503c51",
+    "subject": "client portal fixes"
   },
   "demo": {
     "sha": "8efb35bbe3cea3b35dea4f09e8faacdb003c2498",

@@ -160,6 +160,7 @@ header{margin-bottom:28px}
 #document-tabs button{padding-inline:clamp(10px,2vw,22px)}
 @media(max-width:620px){
  #document-tabs{display:grid;width:100%;grid-template-columns:1fr 1fr}
+ .portal #document-tabs button:first-child{grid-column:1/-1}
  #document-tabs button{padding-inline:4px;font-size:clamp(12px,3.6vw,15px)}
 }
 dialog.contract-dialog{width:min(680px,95%);max-height:90dvh;overflow:auto;overflow-wrap:anywhere}
@@ -686,6 +687,7 @@ textarea{flex:1;resize:vertical}
 .client-review .account button{border:1px solid var(--line);padding:8px 14px;color:var(--blue);background:white}
 .client-review main{max-width:940px;padding:26px 0 56px;width:94%}
 .client-review header{background:url(assets/siteyeti.svg) right 5% center/36% auto no-repeat,url(assets/alpine.svg) center/100% 100% no-repeat;height:138px;margin:0;padding:0 5% 10px;border-radius:16px 16px 0 0}
+.client-review header h1{max-width:58%;line-height:1.1}
 .client-review .panel{border-radius:0 0 16px 16px;padding:16px 5% 30px;border-top:none}
 .password-entry{width:78%;margin:0 auto 18px}
 .password-entry summary{color:var(--blue);cursor:pointer;font-weight:600}
@@ -764,6 +766,8 @@ nav .unread-count{margin-left:auto}
 .offer-tile.converted .tag{background:#e5f2ff;color:#075fa7}
 .offer-tile.declined .tag{background:#ffebe7;color:#a13b2d}
 .offer-lines{display:grid;align-content:center;gap:1.25cqi;font-size:max(12px,4.35cqi);line-height:1.35}
+.portal .offer-lines{grid-template-columns:minmax(0,1fr)}
+.attached-contract{color:#155f98;font-size:max(12px,4.15cqi);font-weight:600}
 .offer-lines b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .offer-bottom{border-top:1px solid var(--line)}
 .offer-bottom strong{display:block;font:580 6.7cqi/1.15 Fredoka,sans-serif;overflow-wrap:anywhere}
