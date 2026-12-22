@@ -7,6 +7,35 @@ import {loginError} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {revenueReport} from "./revenue.js";
+import {filterNotes} from "./planning.js";
+import {proposalBadges,proposalPage,needsSignature,convertAccepted} from "./proposals.js";
+
+test("proposal signatures gate approval and legacy conversion, with separate badges and print evidence",()=>{
+  const snapshot=JSON.stringify({number:"P1",client:"Aspen",currency:"USD",items:[{name:"Design",qty:1,rate:100,required:true}]});
+  const legacy={state:"accepted",choices:"",snapshot,optional:0,count:1,active:true};
+  const signed={...legacy,clientSignature:{name:"Taylor & Co",signedAt:{toDate:()=>new Date(2026,11,1)}}};
+  const ctx={escapeText:v=>String(v??"").replaceAll("&","&amp;"),price:String,btn:()=>"",data:{clients:[],invoices:[],proposals:[legacy]}};
+  for(const state of ["sent","accepted","converted"]){
+    const p={...legacy,state};
+    assert.equal(needsSignature(p),true);
+    assert.match(proposalBadges(p),/Awaiting signature/);
+    assert.match(proposalPage({...ctx,review:true},p),/proposal-name.*proposal-consent.*Sign and approve/s);
+  }
+  for(const state of ["draft","declined"])assert.doesNotMatch(proposalBadges({state}),/signature|Signed/);
+  assert.doesNotMatch(proposalPage(ctx,legacy),/Create invoice/);
+  convertAccepted(ctx);
+  assert.match(proposalPage(ctx,signed),/Approved.*Signed.*Client signature.*Taylor &amp; Co/s);
+  assert.doesNotMatch(proposalPage({...ctx,review:true},signed),/proposal-name|Awaiting signature/);
+  assert.match(proposalBadges({...signed,state:"converted"}),/Invoiced.*Signed/);
+});
+
+test("team notes put pinned plans first and search title, body and editor together",()=>{
+  const note=(title,t,pinned=false)=>({title,body:"First draft",editor:"Taylor",pinned,updated:{toMillis:()=>t}});
+  const notes=[note("Proposal",1),note("Campaign",2,true),note("Launch",4),note("Review",3,true)];
+  assert.deepEqual(filterNotes(notes,"").map(n=>n.title),["Review","Campaign","Launch","Proposal"]);
+  assert.deepEqual(filterNotes(notes,"TAylor draft camp"),[notes[1]]);
+  assert.equal(filterNotes(notes,"unrelated").length,0);
+});
 
 test("net income uses paid amounts excluding tax and separates clients, overhead and currencies",()=>{
   const payment=(date,currency="USD")=>({
@@ -103,7 +132,7 @@ test("client dashboard separates review, history and empty analytics by site",()
     clients:[{name:"Sample"}],invoices:[],
     sites:[{id:"a",label:"First",url:"https://one.example/",result:"HTTP 404"},
            {id:"b",label:"Second",url:"https://two.example/",result:"HTTP 200"}],
-    proposals:[{id:"one",state:"sent",snapshot},{id:"two",state:"declined",snapshot},{id:"three",state:"converted",choices:"DA",snapshot}]
+    proposals:[{id:"one",state:"sent",snapshot},{id:"two",state:"declined",snapshot},{id:"three",state:"converted",clientSignature:{name:"Sam"},choices:"DA",snapshot}]
   }};
   assert.deepEqual(portalSections,["Overview","Sites","Analytics","Proposals","Invoices","Messages"]);
   const offers=portalPage(ctx,"Proposals");
@@ -111,6 +140,8 @@ test("client dashboard separates review, history and empty analytics by site",()
   assert.match(offers,/Past proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);
   assert.match(offers,/No invoice created/);
   const approved=offers.split('#proposal/three')[1];
+  assert.match(offers,/Awaiting signature/);
+  assert.match(approved,/Invoiced.*Signed/);
   assert.doesNotMatch(approved,/Hosting/);
   assert.match(approved,/Design.*Training.*Free.*Approved total.*\$250/s);
   const overview=portalPage(ctx,"Overview");

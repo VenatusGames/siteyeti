@@ -56,6 +56,12 @@ Open **Products → New product** to set the name, description, unit price, curr
 
 Use **Add products** in an invoice or proposal, search the library and select one or more products. The picker shows matching currencies and free products. Each line is an editable copy. Updating or deleting a product never changes saved documents. The Firestore rules for `products` must be published with this build.
 
+### Planning and navigation
+
+Open **Planning → New note** to share a plain-text note with every admin. Open a card to read the full text, edit, pin or delete it. Pins and deletions apply to the whole team. Search covers titles, note text and the most recent editor. Notes use your saved reply name or your account email. If someone else saves first, copy your draft before reopening the latest version.
+
+Use the handle halfway down the sidebar to hide or reopen it. On mobile the handle sits below the top navigation. The browser remembers each account’s preference.
+
 ### Revenue and expenses
 
 **Revenue** shows paid invoice revenue excluding tax, recorded expenses, net profit or loss, and margin for the selected currency and period. The monthly chart compares revenue and expenses or shows profit and loss. Select a month for exact amounts. **All time** includes the entire history in totals and the last 12 months in the chart. Outstanding invoices appear separately.
@@ -72,8 +78,10 @@ Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit 
 
 1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
 2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. Sharing sends no email. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
-3. The client decides on each optional item. They can change their selections before accepting or decline the whole proposal. The final response is locked. Declining creates no invoice.
-4. On acceptance, the open team dashboard (or the next staff session) creates one draft invoice. It recalculates discounts and tax for the approved lines. Free services remain visible. The draft starts with a 14-day payment window from conversion. Staff issue the invoice to collect signatures. The original proposal and client decisions remain available separately.
+3. The client decides on each optional item, types their full name and confirms consent to sign. Changing the selections resets consent. **Sign and approve** saves the choices, name, account ID and signing time together. Declining the proposal needs no signature and creates no invoice.
+4. After signature, the open team dashboard (or the next staff session) creates one draft invoice. It recalculates discounts and tax for the approved lines. Free services remain visible. The draft starts with a 14-day payment window from conversion. Staff issue the invoice to collect separate invoice signatures. The proposal preview and printed copy show the client's signed name and timestamp.
+
+**Awaiting signature** includes previously accepted or invoiced proposals without a recorded signature. The client can sign their original selections while the review link is active. This leaves existing invoices unchanged. **Signed** stays visible after conversion.
 
 - Use **Save** before leaving the invoice editor. Saved invoices are shared between staff. The editor checks revisions on save. If another staff member edited the same record, keep a PDF copy of your changes before reopening it. Old offline browser records are not automatically uploaded.
 - Print the invoice as a PDF to send separately. Reporting separates currencies and excludes tax from paid revenue. Billing charts use payment dates in your local time zone. There is no bank, Stripe or visitor analytics connection.

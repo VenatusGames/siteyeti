@@ -1,8 +1,22 @@
 import {doc,runTransaction,onSnapshot,updateDoc,serverTimestamp} from "firebase/firestore";
 import {amounts,frequencyLabel} from "./amounts.js";
 
-const status={draft:"Draft",sent:"Awaiting client",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
+const status={draft:"Draft",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
 const final=p=>p.state==="accepted"||p.state==="converted";
+export const needsSignature=p=>p.state==="sent"||(final(p)&&!p.clientSignature);
+export const proposalStatus=p=>needsSignature(p)?"Awaiting signature":status[p.state]+(final(p)?" · Signed":"");
+export function proposalBadges(p){
+  if(needsSignature(p))return '<span class="tag signature-pending">Awaiting signature</span>';
+  const state='<span class="tag '+(p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span>';
+  return final(p)?'<span class="proposal-badges">'+state+'<span class="tag signature-signed">Signed</span></span>':state;
+}
+function signatureRecord(p,h){
+  const sig=p.clientSignature;
+  if(!sig)return "";
+  const date=sig.signedAt?.toDate().toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"});
+  return '<div class="proposal-signed"><div><h3>Client signature</h3><strong>'+h(sig.name)+'</strong></div>'+
+    '<div><span class="tag signature-signed">Signed</span><small>'+h(date)+'</small></div></div>';
+}
 const reference=(db,id)=>doc(db,"proposals",id);
 const stamp=revision=>({updated:serverTimestamp(),revision:revision+1});
 
@@ -42,13 +56,13 @@ export function proposalList({btn,escapeText:h,price},list,cards=false){
       const editable=p.state==="draft"||p.state==="sent";
       const client=offer.client||"No client selected";
       const count=final(p)?selected(offer,p.choices).items.length:p.count;
-      return '<article class="record-card proposal-card"><div class="split"><strong title="'+h(offer.number)+'">'+h(offer.number)+'</strong><span class="tag '+(final(p)?"ok":p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span></div>'+
+      return '<article class="record-card proposal-card"><div class="proposal-heading"><strong title="'+h(offer.number)+'">'+h(offer.number)+'</strong>'+proposalBadges(p)+'</div>'+
         '<div class="record-copy"><h2 title="'+h(client)+'">'+h(client)+'</h2><p>'+h(offer.issue)+' · '+count+(count===1?" item":" items")+'</p></div>'+
-        '<div><small>'+(final(p)?"Approved total":"All items")+'</small><strong class="record-price">'+price(total,offer.currency)+'</strong></div>'+
+        '<div><small>'+(final(p)?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong class="record-price">'+price(total,offer.currency)+'</strong></div>'+
         '<div class="record-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+btn("Delete","proposal-delete",p.id,"danger")+'</div></article>';
     }
     return '<div class="row"><div><strong>'+h(offer.number)+' · '+h(offer.client||"No client")+'</strong><small>'+h(p.email)+'</small></div>'+
-      '<div class="tools"><strong>'+price(total,offer.currency)+'</strong><span class="tag '+(final(p)?"paid":p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span>'+
+      '<div class="tools"><strong>'+price(total,offer.currency)+'</strong>'+proposalBadges(p)+
       btn("Open","proposal-open",p.id)+'</div></div>';
   }).join("");
   return cards?'<section class="widget-grid">'+entries+'</section>':entries;
@@ -67,11 +81,11 @@ function preview(ctx,p,offer,lines,chosen){
   const party=(label,name,contact,address)=>'<div><h3>'+label+'</h3><strong>'+h(name)+'</strong>'+
     [contact,address].filter(Boolean).map(value=>'<p>'+h(value)+'</p>').join("")+'</div>';
   const totals=p.state==="declined"?'<strong class="sheet-declined">Proposal declined</strong>':
-    '<div class="sheet-totals">'+summary(ctx,chosen,final(p)?"Approved total":"Proposal total")+'</div>';
+    '<div class="sheet-totals">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Proposal total")+'</div>';
   const actions=[
     p.state==="draft"&&btn("Share proposal","proposal-share",p.id,"primary"),
     shareable&&btn("Copy review link","proposal-copy",p.id,"primary"),
-    p.state==="accepted"&&btn("Create invoice","proposal-convert",p.id),
+    p.state==="accepted"&&p.clientSignature&&btn("Create invoice","proposal-convert",p.id),
     p.state==="converted"&&data.invoices.some(i=>i.id===p.id)&&btn("View invoice","edit",p.id),
     (p.state==="draft"||p.state==="sent")&&btn("Edit","proposal-edit",p.id),
     btn("Reuse","proposal-reuse",p.id),
@@ -80,7 +94,7 @@ function preview(ctx,p,offer,lines,chosen){
   ].filter(Boolean).join("");
   return `<div class="proposal-preview">
     <div class="sheet-tools">
-      <div class="split"><span class="tag ${final(p)?"ok":p.state==="declined"?"bad":"open"}">${status[p.state]}</span>
+      <div class="split">${proposalBadges(p)}
         <div class="tools">${actions}</div>
       </div>
       ${shareable?'<details><summary>Private review link for '+h(recipient.email||recipient.username)+'</summary><input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'"></details>':""}
@@ -104,6 +118,7 @@ function preview(ctx,p,offer,lines,chosen){
           <div class="sheet-terms">${offer.notes?"<h3>Notes &amp; terms</h3><p>"+h(offer.notes)+"</p>":""}</div>
           ${totals}
         </div>
+        ${signatureRecord(p,h)}
         <div class="sheet-foot"><img src="assets/yeti-face.svg" alt="">siteYeti <span>siteyeti.dev</span></div>
       </div>
     </article>
@@ -122,7 +137,7 @@ export function proposalPage(ctx,p){
     const included=final(p)&&(item.required||p.choices[index]==="A");
     let action="";
     if(choosing&&!item.required)action='<div class="decision" role="group" aria-label="'+h(item.name)+'"><button data-slot="'+index+'" data-choice="A" aria-pressed="false">Approve</button><button data-slot="'+index+'" data-choice="D" aria-pressed="false">Decline</button></div>';
-    else if(final(p)||p.state==="declined")action='<span class="tag '+(included?"paid":"bad")+'">'+(included?"Approved":"Declined")+'</span>';
+    else if(final(p)||p.state==="declined")action='<span class="tag '+(included?"paid":"bad")+'">'+(included?p.clientSignature?"Approved":"Selected":"Declined")+'</span>';
     else if(review&&item.required)action='<small>Included</small>';
     return '<div class="row service"><div class="service-copy"><h3>'+h(item.name||"Untitled item")+' <span class="tag '+(item.required?"open":"")+'">'+(item.required?"Required":"Optional")+'</span></h3>'+
       '<p class="description">'+h(item.description)+'</p><small>'+frequencyLabel(item.billing)+' · Qty '+h(item.qty)+(item.free?" · No charge":" × "+money(Math.round(Number(item.rate)*100)))+
@@ -132,14 +147,18 @@ export function proposalPage(ctx,p){
   const chosen=final(p)?selected(offer,p.choices):offer;
   if(!review)return preview(ctx,p,offer,lines,chosen);
   let instruction="";
-  if(choosing)instruction=(p.count>p.optional?"Required items are included when you accept. ":"")+(p.optional?"Approve or decline every optional item. ":"")+"You can also decline the entire proposal.";
-  if(final(p))instruction="Your selections are confirmed. Only approved items are included in your invoice.";
+  if(choosing)instruction=(p.count>p.optional?"Required items are included. ":"")+(p.optional?"Approve or decline every optional item. ":"")+"Sign below to approve, or decline the entire proposal.";
+  if(final(p))instruction=p.clientSignature?"Your signature and selections are confirmed.":"Review your saved selections and sign below. Your selections are locked.";
   if(p.state==="declined")instruction="This proposal was declined. No invoice was created.";
-  return '<section class="panel offer"><div class="split"><div><h2>'+h(offer.number)+' · '+h(offer.client)+'</h2><small>'+h(offer.sender)+' · '+h(offer.issue)+' · '+h(offer.currency)+'</small></div><span class="tag">'+status[p.state]+'</span></div>'+
+  return '<section class="panel offer"><div class="split"><div><h2>'+h(offer.number)+' · '+h(offer.client)+'</h2><small>'+h(offer.sender)+' · '+h(offer.issue)+' · '+h(offer.currency)+'</small></div>'+proposalBadges(p)+'</div>'+
     '<p class="instruction">'+instruction+'</p>'+
     lines+(offer.notes?'<p class="description terms">'+h(offer.notes)+'</p>':"")+
-    (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,final(p)?"Approved total":"All items")+'</div>')+
-    (choosing?'<footer><button id="decline" class="danger">Decline proposal</button><button class="primary" id="accept" disabled>Accept proposal</button></footer>':"")+'</section>';
+    (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Selected total")+'</div>')+
+    (needsSignature(p)?'<fieldset class="proposal-sign"><legend>Client signature</legend>'+
+      '<label for="proposal-name">Type your full name to sign</label><input id="proposal-name" autocomplete="name" maxlength="120" required placeholder="Full name">'+
+      '<label class="sign-consent"><input type="checkbox" id="proposal-consent" required>I agree to sign electronically and approve the selected items, pricing and terms above.</label></fieldset>'+
+      '<footer>'+(choosing?'<button id="decline" class="danger">Decline proposal</button>':"")+'<button class="primary" id="accept" disabled>Sign and approve</button></footer>':
+      signatureRecord(p,h))+'</section>';
 }
 function summary({price,escapeText:h},offer,label){
   const a=amounts(offer);
@@ -166,9 +185,13 @@ export function watchProposal(ctx){
     clientId=p.clientId;
     content.innerHTML=proposalPage(ctx,{...p,id:review})+
       '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'">Back to Client Portal</a>';
-    if(p.state!=="sent")return;
+    if(!needsSignature(p))return;
     const offer=JSON.parse(p.snapshot);
-    const choices=Array(p.optional).fill("");
+    const choosing=p.state==="sent";
+    const choices=choosing?Array(p.optional).fill(""):p.choices.split("");
+    const name=content.querySelector("#proposal-name");
+    const consent=content.querySelector("#proposal-consent");
+    const fieldset=content.querySelector(".proposal-sign");
     const accept=content.querySelector("#accept");
     const decline=content.querySelector("#decline");
     const controls=[...content.querySelectorAll("[data-slot]")];
@@ -176,25 +199,36 @@ export function watchProposal(ctx){
       const items=selected(offer,choices);
       const remaining=choices.filter(c=>!c).length;
       content.querySelector("#proposal-total").innerHTML=summary(ctx,items,"Selected total");
-      accept.disabled=!!remaining || !items.items.length;
-      accept.textContent=remaining?remaining+" left to review":items.items.length?"Accept proposal":"No items selected";
+      fieldset.disabled=!!remaining||!items.items.length;
+      accept.disabled=fieldset.disabled||!/\p{L}/u.test(name.value)||!consent.checked;
+      accept.textContent=remaining?remaining+" left to review":items.items.length?"Sign and approve":"No items selected";
       for(const b of controls)b.setAttribute("aria-pressed",String(choices[b.dataset.slot]===b.dataset.choice));
     };
-    for(const b of controls)b.onclick=()=>{choices[b.dataset.slot]=b.dataset.choice;refresh();};
+    for(const b of controls)b.onclick=()=>{
+      if(choices[b.dataset.slot]!==b.dataset.choice)consent.checked=false;
+      choices[b.dataset.slot]=b.dataset.choice;
+      refresh();
+    };
+    name.oninput=()=>{consent.checked=false;refresh();};
+    consent.onchange=refresh;
     async function respond(yes){
-      if(!confirm(yes?"Accept the selected items and confirm the total? Your choices will be final.":"Decline the entire proposal? No invoice will be created."))return;
-      for(const b of [accept,decline,...controls])b.disabled=true;
+      if(yes&&accept.disabled)return;
+      if(!confirm(yes?"Sign and approve as "+name.value.trim()+"? Your selections will be final.":"Decline the entire proposal? No invoice will be created."))return;
+      for(const b of [accept,decline,fieldset,...controls])if(b)b.disabled=true;
       try{
-        await updateDoc(ref,{state:yes?"accepted":"declined",choices:yes?choices.join(""):"",...stamp(p.revision)});
+        const response=stamp(p.revision);
+        if(choosing)Object.assign(response,{state:yes?"accepted":"declined",choices:yes?choices.join(""):""});
+        if(yes)response.clientSignature={name:name.value.trim(),uid:ctx.uid,signedAt:serverTimestamp()};
+        await updateDoc(ref,response);
       }catch{
         toast("Your response was not saved. Reload to check the latest proposal.");
-        decline.disabled=false;
+        if(decline)decline.disabled=false;
         controls.forEach(b=>b.disabled=false);
         refresh();
       }
     }
     accept.onclick=()=>respond(true);
-    decline.onclick=()=>respond(false);
+    if(decline)decline.onclick=()=>respond(false);
     refresh();
   },unavailable);
 }
@@ -243,7 +277,7 @@ async function convert({db,uid,today},id){
   const invoiceRef=doc(db,"invoices",id);
   await runTransaction(db,async tx=>{
     const p=(await tx.get(ref)).data();
-    if(p?.state!=="accepted")return;
+    if(p?.state!=="accepted"||!p.clientSignature)return;
     const invoice=selected(JSON.parse(p.snapshot),p.choices);
     if(!invoice.items.length || (await tx.get(invoiceRef)).exists())throw Error("Check the existing invoice before converting.");
     const due=new Date(today()+"T00:00:00Z");
@@ -259,6 +293,6 @@ async function convert({db,uid,today},id){
 }
 export function convertAccepted(ctx){
   for(const p of ctx.data.proposals){
-    if(p.state==="accepted")convert(ctx,p.id).catch(()=>ctx.toast("Automatic conversion failed. Open the approved proposal to retry."));
+    if(p.state==="accepted"&&p.clientSignature)convert(ctx,p.id).catch(()=>ctx.toast("Automatic conversion failed. Open the approved proposal to retry."));
   }
 }

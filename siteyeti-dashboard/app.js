@@ -7,6 +7,7 @@ import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
 import {ranges,revenueReport,revenuePage,bindMonthlyChart} from "./revenue.js";
+import {mountPlanning} from "./planning.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
@@ -24,6 +25,7 @@ window.addEventListener("hashchange",()=>location.reload());
 const paths={
  Overview:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
  Clients:"M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M16 4q7 3 0 7m2 4q4 1 4 6",
+ Planning:"M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM3 7h5M3 12h5M3 17h5M11 8h5M11 12h5",
  Sites:"M3 4h18v16H3zM3 9h18M7 6.5h1M11 6.5h1",
  Proposals:"M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5",
  Invoices:"M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6",
@@ -34,7 +36,7 @@ const paths={
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
-let replyName="",stopInbox=[],selectedSite="";
+let replyName="",stopInbox=[],selectedSite="",stopPlanning;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
 let financeTab="Revenue",expenseError=false;
 const reportView={range:"all",chart:"compare",month:""};
@@ -69,7 +71,30 @@ function gate(message,enabled=false){
   $("#login").disabled=!enabled;
   $("#password-login button").disabled=!enabled;
 }
+function setupDrawer(){
+  const toggle=$("#drawer-toggle");
+  toggle.hidden=!!(invite||review);
+  const key="siteYeti.sidebar."+user.uid;
+  function display(open){
+    $("#workspace").classList.toggle("drawer-closed",!open);
+    $("#sidebar").hidden=!open;
+    toggle.setAttribute("aria-expanded",String(open));
+    toggle.title=(open?"Close":"Open")+" sidebar";
+    toggle.setAttribute("aria-label",toggle.title);
+  }
+  let open=true;
+  try{open=toggle.hidden||localStorage.getItem(key)!=="closed";}catch{}
+  display(open);
+  toggle.onclick=()=>{
+    const expanded=$("#sidebar").hidden;
+    display(expanded);
+    if(expanded)$("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
+    try{localStorage.setItem(key,expanded?"open":"closed");}catch{}
+  };
+}
 function reset(){
+  stopPlanning?.();
+  stopPlanning=null;
   resetEmail();
   financeTab="Revenue";
   Object.assign(reportView,{range:"all",chart:"compare",month:""});
@@ -208,6 +233,7 @@ async function authorize(account){
   user=account;
   $("#who").textContent=password?"Client account":user.email;
   $("#logout").onclick=logout;
+  setupDrawer();
   $("#gate").hidden=true;
   $("#workspace").hidden=false;
   if(portal){
@@ -371,6 +397,11 @@ function renderContent(html){
 }
 function render(){
   if(!user)return;
+  if(stopPlanning){
+    if(section==="Planning")return;
+    stopPlanning();
+    stopPlanning=null;
+  }
   $(".document-editor")?.refreshInvoice?.();
   const draft=$("#compose textarea")?.value;
   const sameRoom=$("#compose")?.dataset.room===roomId;
@@ -408,6 +439,9 @@ function render(){
     }else html=finance();
     if(section==="Overview")html+='<section class="panel"><div class="split"><h2>Recent proposals</h2>'+btn("View all","nav","Proposals","link")+'</div>'+proposalList(context(),data.proposals.slice(0,3))+'</section>';
     if(section==="Overview")html+='<div class="'+(data.invoices.length>1?"offer-stack":"wide")+'"><section class="offer-group"><div class="split"><h2>Recent invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
+  }else if(section==="Planning"){
+    stopPlanning=mountPlanning({...context(),editor:()=>replyName||user.email},$("#content"),$("#actions"));
+    return;
   }else if(section==="Proposals"){
     const selected=data.proposals.find(p=>p.id===proposalId);
     if(selected)$("#title").textContent="Proposal preview";

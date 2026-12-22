@@ -1,6 +1,7 @@
 import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setDoc,serverTimestamp} from "firebase/firestore";
 import {amounts} from "./amounts.js";
 import {changeCredentials} from "./credentials.js";
+import {proposalBadges} from "./proposals.js";
 
 const $=selector=>document.querySelector(selector);
 const portalLink=id=>location.origin+location.pathname+"#client/"+id;
@@ -80,7 +81,7 @@ export function profile(ctx,c){
     '<section class="panel">'+head("Invoices",btn("Link invoice","client-assign",c.id)+btn("+ New invoice","client-invoice",c.id,"primary"))+
     (bills.length?invoiceList(bills):'<p>No invoices yet.</p>')+'</section>'+
     '<section class="panel">'+head("Proposals",btn("+ New proposal","client-offer",c.id))+
-    (proposals.map(p=>'<div class="row"><strong>'+h(JSON.parse(p.snapshot).number)+'</strong><div class="tools"><span class="tag">'+h(p.state)+'</span>'+
+    (proposals.map(p=>'<div class="row"><strong>'+h(JSON.parse(p.snapshot).number)+'</strong><div class="tools">'+proposalBadges(p)+
       btn("Open","proposal-open",p.id)+'</div></div>').join("")||'<p>No proposals yet.</p>')+'</section>'+
     '<section class="panel">'+head("Correspondence")+
     (old.length?'<div class="tools">'+old.map(r=>btn("Earlier chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+

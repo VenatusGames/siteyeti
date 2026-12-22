@@ -41,12 +41,15 @@
  </div>
 </section>
 <div id="workspace" hidden>
- <aside>
+ <div class="drawer">
+ <aside id="sidebar">
   <div class="brand"><img src="assets/yeti-face.svg" alt="">site<span>Yeti</span></div>
   <nav aria-label="Workspace"></nav>
   <div class="account"><small id="who"></small><button id="admin-name" hidden>My account</button><button id="logout">Sign out</button></div>
   <a class="home-link" href="/"><svg class="arrow arrow-left" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>Back to homepage</a>
  </aside>
+ <button type="button" id="drawer-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Close sidebar" hidden></button>
+ </div>
  <main>
   <header><h1 id="title"></h1><div id="actions"></div></header>
   <div id="content"></div>
