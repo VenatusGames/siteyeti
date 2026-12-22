@@ -10,7 +10,8 @@ import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
 import {ranges,revenueReport,revenuePage,overviewMetrics,bindMonthlyChart} from "./revenue.js";
-import {mountPlanning} from "./planning.js";
+import {mountPlanning,mountClientNotes} from "./planning.js";
+import {mountClientWork} from "./client-work.js";
 import {billingPreview,billingPage} from "./billing.js";
 import {createListSearch} from "./list-search.js";
 import {probeSite,siteStatus} from "./site-health.js";
@@ -46,7 +47,7 @@ const paths={
 };
 const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
-let replyName="",unread,selectedSite="",stopPlanning,siteDirectory;
+let replyName="",unread,selectedSite="",stopPlanning,siteDirectory,clientPanels;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
 let financeTab="Revenue",expenseError=false;
 let billing=billingPreview();
@@ -177,6 +178,8 @@ function setupDrawer(){
   };
 }
 function reset(){
+  clientPanels?.stop();
+  clientPanels=null;
   siteDirectory?.stop();
   siteDirectory=null;
   listSearch.reset();
@@ -472,6 +475,11 @@ function renderContent(html){
 }
 function render(){
   if(!user)return;
+  const activeClient=!portal&&section==="Clients"&&data.clients.find(c=>c.id===clientId);
+  if(clientPanels&&(!activeClient||clientPanels.id!==activeClient.id||clientPanels.name!==activeClient.name)){
+    clientPanels.stop();
+    clientPanels=null;
+  }
   if(stopPlanning){
     if(section==="Planning")return;
     stopPlanning();
@@ -565,7 +573,7 @@ function render(){
     productPage(context(),$("#content"));
     return;
   }else if(section==="Clients"){
-    const client=data.clients.find(c=>c.id===clientId);
+    const client=activeClient;
     $("#title").textContent=client?"Client profile":"Clients";
     $("#actions").innerHTML=client?btn("All clients","nav","Clients"):btn("+ New client","client-new","","primary");
     html=client?profile(context(),client):directory(context());
@@ -580,6 +588,17 @@ function render(){
     html=messages();
   }
   renderContent(html);
+  if(activeClient){
+    const notes=$(".client-notes"),work=$(".client-work");
+    if(clientPanels){
+      notes.replaceWith(clientPanels.notes);
+      work.replaceWith(clientPanels.work);
+    }else{
+      const stopNotes=mountClientNotes({...context(),editor:()=>replyName||user.email},activeClient,notes);
+      const stopWork=mountClientWork({...context(),money},activeClient,work);
+      clientPanels={id:activeClient.id,name:activeClient.name,notes,work,stop(){stopNotes();stopWork();}};
+    }
+  }
   if(searchable)listSearch.bind(section,data,!!portal);
   if($("#report-range")){
     $("#report-range").onchange=e=>{reportView.range=e.target.value;reportView.month="";render();};

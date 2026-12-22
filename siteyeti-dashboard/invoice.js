@@ -1,4 +1,5 @@
 import {amounts,savings,billingOptions,frequencies} from "./amounts.js";
+import {priceMarkup,linePriceMarkup} from "./price-markup.js";
 "use strict";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -75,16 +76,17 @@ for(const f of recurring){
   $("small.cycle").insertAdjacentHTML("beforebegin",'<div hidden>'+f.label+' thereafter<output id="renew-'+f.key+'"></output></div>');
 }
 function calculate() {
-  const {lines,subtotal,discount,tax,total,cycles,once} = amounts(current);
+  const {lines,subtotal,discount,tax,total,cycles,once,originalSubtotal,originalTotal,originalOnce} = amounts(current);
+  const hadDiscountedLines=!!$("#items .price-pair");
   for(const el of all(".cycle"))el.hidden=!cycles.length;
-  $("#once").textContent=format(once);
+  $("#once").innerHTML=priceMarkup(format,once,originalOnce);
   for(const f of recurring){
     const cycle=cycles.find(c=>c.key===f.key);
     const first=$("#"+f.key),renewal=$("#renew-"+f.key);
     first.parentElement.hidden=renewal.parentElement.hidden=!cycle;
     if(cycle){
-      first.textContent=format(cycle.net);
-      renewal.textContent=format(cycle.renewal);
+      first.innerHTML=priceMarkup(format,cycle.net,cycle.gross);
+      renewal.innerHTML=priceMarkup(format,cycle.renewal,cycle.originalRenewal);
     }
   }
   const symbol = new Intl.NumberFormat("en-US",{style:"currency", currency:current.currency,currencyDisplay:"narrowSymbol"})
@@ -97,14 +99,16 @@ function calculate() {
     grip.setAttribute("aria-label","Reorder "+(item.name||"item")+", position "+(i+1)+" of "+current.items.length);
     row.classList.toggle("is-free",!!item.free);
     $(".rate input",row).disabled=!!item.free || document.body.classList.contains("signed");
-    $("output",row).textContent = item.free ? "Free" : format(lines[i].net);
+    $("output",row).innerHTML = linePriceMarkup(format,lines[i],item.free);
     discountButton($(".discount",row),current.items[i].discount,lines[i].saved);
   });
-  $("#subtotal").textContent = format(subtotal);
+  $("#subtotal").innerHTML = priceMarkup(format,subtotal,originalSubtotal);
   discountButton($("#invoiceDiscount"),current.discount,discount);
   $("#discountAmount").textContent = discount ? "−" + format(discount) : "";
   $("#taxAmount").textContent = format(tax);
-  $("#total").textContent = format(total);
+  $("#total").innerHTML = priceMarkup(format,total,originalTotal);
+  // The amount column changes width when the first or last line discount changes.
+  if(hadDiscountedLines!==lines.some(line=>line.original>line.net))fitAll();
   $('[data-field="due"]').min = current.issue;
 }
 const discountType = $("#discountType"), discountValue = $("#discountValue");
@@ -117,8 +121,8 @@ function previewDiscount() {
   discountValue.max = discount.type === "percent" ? "100" : "9999999999999.99";
   const saved = savings(discountBase,discount);
   const capped = discount.type === "fixed" && Math.round(discount.value * 100) > discountBase;
-  $("#discountPreview").textContent = discountValue.validity.rangeOverflow ? "Enter a smaller discount." :
-    "You save " + format(saved) + " · " + format(discountBase - saved) + " before tax" + (capped ? " (capped at the price)" : "");
+  $("#discountPreview").innerHTML = discountValue.validity.rangeOverflow ? "Enter a smaller discount." :
+    "You save " + format(saved) + " · " + priceMarkup(format,discountBase-saved,discountBase) + " before tax" + (capped ? " (capped at the price)" : "");
 }
 function editDiscount(target) {
   discountTarget = target;

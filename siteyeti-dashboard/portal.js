@@ -1,5 +1,6 @@
 import {siteStatus} from "./site-health.js";
 import {amounts} from "./amounts.js";
+import {priceMarkup} from "./price-markup.js";
 import {documentBanner,previewLines} from "./document-cards.js";
 import {selected,needsSignature,proposalBadges,proposalStatus} from "./proposals.js";
 
@@ -21,14 +22,14 @@ function proposals({escapeText:h,arrowOut,price},list){
     const original=JSON.parse(p.snapshot);
     const approved=p.state==="accepted"||p.state==="converted";
     const offer=approved?selected(original,p.choices):original;
-    const {lines,total}=amounts(offer);
+    const {lines,total,originalTotal}=amounts(offer);
     const money=n=>price(n,offer.currency);
     const action=p.state==="sent"?"Review":needsSignature(p)?"Sign":"View";
     const issued=offer.issue?new Date(offer.issue+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
     const preview=previewLines(offer,lines,money,h,3);
     const extra=offer.items.length-3;
     const summary=p.state==="declined"?"<small>No invoice created</small>":
-      '<div><small>'+(approved?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong>'+money(total)+'</strong></div>';
+      '<div><small>'+(approved?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong>'+priceMarkup(money,total,originalTotal)+'</strong></div>';
     return `<a class="offer-tile ${p.state}" data-record="${h(p.id)}" href="#proposal/${encodeURIComponent(p.id)}" aria-label="${action} proposal ${h(offer.number)} · ${proposalStatus(p)}">
       ${documentBanner("Proposal",offer.number,h)}
       <div class="offer-meta proposal-meta">${proposalBadges(p)}<small>${h(issued)}</small></div>

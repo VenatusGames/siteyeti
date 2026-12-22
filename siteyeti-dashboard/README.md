@@ -30,6 +30,20 @@ Before the first live send, confirm that [Gmail API](https://console.cloud.googl
 
 Publish the reviewed Firestore rules with the new staff-only emailTemplates collection before using this version. Run `node --test mail.test.mjs` for local tests using a simulated transport. Review the sender and recipient before a real send. Check Gmail’s Sent folder before retrying any ambiguous result. Messages are sent as HTML and plain text with the mascot embedded. Replies return to Gmail and are separate from portal chat.
 
+### Services and responsibilities
+
+Open **Clients → View profile → Services**. Use **Import products** to select one or more catalog items and activate them for the client. Each service keeps a copy of the price, quantity, free offer, frequency and description. Later catalog edits leave those terms intact. Use **Add service** for custom work. A product can be imported once per profile. To resume a paused or ended service, expand **Paused and ended** and edit its status.
+
+Totals group active paid services by currency and frequency. They describe the agreed prices. Tracking services does not issue invoices, collect payments or change revenue. Under **Responsibilities**, track a general task or link it to a service, add an owner and due date, and check it off when finished. Expand **Completed** to reopen it. Deleting a service keeps its responsibilities.
+
+Only admins can read or change these records. They sync under `clients/{clientId}/work` even for clients without login access. Deleting the client removes the profile from the dashboard and retains the records under the old client ID.
+
+### Client notes
+
+Open **Clients → View profile → Client notes** to add a private note for the admin team. Titles are optional. Open a card to read the full note, edit it, pin it or delete it for everyone. When there are multiple notes, search by text or editor. The credit shows the last editor’s reply name or verified email and the time of the latest edit.
+
+Notes live in a separate admin-only collection under each client ID. They never appear in Support or trigger client notifications. Deleting a profile leaves its notes stored under the old ID, outside the active client directory.
+
 ### Unread messages
 
 **Messages** shows the total unread count and a count on each conversation. Clients see their count on **Support** and **Message siteYeti**. Viewing the latest message marks the conversation read for that login across devices. Other admins keep their own counts. Until the first read, incoming messages since that login’s last reply count as unread. Counts above 99 display as 99+.
@@ -112,6 +126,10 @@ Marking a recurring cost paid saves a payment and schedules the next renewal. In
 Only recorded payments reduce net income. Recurring estimates use the active schedules. Staff share these records and clients cannot see them.
 
 ### Proposals and invoices
+
+Discounted prices show the original amount crossed out on the left. Line amounts include quantity. The original total includes tax on the same items before any discounts. Recurring prices reflect item discounts, while document discounts apply only to the first bill.
+
+Mark a priced item **Free** to show its original line amount crossed out beside **Free**. A free item without a recorded price shows **Free** alone. Free items contribute zero to subtotals, tax and renewals. Free products can store an optional original unit price, which carries over to documents in the same currency.
 
 **Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. Workspace actions and private review links stay off the printed page. Clients make selections in **Proposals → Review** or via their review link.
 

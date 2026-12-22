@@ -1,26 +1,35 @@
 import {addDoc,collection,doc,runTransaction,serverTimestamp} from "firebase/firestore";
 import {billingOptions,frequencyLabel} from "./amounts.js";
+import {freePriceMarkup} from "./price-markup.js";
 
-const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
+export const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
 
-function line(product){
+function line(product,currency=product.currency){
+  // A free product may be used across currencies. Never relabel its original price.
+  const cents=product.free&&currency===product.currency?product.originalCents||0:product.cents;
   return {
     name:product.name, description:product.description,
-    qty:String(product.units/1000), rate:(product.cents/100).toFixed(2),
+    qty:String(product.units/1000), rate:(cents/100).toFixed(2),
     free:product.free, billing:product.billing||"once"
   };
 }
 
-function matching(products,search){
+export function matching(products,search){
   const q=search.trim().toLowerCase();
   return products.filter(p=>[p.name,p.description,p.currency].some(s=>s.toLowerCase().includes(q)))
     .sort((a,b)=>a.name.localeCompare(b.name));
 }
 
-function details({escapeText:h,price},p){
+function productPrice({escapeText:h,price},p){
+  const money=cents=>h(p.currency)+" "+price(cents,p.currency);
+  return p.free?freePriceMarkup(money,p.originalCents):money(p.cents);
+}
+
+function details(ctx,p){
+  const h=ctx.escapeText;
   return '<div class="product-copy"><h3>'+h(p.name)+'</h3><p>'+h(p.description)+'</p>'+
     '<small>'+frequencyLabel(p.billing)+' · Qty '+p.units/1000+'</small></div>'+
-    '<strong class="product-price">'+(p.free?"Free":h(p.currency)+" "+price(p.cents,p.currency))+'</strong>';
+    '<strong class="product-price">'+productPrice(ctx,p)+'</strong>';
 }
 
 function dialog(title,html){
@@ -67,7 +76,7 @@ export function productPage(ctx,content){
     content.querySelector(".product-list").innerHTML=matching(ctx.data.products,search.value).map(p=>
       '<article class="record-card product-card"><div class="split"><span class="tag open">'+frequencyLabel(p.billing)+'</span><small>Qty '+p.units/1000+'</small></div>'+
       '<div class="record-copy"><h2 title="'+ctx.escapeText(p.name)+'">'+ctx.escapeText(p.name)+'</h2><p>'+ctx.escapeText(p.description)+'</p></div>'+
-      '<strong class="record-price">'+(p.free?"Free":ctx.escapeText(p.currency)+" "+ctx.price(p.cents,p.currency))+'</strong>'+
+      '<strong class="record-price">'+productPrice(ctx,p)+'</strong>'+
       '<div class="record-actions">'+ctx.btn("Edit","product-edit",p.id)+ctx.btn("Delete","product-delete",p.id,"link danger")+'</div></article>').join("")||
       '<div class="empty"><h3>'+(ctx.data.products.length?"No matching products":"Add your first product")+'</h3><p>'+
       (ctx.data.products.length?"Try a different name or description.":"Create a reusable service here or save an item from an invoice or proposal.")+'</p></div>';
@@ -103,7 +112,7 @@ export function productForm(ctx,item={},existing=null,onSaved){
       <label>Product or service<input name="name" required maxlength="160" placeholder="Website maintenance" autofocus></label>
       <label>Description<textarea name="description" maxlength="4000" rows="3" placeholder="What’s included"></textarea></label>
       <div class="product-grid">
-        <label>Unit price<input name="rate" type="number" step="0.01" min="0.01" max="99999999.99" required placeholder="0.00"></label>
+        <label><span class="rate-title">Unit price</span><input name="rate" type="number" step="0.01" min="0.01" max="99999999.99" required placeholder="0.00"></label>
         <label>Currency<select name="currency">${currencies.map(c=>'<option>'+c+'</option>').join("")}</select></label>
         <label>Quantity<input name="qty" type="number" step="0.001" min="0.001" max="99999" required></label>
       </div>
@@ -125,7 +134,12 @@ export function productForm(ctx,item={},existing=null,onSaved){
   field("currency").value=item.currency||"USD";
   field("currency").disabled=!!onSaved;
   field("free").checked=!!item.free;
-  field("free").onchange=()=>{field("rate").disabled=field("free").checked;};
+  field("free").onchange=()=>{
+    const free=field("free").checked;
+    field("rate").required=!free;
+    field("rate").min=free?"0":"0.01";
+    form.querySelector(".rate-title").textContent=free?"Original unit price (optional)":"Unit price";
+  };
   field("free").onchange();
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -133,11 +147,13 @@ export function productForm(ctx,item={},existing=null,onSaved){
     button.disabled=true;
     try{
       const free=field("free").checked;
+      const cents=Math.round(Number(field("rate").value)*100);
       const product={
         name:field("name").value.trim(),description:field("description").value.trim(),
         units:Math.round(Number(field("qty").value)*1000),currency:field("currency").value,billing:field("billing").value,
         // Legacy Firestore schema requires this placeholder. Product lines ignore it.
-        cents:free?0:Math.round(Number(field("rate").value)*100),free,required:false,
+        cents:free?0:cents,free,required:false,
+        ...(free&&cents>0?{originalCents:cents}:{}),
         revision:(existing?.revision||0)+1,by:ctx.uid,updated:serverTimestamp()
       };
       if(!product.name || product.name.length>160 || product.description.length>4000)
@@ -180,7 +196,7 @@ export function pickProducts(ctx,currency,add){
       ctx.toast("The library changed. Reopen Add products to see current prices.");
       return;
     }
-    add(items.map(line));
+    add(items.map(product=>line(product,currency)));
     box.close();
   };
   box.querySelector(".new").onclick=()=>{

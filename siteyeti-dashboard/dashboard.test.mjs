@@ -10,6 +10,25 @@ import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes} from "./planning.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount} from "./unread.js";
+import {activeServiceTotals,serviceFromProduct} from "./client-work.js";
+
+test("client services snapshot product terms and total active charges by currency and period",()=>{
+  const product={id:"hosting",name:"Hosting",description:"Managed",units:1500,cents:1299,free:false,currency:"USD",billing:"monthly"};
+  const service=serviceFromProduct(product,"2026-07-01");
+  product.cents=5000;
+  assert.equal(service.rate,1299);
+  assert.equal(service.details,"Managed");
+  assert.equal(service.status,"active");
+  assert.equal(service.productId,"hosting");
+  const free=serviceFromProduct({...product,free:true,cents:0,originalCents:1200},"2026-07-01");
+  assert.equal(free.rate,1200);
+  assert.deepEqual(activeServiceTotals([service,free,{...service,status:"paused"},{...service,status:"ended"},
+    {...service,currency:"EUR"},{...service,billing:"annual"},{...service,productId:"",units:1000}]),[
+    {currency:"EUR",billing:"monthly",cents:1949},
+    {currency:"USD",billing:"monthly",cents:3248},
+    {currency:"USD",billing:"annual",cents:1949}
+  ]);
+});
 
 test("unread badges count incoming messages for each account independently",()=>{
   const messages=[
@@ -63,7 +82,7 @@ test("billing previews are temporary and client examples never contain admin dra
   assert.equal(example[0].name,"Website hosting");
   assert.deepEqual(billingPreview().bills,[]);
 });
-import {proposalBadges,proposalPage,needsSignature,convertAccepted} from "./proposals.js";
+import {proposalBadges,proposalPage,proposalList,needsSignature,convertAccepted} from "./proposals.js";
 
 test("proposal signatures gate approval and legacy conversion, with separate badges and print evidence",()=>{
   const snapshot=JSON.stringify({number:"P1",client:"Aspen",currency:"USD",items:[{name:"Design",qty:1,rate:100,required:true}]});
@@ -263,11 +282,64 @@ test("first bill discounts stay separate from tax-inclusive renewals",()=>{
     {qty:1,rate:80,billing:"annual",free:true}
   ]});
   assert.equal(bill.total,40700);
+  assert.equal(bill.originalTotal,45100);
+  assert.equal(bill.originalSubtotal,41000);
+  assert.equal(bill.originalOnce,10000);
+  assert.deepEqual(bill.cycles.map(c=>c.originalRenewal),[1100,11000,22000]);
   assert.equal(bill.once,10000);
   assert.deepEqual(bill.cycles.map(c=>[c.key,c.renewal]),[
     ["monthly",1100],["quarterly",9900],["annual",22000]
   ]);
   assert.deepEqual(amounts({items:[{qty:1,rate:10}]}).cycles,[]);
+});
+
+test("discount displays compare like-for-like prices after selections and tax",()=>{
+  const invoice={number:"INV-1",client:"Sample",currency:"USD",tax:10,discount:{type:"fixed",value:5},items:[
+    {name:"Hosting",qty:2,rate:50,required:true,billing:"monthly",discount:{type:"percent",value:20}},
+    {name:"Training",qty:1,rate:250},{name:"Consultation",qty:1,rate:10,free:true,required:true}
+  ]};
+  const proposal={id:"example",state:"accepted",choices:"D",snapshot:JSON.stringify(invoice)};
+  const ctx={price:n=>"$"+(n/100).toFixed(2),escapeText:s=>s||"",btn:()=>"",arrowOut:"",
+    data:{clients:[],proposals:[proposal],invoices:[]}};
+  const selectedTotal=/<del [^>]*>\$110\.00<\/del> <ins [^>]*>\$82\.50<\/ins>/;
+  for(const review of [true,false]){
+    const html=proposalPage({...ctx,review},proposal);
+    assert.match(html,selectedTotal);
+    assert.match(html,/<del [^>]*>\$100\.00<\/del> <ins [^>]*>\$80\.00<\/ins>/);
+    assert.match(html,/<del [^>]*>\$110\.00<\/del> <ins [^>]*>\$88\.00<\/ins>/);
+    assert.match(html,/<del [^>]*>\$10\.00<\/del> <ins [^>]*>Free<\/ins>/);
+    assert.doesNotMatch(html,/<del [^>]*>\$250\.00/);
+  }
+  assert.match(portalPage(ctx,"Proposals"),selectedTotal);
+  assert.match(portalPage(ctx,"Proposals"),/<del [^>]*>\$10\.00<\/del> <ins [^>]*>Free<\/ins>/);
+  assert.match(proposalList(ctx,[proposal],true),selectedTotal);
+  for(const client of [false,true]){
+    const html=invoiceCards(ctx,[{invoice,state:"open"}],client);
+    assert.match(html,/<del [^>]*>\$385\.00<\/del> <ins [^>]*>\$357\.50<\/ins>/);
+    assert.match(html,/<del [^>]*>\$100\.00<\/del> <ins [^>]*>\$80\.00\/mo<\/ins>/);
+  }
+});
+
+test("free items show their full original value when known and never bill it",()=>{
+  const ctx={price:n=>"$"+n/100,escapeText:String,btn:()=>""};
+  const item={name:"Service",qty:1,rate:50};
+  const card=(line,discount)=>invoiceCards(ctx,[{invoice:{items:[line],discount},state:"draft"}],false);
+  assert.doesNotMatch(card(item),/<del/);
+  const free={...item,qty:2.5,free:true,billing:"monthly",discount:{type:"fixed",value:1}};
+  assert.match(card(free),/<del [^>]*>\$125<\/del> <ins [^>]*>Free<\/ins>/);
+  for(const rate of [0,"",undefined]){
+    const html=card({...free,rate});
+    assert.doesNotMatch(html,/<del/);
+    assert.match(html,/>Free</);
+  }
+  const bill=amounts({items:[free],tax:"10"});
+  assert.equal(bill.lines[0].original,12500);
+  assert.equal(bill.lines[0].saved,0);
+  assert.equal(bill.total,0);
+  assert.equal(bill.cycles[0].renewal,0);
+  assert.equal(amounts({items:[{...free,free:false}]}).total,12400);
+  assert.match(card({...item,discount:{type:"fixed",value:80}}),/<del [^>]*>\$50<\/del> <ins [^>]*>\$0<\/ins>/);
+  assert.equal(card(item,{type:"percent",value:15}).match(/<del /g).length,1);
 });
 
 test("status checks distinguish confirmed HTTP codes from hidden and failed responses",async()=>{

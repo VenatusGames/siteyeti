@@ -1,5 +1,6 @@
 import {doc,runTransaction,onSnapshot,updateDoc,serverTimestamp} from "firebase/firestore";
 import {amounts,frequencyLabel} from "./amounts.js";
+import {priceMarkup,linePriceMarkup} from "./price-markup.js";
 import {confirmRemoval} from "./confirm-removal.js";
 
 const status={draft:"Draft",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
@@ -36,7 +37,7 @@ export async function prepareProposal({db,data},offer,revision){
   if(offer.email.length>254)throw Error("Check the client email address.");
   offer.signatures={};
   for(const item of offer.items){
-    if(item.free){item.rate="0";delete item.discount;}
+    if(item.free)delete item.discount;
   }
   const snapshot=JSON.stringify(offer);
   if(new Blob([snapshot]).size>700000)throw Error("This proposal is too large to save.");
@@ -52,18 +53,19 @@ export function proposalList({btn,escapeText:h,price},list,cards=false){
   if(!list.length)return '<p class="empty">Create a proposal to let a client choose their services.</p>';
   const entries=list.map(p=>{
     const offer=JSON.parse(p.snapshot);
-    const total=amounts(final(p)?selected(offer,p.choices):offer).total;
+    const {total,originalTotal}=amounts(final(p)?selected(offer,p.choices):offer);
+    const displayTotal=priceMarkup(n=>price(n,offer.currency),total,originalTotal);
     if(cards){
       const editable=p.state==="draft"||p.state==="sent";
       const client=offer.client||"No client selected";
       const count=final(p)?selected(offer,p.choices).items.length:p.count;
       return '<article class="record-card proposal-card" data-record="'+h(p.id)+'"><div class="proposal-heading"><strong title="'+h(offer.number)+'">'+h(offer.number)+'</strong>'+proposalBadges(p)+'</div>'+
         '<div class="record-copy"><h2 title="'+h(client)+'">'+h(client)+'</h2><p>'+h(offer.issue)+' · '+count+(count===1?" item":" items")+'</p></div>'+
-        '<div><small>'+(final(p)?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong class="record-price">'+price(total,offer.currency)+'</strong></div>'+
+        '<div><small>'+(final(p)?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong class="record-price">'+displayTotal+'</strong></div>'+
         '<div class="record-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+btn("Delete","proposal-delete",p.id,"danger")+'</div></article>';
     }
     return '<div class="row"><div><strong>'+h(offer.number)+' · '+h(offer.client||"No client")+'</strong><small>'+h(p.email)+'</small></div>'+
-      '<div class="tools"><strong>'+price(total,offer.currency)+'</strong>'+proposalBadges(p)+
+      '<div class="tools"><strong>'+displayTotal+'</strong>'+proposalBadges(p)+
       btn("Open","proposal-open",p.id)+'</div></div>';
   }).join("");
   return cards?'<section class="widget-grid">'+entries+'</section>':entries;
@@ -143,7 +145,7 @@ export function proposalPage(ctx,p){
     return '<div class="row service"><div class="service-copy"><h3>'+h(item.name||"Untitled item")+' <span class="tag '+(item.required?"open":"")+'">'+(item.required?"Required":"Optional")+'</span></h3>'+
       '<p class="description">'+h(item.description)+'</p><small>'+frequencyLabel(item.billing)+' · Qty '+h(item.qty)+(item.free?" · No charge":" × "+money(Math.round(Number(item.rate)*100)))+
       (line.saved?" · "+h(item.discount.label||"Discount")+" −"+money(line.saved):"")+'</small></div>'+
-      '<div class="service-price"><strong>'+(item.free?"Free":money(line.net))+'</strong>'+action+'</div></div>';
+      '<div class="service-price"><strong>'+linePriceMarkup(money,line,item.free)+'</strong>'+action+'</div></div>';
   }).join("");
   const chosen=final(p)?selected(offer,p.choices):offer;
   if(!review)return preview(ctx,p,offer,lines,chosen);
@@ -163,11 +165,12 @@ export function proposalPage(ctx,p){
 }
 function summary({price,escapeText:h},offer,label){
   const a=amounts(offer);
-  const row=(key,value,style="")=>'<div class="split '+style+'"><span>'+key+'</span><strong>'+price(value,offer.currency)+'</strong></div>';
-  return (a.cycles.length?row("One-time",a.once)+a.cycles.map(c=>row(c.first,c.net)).join(""):"")+
-    row("Subtotal",a.subtotal)+(a.discount?row(h(offer.discount.label||"Discount"),-a.discount):"")+
-    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.cycles.length?"First bill":label,a.total,"bill-total")+
-    (a.cycles.length?a.cycles.map(c=>row(c.label+" thereafter",c.renewal)).join("")+'<small>Item discounts repeat. Proposal discounts apply to the first bill only.</small>':"");
+  const money=n=>price(n,offer.currency);
+  const row=(key,value,original,style="")=>'<div class="split '+style+'"><span>'+key+'</span><strong>'+priceMarkup(money,value,original)+'</strong></div>';
+  return (a.cycles.length?row("One-time",a.once,a.originalOnce)+a.cycles.map(c=>row(c.first,c.net,c.gross)).join(""):"")+
+    row("Subtotal",a.subtotal,a.originalSubtotal)+(a.discount?row(h(offer.discount.label||"Discount"),-a.discount):"")+
+    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.cycles.length?"First bill":label,a.total,a.originalTotal,"bill-total")+
+    (a.cycles.length?a.cycles.map(c=>row(c.label+" thereafter",c.renewal,c.originalRenewal)).join("")+'<small>Item discounts repeat. Proposal discounts apply to the first bill only.</small>':"");
 }
 export function watchProposal(ctx){
   const {db,review,blocked,toast}=ctx;

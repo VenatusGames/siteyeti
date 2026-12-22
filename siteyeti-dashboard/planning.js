@@ -10,8 +10,7 @@ export function filterNotes(notes,search){
 }
 
 // Keep the editor's original revision even when a live update replaces its card.
-async function writeNote({db,uid,editor},original,values){
-  const notes=collection(db,"planning");
+async function writeNote({db,uid,editor,notes},original,values){
   const ref=original?doc(notes,original.id):doc(notes);
   const author=editor();
   await runTransaction(db,async tx=>{
@@ -24,13 +23,15 @@ async function writeNote({db,uid,editor},original,values){
 
 function editNote(ctx,note){
   const h=ctx.escapeText;
-  const box=form(note?"Edit note":"New note",
-    '<label>Title<input name="title" required maxlength="120" placeholder="What are we planning?" value="'+h(note?.title)+'"></label>'+
-    '<label>Note<textarea name="body" required maxlength="20000" rows="10" placeholder="Add ideas, decisions or next steps…">'+h(note?.body)+'</textarea></label>'+
+  const client=ctx.client;
+  const box=form(client?(note?"Edit client note":"Add client note"):(note?"Edit note":"New note"),
+    (client?'<p><strong>'+h(client.name)+'</strong> · Admins only</p>':"")+
+    '<label>Title'+(client?" (optional)":"")+'<input name="title" '+(client?"":"required")+' maxlength="120" placeholder="'+(client?"e.g. Launch preferences":"What are we planning?")+'" value="'+h(note?.title)+'"></label>'+
+    '<label>Note<textarea name="body" required maxlength="20000" rows="'+(client?6:10)+'" placeholder="'+(client?"Share context, decisions or follow-ups with the team…":"Add ideas, decisions or next steps…")+'">'+h(note?.body)+'</textarea></label>'+
     '<label class="inline"><input type="checkbox" name="pinned" '+(note?.pinned?"checked":"")+'>Pin to top for everyone</label>'+
     '<small>Shared with all siteYeti admins.</small>',async values=>{
       const title=values.title.trim(),body=values.body.trim();
-      if(!title||!body)throw Error("Enter a title and a note.");
+      if(!body||(!client&&!title))throw Error(client?"Enter a note.":"Enter a title and a note.");
       await writeNote(ctx,note,{title,body,pinned:!!values.pinned});
       ctx.toast("Note saved");
     });
@@ -42,7 +43,7 @@ function editNote(ctx,note){
   remove.textContent="Delete";
   box.querySelector("footer").prepend(remove);
   remove.onclick=async()=>{
-    if(!confirm('Delete “'+note.title+'” for all admins?'))return;
+    if(!confirm(client?'Delete this note about '+client.name+' for all admins?':'Delete “'+note.title+'” for all admins?'))return;
     const save=box.querySelector(".primary");
     remove.disabled=save.disabled=true;
     try{
@@ -55,25 +56,42 @@ function editNote(ctx,note){
 }
 
 export function mountPlanning(ctx,container,actions){
-  const {db,escapeText:h}=ctx;
   actions.innerHTML='<button class="primary" id="note-new" disabled>+ New note</button>';
-  const create=actions.querySelector("button");
-  create.onclick=()=>editNote(ctx,null);
   container.innerHTML='<div class="split planning-tools"><div><h2>Team notes</h2><p>Shared with siteYeti admins only</p></div>'+
     '<input type="search" id="note-search" aria-label="Search planning notes" placeholder="Search notes or editors…"></div>'+
     '<div class="note-grid">Loading notes…</div>';
+  return watchNotes({...ctx,notes:collection(ctx.db,"planning")},container,actions.querySelector("button"));
+}
+
+export function mountClientNotes(ctx,client,container){
+  container.innerHTML='<div class="split"><div class="tools"><h2>Client notes</h2><span class="tag">Admins only</span></div>'+
+    '<button class="primary" id="note-new" disabled>+ Add note</button></div>'+
+    '<input hidden type="search" id="note-search" aria-label="Search client notes" placeholder="Search notes or editors…">'+
+    '<div class="note-grid">Loading notes…</div>';
+  const notes=collection(ctx.db,"clients",client.id,"notes");
+  return watchNotes({...ctx,client,notes},container,container.querySelector("#note-new"));
+}
+
+function watchNotes(ctx,container,create){
+  const {escapeText:h,client}=ctx;
+  create.onclick=()=>editNote(ctx,null);
   const grid=container.querySelector(".note-grid");
   const search=container.querySelector("#note-search");
   let notes=[];
   function draw(){
+    if(client)search.hidden=notes.length<2&&!search.value;
     const matches=filterNotes(notes,search.value);
+    if(client&&!matches.length){
+      grid.innerHTML='<p>'+(notes.length?"No matching notes.":"Share client preferences, decisions and follow-ups with the team.")+'</p>';
+      return;
+    }
     grid.innerHTML=matches.map(note=>{
       const date=note.updated?.toDate().toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"});
       return '<button class="panel note-card" data-note="'+h(note.id)+'">'+
         '<span class="split">'+(note.pinned?'<span class="tag">Pinned</span>':'<span class="note-label">Note</span>')+
         '<span class="note-edit">Edit '+ctx.arrowOut+'</span></span>'+
-        '<strong>'+h(note.title)+'</strong><span class="note-body">'+h(note.body)+'</span>'+
-        '<span class="note-credit"><b>'+h(note.editor)+'</b><small>'+(date||"Saving…")+'</small></span></button>';
+        (note.title?'<strong>'+h(note.title)+'</strong>':"")+'<span class="note-body">'+h(note.body)+'</span>'+
+        '<span class="note-credit"><b>'+(client&&note.revision>1?"Edited by ":"")+h(note.editor)+'</b><small>'+(date||"Saving…")+'</small></span></button>';
     }).join("")||'<div class="panel empty">'+(notes.length?'<h3>No matching notes</h3><p>Try a different title, phrase or editor.</p>':
       '<img src="assets/yeti-face.svg" alt=""><h3>No team notes yet</h3><p>Create a note to share plans and ideas with the team.</p>')+'</div>';
   }
@@ -82,12 +100,12 @@ export function mountPlanning(ctx,container,actions){
     if(card)editNote(ctx,notes.find(n=>n.id===card.dataset.note));
   };
   search.oninput=draw;
-  return onSnapshot(collection(db,"planning"),snapshot=>{
+  return onSnapshot(ctx.notes,snapshot=>{
     notes=snapshot.docs.map(d=>({...d.data(),id:d.id}));
     create.disabled=false;
     draw();
   },()=>{
     create.disabled=search.disabled=true;
-    grid.textContent="Unable to load notes. Reopen Planning to retry.";
+    grid.textContent="Unable to load notes. Reopen "+(client?"the client profile":"Planning")+" to retry.";
   });
 }

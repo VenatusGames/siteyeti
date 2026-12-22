@@ -1,4 +1,5 @@
 import {amounts,frequencies} from "./amounts.js";
+import {priceMarkup,linePriceMarkup} from "./price-markup.js";
 
 export function documentBanner(title,number,h){
   return '<div class="offer-banner"><div><h3>'+title+'</h3><span title="'+h(number)+'">'+h(number)+
@@ -8,7 +9,7 @@ export function documentBanner(title,number,h){
 export function previewLines(doc,lines,money,h,limit){
   return doc.items.slice(0,limit).map((item,i)=>{
     const unit=frequencies.find(f=>f.key===item.billing)?.unit;
-    const amount=item.free?"Free":money(lines[i].net)+(unit?"/"+unit:"");
+    const amount=linePriceMarkup(money,lines[i],item.free,unit?"/"+unit:"");
     return '<div><span title="'+h(item.name)+'">'+h(item.name||"Untitled item")+'</span><b>'+amount+'</b></div>';
   }).join("");
 }
@@ -39,6 +40,7 @@ export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
     const billing=amounts(i);
     const money=n=>price(n,i.currency);
     const renewals=billing.cycles.map(c=>money(c.renewal)+"/"+c.unit+" thereafter").join(" · ");
+    const renewalPrices=billing.cycles.map(c=>priceMarkup(money,c.renewal,c.originalRenewal,"/"+c.unit)+" thereafter").join(" · ");
     const open=btn(draft?"Edit":canSign?"Sign":"View","edit",id,"primary");
     const next=draft?btn("Issue","issue",id):paid?btn("Mark unpaid","reopen",id):
       ready?btn("Mark paid","pay",id):btn("Edit","withdraw-invoice",id);
@@ -50,8 +52,8 @@ export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
       <div class="offer-meta"><span class="tag">${status}</span><small class="${late?"danger":""}">${dateText}</small></div>
       <div class="invoice-party"><h4 title="${client}">${client}</h4><small>${count} ${count===1?"item":"items"}</small></div>
       <div class="offer-lines">${previewLines(i,billing.lines,money,h,2)}</div>
-      <small class="billing-step">${state==="open"?label:h(renewals)}</small>
-      <div class="offer-bottom" title="${h(renewals)}"><small>${billing.cycles.length?"First bill":"Total"} · ${h(i.currency)}</small><strong>${money(billing.total)}</strong></div>
+      <small class="billing-step">${state==="open"?label:renewalPrices}</small>
+      <div class="offer-bottom" title="${h(renewals)}"><small>${billing.cycles.length?"First bill":"Total"} · ${h(i.currency)}</small><strong>${priceMarkup(money,billing.total,billing.originalTotal)}</strong></div>
       <div class="invoice-actions">${open}${manage}</div>
     </article>`;
   });
