@@ -176,33 +176,38 @@ function moveRow(row,to){
 // Only move the real inputs on drop. Until then the original order stays intact,
 // so cancelling a touch or pressing Escape does not modify the document.
 let dragging=false;
+items.addEventListener("contextmenu",event=>{
+  if(event.target.closest(".grip"))event.preventDefault();
+});
 items.addEventListener("pointerdown",event=>{
   const grip=event.target.closest(".grip");
   if(!grip||grip.disabled||dragging||event.button!==0||!event.isPrimary)return;
+  event.preventDefault();
+  grip.focus({preventScroll:true});
   const row=grip.closest(".row");
   const rows=[...items.children];
   const from=rows.indexOf(row);
   const bounds=rows.map(el=>el.getBoundingClientRect());
-  const start=event.pageY;
+  const start=event.clientY+window.scrollY;
   const id=event.pointerId;
   const top=$(".toolbar").getBoundingClientRect().bottom;
   let y=event.clientY,to=from,frame;
-  grip.setPointerCapture(id);
+  // Capture on the stationary list so the pointer stays attached as rows shift.
+  items.setPointerCapture(id);
   dragging=true;
+  items.classList.add("sorting");
+  row.classList.add("dragging");
   const listeners=new AbortController();
   const on=(el,type,fn)=>el.addEventListener(type,fn,{signal:listeners.signal});
   function preview(){
     const dy=y+window.scrollY-start;
-    if(!row.classList.contains("dragging")){
-      if(Math.abs(dy)<4)return;
-      items.classList.add("sorting");
-      row.classList.add("dragging");
-    }
     const {top,bottom,height}=bounds[from];
     row.style.transform="translateY("+Math.max(bounds[0].top-top,Math.min(bounds.at(-1).bottom-bottom,dy))+"px)";
+    // The centered handle chooses the destination, even for unequal row heights.
+    const center=top+height/2+dy;
     let target=from;
-    while(dy<0&&target>0&&top+dy<bounds[target-1].top+bounds[target-1].height/2)target--;
-    while(dy>0&&target<rows.length-1&&bottom+dy>bounds[target+1].top+bounds[target+1].height/2)target++;
+    while(target>0&&center<bounds[target].top)target--;
+    while(target<rows.length-1&&center>=bounds[target].bottom)target++;
     if(target===to)return;
     to=target;
     rows.forEach((el,i)=>{
@@ -225,23 +230,26 @@ items.addEventListener("pointerdown",event=>{
     listeners.abort();
     cancelAnimationFrame(frame);
     dragging=false;
-    if(grip.hasPointerCapture(id))grip.releasePointerCapture(id);
+    if(items.hasPointerCapture(id))items.releasePointerCapture(id);
     items.classList.remove("sorting");
     row.classList.remove("dragging");
     rows.forEach(el=>el.style.transform="");
     if(drop)moveRow(row,to);
   }
-  on(grip,"pointermove",e=>{
+  on(window,"pointermove",e=>{
     if(e.pointerId!==id)return;
     y=e.clientY;
     preview();
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(scroll);
   });
-  on(grip,"pointerup",e=>{if(e.pointerId===id){y=e.clientY;preview();finish(true);}});
-  for(const type of ["lostpointercapture","pointercancel"])on(grip,type,e=>{if(e.pointerId===id)finish(false);});
+  on(window,"pointerup",e=>{if(e.pointerId===id){y=e.clientY;preview();finish(true);}});
+  on(items,"lostpointercapture",e=>{if(e.target===items&&e.pointerId===id)finish(false);});
+  on(window,"pointercancel",e=>{if(e.pointerId===id)finish(false);});
   on(window,"keydown",e=>{if(e.key==="Escape")finish(false);});
-  for(const type of ["blur","resize","beforeprint"])on(window,type,()=>finish(false));
+  const width=innerWidth;
+  on(window,"resize",()=>{if(innerWidth!==width)finish(false);});
+  for(const type of ["blur","beforeprint"])on(window,type,()=>finish(false));
 });
 items.addEventListener("keydown",e=>{
   if(!e.target.matches(".grip")||dragging||!["ArrowUp","ArrowDown"].includes(e.key))return;

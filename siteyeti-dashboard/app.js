@@ -12,6 +12,8 @@ import {productPage,productAction,pickProducts,productForm} from "./products.js"
 import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal} from "./proposals.js";
 
 const $=s=>document.querySelector(s);
+const editorVersion=new URL(document.currentScript.src).searchParams.get("v");
+const editorQuery=editorVersion?"?v="+encodeURIComponent(editorVersion):"";
 const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const invite=location.hash.match(/^#chat\/([A-Za-z0-9]{20})$/)?.[1];
 const review=location.hash.match(/^#proposal\/([a-f0-9-]{36})$/)?.[1];
@@ -591,10 +593,10 @@ function edit(record,proposal=false,client=null,reuse=null){
       }
     };
     const script=win.document.createElement("script");
-    script.src=new URL("invoice.js",location.href).href;
+    script.src=new URL("invoice.js"+editorQuery,location.href).href;
     win.document.body.append(script);
   };
-  frame.srcdoc=editor;
+  frame.srcdoc=editor.replace("invoice.css","invoice.css"+editorQuery);
   document.body.append(frame);
 }
 document.addEventListener("click",async e=>{

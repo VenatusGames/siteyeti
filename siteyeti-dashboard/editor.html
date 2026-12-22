@@ -92,25 +92,27 @@
  </article>
 </main>
 <template id="line">
-  <div class="grid row">
-    <div>
-      <button type="button" class="grip" aria-label="Reorder item" aria-keyshortcuts="ArrowUp ArrowDown" title="Drag to reorder or use the up and down keys">
-        <svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:4"><path d="M8 5h0m8 0h0M8 12h0m8 0h0M8 19h0m8 0h0"/></svg>
-      </button>
-      <textarea class="name" rows="1" data-key="name" placeholder="Item name" aria-label="Item name"></textarea>
-      <textarea rows="1" data-key="description" placeholder="Add a description" aria-label="Item description"></textarea>
-      <div class="item-flags">
-        <select class="billing" aria-label="Billing frequency"></select>
-        <select class="scope" aria-label="Item requirement"><option value="optional">Optional</option><option value="required">Required</option></select>
-        <label><input type="checkbox" class="free"> Free</label>
+  <div class="row">
+    <button type="button" class="grip" aria-label="Reorder item" aria-keyshortcuts="ArrowUp ArrowDown" title="Drag to reorder or use the up and down keys">
+      <svg viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:4"><path d="M8 5h0m8 0h0M8 12h0m8 0h0M8 19h0m8 0h0"/></svg>
+    </button>
+    <div class="grid line-fields">
+      <div>
+        <textarea class="name" rows="1" data-key="name" placeholder="Item name" aria-label="Item name"></textarea>
+        <textarea rows="1" data-key="description" placeholder="Add a description" aria-label="Item description"></textarea>
+        <div class="item-flags">
+          <select class="billing" aria-label="Billing frequency"></select>
+          <select class="scope" aria-label="Item requirement"><option value="optional">Optional</option><option value="required">Required</option></select>
+          <label><input type="checkbox" class="free"> Free</label>
+        </div>
+        <button class="discount"></button>
+        <button class="save-product" title="Save this line to the shared product library">Save as product</button>
       </div>
-      <button class="discount"></button>
-      <button class="save-product" title="Save this line to the shared product library">Save as product</button>
+      <input type="number" min="0.001" max="99999" required step="0.001" data-key="qty" aria-label="Quantity">
+      <label class="rate"><span></span><input type="number" min="0" max="99999999.99" step="0.01" data-key="rate" aria-label="Rate" placeholder="0.00"></label>
+      <output></output>
+      <button class="remove icon" aria-label="Remove item" title="Remove item"><svg><use href="#trash"/></svg></button>
     </div>
-    <input type="number" min="0.001" max="99999" required step="0.001" data-key="qty" aria-label="Quantity">
-    <label class="rate"><span></span><input type="number" min="0" max="99999999.99" step="0.01" data-key="rate" aria-label="Rate" placeholder="0.00"></label>
-    <output></output>
-    <button class="remove icon" aria-label="Remove item" title="Remove item"><svg><use href="#trash"/></svg></button>
   </div>
 </template>
 <dialog id="discountDialog" aria-labelledby="discountTitle">

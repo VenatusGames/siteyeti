@@ -1,5 +1,6 @@
 import {build} from "esbuild";
-import {copyFile,cp,mkdir,readFile} from "node:fs/promises";
+import {copyFile,cp,mkdir,readFile,writeFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
 import {execFileSync} from "node:child_process";
 const local = process.argv.includes("--test");
 const testAdmin = local ? (await readFile("firestore.rules","utf8")).match(/'([^'\s]+@[^'\s]+)'/)?.[1] : "";
@@ -8,7 +9,13 @@ const outdir = local ? "test-build" : "dist";
 await mkdir(outdir,{recursive:true});
 await build({entryPoints:["app.js","invoice.js"], bundle:true, outdir, minify:true,
   loader:{".html":"text",".png":"dataurl"}, define:{EMULATOR_TEST:JSON.stringify(local),TEST_ADMIN:JSON.stringify(testAdmin)}});
-for(const name of ["index.html","config.js","dashboard.css","invoice.css"]) await copyFile(name,outdir+"/"+name);
+for(const name of ["config.js","dashboard.css","invoice.css"]) await copyFile(name,outdir+"/"+name);
+// Keep the editor markup embedded in app.js in sync with its separately cached files.
+const revision=createHash("sha256");
+for(const name of ["app.js","invoice.js","invoice.css","dashboard.css"])revision.update(await readFile(outdir+"/"+name));
+const version=revision.digest("hex").slice(0,12);
+const html=await readFile("index.html","utf8");
+await writeFile(outdir+"/index.html",html.replace("./app.js","./app.js?v="+version).replace("./dashboard.css","./dashboard.css?v="+version));
 await cp("assets",outdir+"/assets",{recursive:true});
 if (!local) {
   const repo="..";
