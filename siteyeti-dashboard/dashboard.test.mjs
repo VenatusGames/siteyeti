@@ -2,6 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
 import {probeSite,siteStatus} from "./site-health.js";
+import {portalPage,portalSections} from "./portal.js";
+
+test("client dashboard separates review, history and empty analytics by site",()=>{
+  const snapshot=JSON.stringify({number:"P-1",items:[{name:"Hosting"}]});
+  const ctx={escapeText:v=>String(v??""),arrowOut:"",data:{
+    clients:[{name:"Sample"}],invoices:[],
+    sites:[{id:"a",label:"First",url:"https://one.example/",result:"HTTP 404"},
+           {id:"b",label:"Second",url:"https://two.example/",result:"HTTP 200"}],
+    proposals:[{id:"one",count:1,state:"sent",snapshot},{id:"two",count:1,state:"declined",snapshot}]
+  }};
+  assert.deepEqual(portalSections,["Overview","Sites","Analytics","Proposals","Invoices","Messages"]);
+  const offers=portalPage(ctx,"Proposals");
+  assert.match(offers,/#proposal\/one">Review/);
+  assert.match(offers,/Past proposals.*Declined.*#proposal\/two">View/);
+  const analytics=portalPage(ctx,"Analytics","b");
+  assert.match(analytics,/two.example.*Online · 200/);
+  assert.doesNotMatch(analytics,/HTTP 404/);
+  assert.match(analytics,/Analytics coming soon/);
+  assert.match(portalPage(ctx,"Messages"),/id="compose"/);
+});
 
 test("first bill discounts stay separate from tax-inclusive renewals",()=>{
   const bill=amounts({tax:10,discount:{type:"fixed",value:30},items:[

@@ -83,7 +83,7 @@ function preview(ctx,p,offer,lines,chosen){
       <div class="split"><span class="tag ${final(p)?"ok":p.state==="declined"?"bad":"open"}">${status[p.state]}</span>
         <div class="tools">${actions}</div>
       </div>
-      ${shareable?'<details><summary>Private review link for '+h(recipient.email)+'</summary><input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'"></details>':""}
+      ${shareable?'<details><summary>Private review link for '+h(recipient.email||recipient.username)+'</summary><input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'"></details>':""}
       ${p.state==="sent"&&!recipient?'<p>Client access is disabled.</p>':""}
     </div>
     <article class="proposal-sheet" aria-label="Proposal ${h(offer.number)}">
@@ -158,7 +158,8 @@ export function watchProposal(ctx){
     if(snap.metadata.hasPendingWrites)return;
     const p=snap.data();
     if(!p?.active)return blocked();
-    content.innerHTML=proposalPage(ctx,{...p,id:review});
+    content.innerHTML=proposalPage(ctx,{...p,id:review})+
+      '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'">Back to client portal</a>';
     if(p.state!=="sent")return;
     const offer=JSON.parse(p.snapshot);
     const choices=Array(p.optional).fill("");
@@ -209,10 +210,10 @@ export async function proposalAction(ctx,action,id){
   if(action==="proposal-share"){
     if(!offer.client.trim() || offer.items.some(i=>!i.name.trim()||(!i.free && !(Number(i.rate)>0))))return toast("Enter a client, name each item and set a positive rate or mark it free.");
     const linked=data.clients.find(c=>c.id===p.clientId);
-    if(!linked?.active||!linked.email)return toast("Link a client profile with an enabled login email before sharing.");
-    if(!confirm("Allow "+linked.email+" to review this proposal, including the notes? You will need to send the link."))return;
+    if(!linked?.active||!(linked.email||linked.passwordUid))return toast("Link a client profile with an enabled login before sharing.");
+    if(!confirm("Share this proposal and its notes in "+linked.name+"’s portal?"))return;
     await updateDoc(ref,{active:true,state:"sent",email:linked.email,...stamp(p.revision)});
-    toast("Ready to share. Copy the review link and send it to the client.");
+    toast("Shared in the client portal. You can also copy the private review link.");
   }
   if(action==="proposal-copy"){
     await navigator.clipboard.writeText(shareUrl(id));

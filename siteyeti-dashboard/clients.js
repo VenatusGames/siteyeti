@@ -1,11 +1,13 @@
 import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setDoc,serverTimestamp} from "firebase/firestore";
 import {amounts} from "./amounts.js";
+import {changeCredentials} from "./credentials.js";
 
 const $=selector=>document.querySelector(selector);
 const portalLink=id=>location.origin+location.pathname+"#client/"+id;
 
-export async function ownProfile(db,email){
-  const results=await getDocs(query(collection(db,"clients"),where("email","==",email),where("active","==",true)));
+export async function ownProfile(db,account,password){
+  const match=password?where("passwordUid","==",account.uid):where("email","==",account.email);
+  const results=await getDocs(query(collection(db,"clients"),match,where("active","==",true)));
   return results.size===1?results.docs[0].id:null;
 }
 
@@ -41,7 +43,7 @@ function initials(c){
 }
 function identity(c,h){
   return '<div class="identity"><span class="avatar">'+h(initials(c))+'</span><div><h2>'+h(c.name)+'</h2>'+
-    (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h(c.email||"No login email")+'</small></div></div>';
+    (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h([c.email,c.username&&"@"+c.username].filter(Boolean).join(" · ")||"No login assigned")+'</small></div></div>';
 }
 function access(c){
   return '<span class="tag '+(c.active?"paid":"")+'">'+(c.active?"Portal enabled":"Portal disabled")+'</span>';
@@ -58,28 +60,30 @@ export function directory({data,escapeText:h,btn}){
     (old.length?'<div class="panel"><h2>Unlinked invoice names</h2><p>Use Link invoice in a profile to assign previous work.</p>'+old.map(h).join(" · ")+'</div>':"");
 }
 
-export function profile(ctx,c,portal){
+export function profile(ctx,c){
   const {data,escapeText:h,btn,invoiceList}=ctx;
   const linked=list=>list.filter(r=>r.clientId===c.id);
   const bills=linked(data.invoices);
   const projects=linked(data.sites);
   const proposals=linked(data.proposals);
   const old=data.rooms.filter(r=>!r.clientId&&r.email===c.email);
-  const actions=portal?"":'<div class="tools">'+btn("Edit profile","client-edit",c.id)+
-    (c.email?btn("Email client","email-client",c.id)+(c.active?btn("Copy portal link","client-link",c.id):"")+
-      btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):btn("Add login email","client-add-email",c.id,"primary"))+'</div>';
-  const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2>'+(portal?"":'<div class="tools">'+controls+'</div>')+'</div>';
-  return '<section class="panel profile"><div class="split">'+identity(c,h)+(portal?"":access(c))+'</div>'+actions+'</section>'+
+  const actions='<div class="tools">'+btn("Edit profile","client-edit",c.id)+
+    (c.email?btn("Email client","email-client",c.id):btn("Add login email","client-add-email",c.id))+
+    btn(c.username?"Manage username":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
+    (c.active?btn("Copy portal link","client-link",c.id):"")+
+    (c.email||c.username?btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):"")+'</div>';
+  const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2><div class="tools">'+controls+'</div></div>';
+  return '<section class="panel profile"><div class="split">'+identity(c,h)+access(c)+'</div>'+actions+'</section>'+
     '<section class="panel">'+head("Sites & tools",btn("+ Add site or tool","client-asset",c.id))+
     (projects.map(s=>'<div class="row"><div><a class="out-link" target="_blank" rel="noopener noreferrer" href="'+h(s.url)+'"><span>'+h(s.label)+'</span>'+ctx.arrowOut+'</a><small>'+h(s.kind)+' · '+h(new URL(s.url).host)+'</small></div><div class="tools"><span class="tag '+(s.active?"paid":"")+'">'+(s.active?"Active":"Inactive")+'</span>'+
-    (portal?"":btn("Edit","asset-edit",s.id))+'</div></div>').join("")||'<p>No sites or tools yet.</p>')+'</section>'+
+    btn("Edit","asset-edit",s.id)+'</div></div>').join("")||'<p>No sites or tools yet.</p>')+'</section>'+
     '<section class="panel">'+head("Invoices",btn("Link invoice","client-assign",c.id)+btn("+ New invoice","client-invoice",c.id,"primary"))+
     (bills.length?invoiceList(bills):'<p>No invoices yet.</p>')+'</section>'+
     '<section class="panel">'+head("Proposals",btn("+ New proposal","client-offer",c.id))+
     (proposals.map(p=>'<div class="row"><strong>'+h(JSON.parse(p.snapshot).number)+'</strong><div class="tools"><span class="tag">'+h(p.state)+'</span>'+
-      (portal?'<a class="out-link" href="#proposal/'+encodeURIComponent(p.id)+'">Review '+ctx.arrowOut+'</a>':btn("Open","proposal-open",p.id))+'</div></div>').join("")||'<p>No proposals yet.</p>')+'</section>'+
+      btn("Open","proposal-open",p.id)+'</div></div>').join("")||'<p>No proposals yet.</p>')+'</section>'+
     '<section class="panel">'+head("Correspondence")+
-    (!portal&&old.length?'<div class="tools">'+old.map(r=>btn("Earlier chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+
+    (old.length?'<div class="tools">'+old.map(r=>btn("Earlier chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
 }
 
@@ -109,14 +113,15 @@ async function saveClient(ctx,c,fields){
   if(!fields.name.trim())throw Error("Enter a client name.");
   if(email&&!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email))throw Error("Enter a valid Google email or leave it blank.");
   if(email&&data.clients.some(x=>x.id!==c?.id&&x.email===email))throw Error("This email already has a profile.");
-  const active=!!email&&!!fields.active;
+  const active=!!(email||c?.passwordUid)&&!!fields.active;
   if(c&&email!==c.email){
-    const prompt=!email?"Remove the login email and revoke portal access for "+c.email+"?":
+    const prompt=!email?"Revoke Google access for "+c.email+"?"+(c.username&&active?" Username access will remain enabled.":""):
       (c.email?"Replace "+c.email+" with ":"Add ")+email+"? "+(active?"This account will have access to the linked client records and message history.":"Portal access will remain disabled.");
     if(!confirm(prompt))throw Error("Email change cancelled.");
   }
   const ref=c?doc(db,"clients",c.id):doc(collection(db,"clients"));
   const entry={name:fields.name.trim(),contact:fields.contact.trim(),email,active,revision:(c?.revision||0)+1,updated:serverTimestamp(),by:uid};
+  if(c?.passwordUid)Object.assign(entry,{username:c.username,passwordUid:c.passwordUid});
   await runTransaction(db,async tx=>{
     const current=(await tx.get(ref)).data();
     if(current?.revision!==c?.revision)throw Error("Profile changed. Reopen it before editing.");
@@ -133,17 +138,37 @@ function clientForm(ctx,c,focusEmail=false){
     '<label>Contact name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
     '<label>Google login email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
     '<label class="inline"><input type="checkbox" name="active" '+(c?.active?"checked":"")+'>Enable portal access</label>'+
-    '<p>Leave the email blank for a staff-only profile. Adding the first email enables access to issued invoices, active projects, shared proposals and messages. Clear the email to revoke access.</p>',
+    '<p>'+ (c?.username?"Username @"+h(c.username)+" is also assigned. Disabling access pauses both login methods.":"Leave the email blank to save a private profile. You can set a username and password from the saved profile.")+'</p>',
     fields=>saveClient(ctx,c,fields));
   const {email,active}=box.querySelector("form").elements;
-  active.disabled=!email.value;
+  active.disabled=!email.value&&!c?.username;
   email.oninput=()=>{
-    const empty=!email.value.trim();
+    const empty=!email.value.trim()&&!c?.username;
     if(empty)active.checked=false;
     else if(active.disabled)active.checked=c?.email?c.active:true;
     active.disabled=empty;
   };
   if(focusEmail)email.focus();
+}
+function credentialForm(ctx,c){
+  const h=ctx.escapeText;
+  const box=form(c.username?"Manage client login":"Set client login",
+    '<p>Set a login for '+h(c.name)+'. Share the credentials privately. Passwords cannot be viewed after saving.</p>'+
+    '<label>Username<input name="username" required minlength="3" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" value="'+h(c.username)+'"></label>'+
+    '<label>New password<input name="password" type="password" required minlength="12" maxlength="128" placeholder="At least 12 characters" autocomplete="new-password"></label>'+
+    '<label>Confirm password<input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>'+
+    '<label class="inline"><input type="checkbox" name="active" '+(c.active||(!c.username&&!c.email)?"checked":"")+'>Enable portal access</label>'+
+    (c.email?'<p>When enabled, '+h(c.email)+' can also sign in with Google.</p>':"")+
+    (c.username?'<button type="button" class="link danger remove-login">Remove username login</button>':""),
+    async fields=>{
+      if(c.username&&!confirm("Replace this login? Previous username sessions will lose access."))throw Error("Login unchanged.");
+      await changeCredentials(ctx,c,fields);
+    });
+  if(c.username)box.querySelector(".remove-login").onclick=async()=>{
+    if(!confirm("Remove username access for "+c.name+"?"+(c.active&&c.email?" Google access will remain enabled.":"")))return;
+    try{await changeCredentials(ctx,c,null);box.close();}
+    catch(error){box.querySelector("[role=alert]").textContent=error.message;}
+  };
 }
 function assetForm(ctx,c,site){
   const {data,db,uid,escapeText:h}=ctx;
@@ -171,7 +196,13 @@ export async function clientAction(ctx,action,id){
   if(action==="client-open")ctx.showClient(id);
   if(action==="client-new"||action==="client-edit")clientForm(ctx,c);
   if(action==="client-add-email")clientForm(ctx,c,true);
-  if(action==="client-toggle"&&confirm((c.active?"Disable":"Enable")+" portal access for "+c.email+"?"))await saveClient(ctx,c,{...c,active:!c.active});
+  if(action==="client-credentials")credentialForm(ctx,c);
+  if(action==="client-toggle"&&confirm((c.active?"Disable":"Enable")+" portal access for "+c.name+"?")){
+    const controls=document.querySelectorAll(".profile button");
+    controls.forEach(b=>b.disabled=true);
+    try{await saveClient(ctx,c,{...c,active:!c.active});}
+    finally{controls.forEach(b=>b.disabled=false);}
+  }
   if(action==="client-link"){
     await navigator.clipboard.writeText(portalLink(c.id));
     toast("Portal link copied");

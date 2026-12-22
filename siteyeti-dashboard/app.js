@@ -1,6 +1,8 @@
 import {initializeApp} from "firebase/app";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence} from "firebase/auth";
-import {getFirestore,doc,collection,addDoc,deleteDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
+import {getFirestore,doc,collection,addDoc,deleteDoc,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,limit,connectFirestoreEmulator} from "firebase/firestore";
+import {loginWithUsername} from "./credentials.js";
+import {portalSections,portalPage} from "./portal.js";
 import {amounts} from "./amounts.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
@@ -27,6 +29,7 @@ const paths={
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
+let replyName="",stopInbox=[],selectedSite="";
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[]};
 data.clients=[];
 data.emailTemplates=[];
@@ -55,11 +58,17 @@ function toast(text){
 function gate(message,enabled=false){
   $("#notice").textContent=message;
   $("#login").disabled=!enabled;
+  $("#password-login button").disabled=!enabled;
 }
 function reset(){
   resetEmail();
   subscriptions.splice(0).forEach(stop=>stop());
   stopChat?.();
+  stopInbox.splice(0).forEach(stop=>stop());
+  replyName=selectedSite="";
+  $("#admin-name").hidden=true;
+  $("#password-login").reset();
+  document.body.classList.remove("portal");
   $(".document-editor")?.remove();
   siteChecks.clear();
   document.querySelectorAll(".product-dialog").forEach(dialog=>dialog.remove());
@@ -82,13 +91,13 @@ function reset(){
 async function logout(){
   reset();
   if(auth) await signOut(auth);
-  location.reload();
+  location.replace(location.pathname+location.search);
 }
 let denied=false;
 function blocked(){
   reset();
   denied=true;
-  gate("Access denied or connection lost. Use an authorized Google account. Clients need an enabled profile from siteYeti.",!!auth);
+  gate("Access denied or connection lost. Use a team account or a login enabled by siteYeti.",!!auth);
   if(auth?.currentUser)signOut(auth).catch(()=>gate("Could not sign out. Close this tab and try again."));
 }
 async function start(){
@@ -105,21 +114,34 @@ async function start(){
     $(".welcome h1").textContent="Client messages";
     $(".welcome small").textContent="Private conversation";
   }
-  if(EMULATOR_TEST){
-    const app=initializeApp({projectId:"demo-siteyeti"});
+  const config=EMULATOR_TEST?{projectId:"demo-siteyeti",apiKey:"demo-key",authDomain:"demo-siteyeti.firebaseapp.com",appId:"demo-app"}:window.siteYetiFirebase;
+  if(EMULATOR_TEST&&!new URLSearchParams(location.search).has("passwordTest")){
+    const app=initializeApp(config);
     db=getFirestore(app);
     const email=new URLSearchParams(location.search).get("test")||TEST_ADMIN;
     connectFirestoreEmulator(db,"127.0.0.1",8787,{mockUserToken:{sub:email,email,email_verified:true,firebase:{sign_in_provider:"google.com"}}});
     await authorize({uid:email,email});
     return;
   }
-  const config=window.siteYetiFirebase;
   if(!config?.projectId || !config.authDomain || !config.apiKey || !config.appId)
     return gate("Sign-in is locked until the Firebase project is connected.");
   const app=initializeApp(config);
   db=getFirestore(app);
   auth=getAuth(app);
+  if(EMULATOR_TEST){
+    connectAuthEmulator(auth,"http://127.0.0.1:9099",{disableWarnings:true});
+    connectFirestoreEmulator(db,"127.0.0.1",8787);
+  }
   await setPersistence(auth,browserSessionPersistence);
+  $("#password-login").onsubmit=async event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    denied=false;
+    gate("Checking your login…");
+    try{await loginWithUsername(db,auth,form.elements.username.value,form.elements.password.value);}
+    catch{gate("Could not sign in. Check your username and password or contact siteYeti.",true);}
+    finally{form.elements.password.value="";}
+  };
   const provider=new GoogleAuthProvider();
   provider.setCustomParameters({prompt:"select_account"});
   $("#login").onclick=async()=>{
@@ -131,12 +153,13 @@ async function start(){
   onAuthStateChanged(auth,account=>{
     reset();
     if(!account && denied)return;
-    if(!account) return gate(review?"Use the Google account this proposal was sent to.":invite?"Sign in with the Google account invited to this chat.":"Sign in with your authorized Google account.",true);
+    if(!account)return gate(review||invite||portal?"Use the login assigned to your client profile.":"Sign in to your workspace or client portal.",true);
     authorize(account).catch(blocked);
   },blocked);
 }
 async function authorize(account){
   gate("Verifying access…");
+  const password=!!auth&&(await account.getIdTokenResult()).signInProvider==="password";
   // Ensure test-mode or globally open Firestore rules cannot unlock the UI.
   try {await getDocFromServer(doc(db,"access/closed"));return gate("Access locked. Check Firestore rules.");}
   catch(error){if(error.code!=="permission-denied")throw error;}
@@ -145,22 +168,24 @@ async function authorize(account){
     permit=await getDocFromServer(doc(db,portal?"clients/"+portal:review?"proposals/"+review:invite?"rooms/"+invite:"access/team"));
   }catch(error){
     if(portal||review||invite||error.code!=="permission-denied")throw error;
-    const own=await ownProfile(db,account.email);
+    const own=await ownProfile(db,account,password);
     if(!own || (auth && auth.currentUser!==account))throw error;
-    location.hash="client/"+own;
+    location.replace("#client/"+own);
     return;
   }
   if(auth && auth.currentUser!==account)return;
   if((invite||review) && (!permit.data()?.active || !permit.data().clientId))return blocked();
   user=account;
-  $("#who").textContent=user.email;
+  $("#who").textContent=password?"Client account":user.email;
   $("#logout").onclick=logout;
   $("#gate").hidden=true;
   $("#workspace").hidden=false;
   if(portal){
-    if(!permit.data()?.active||permit.data().email!==account.email)return blocked();
-    document.body.classList.add("client-review","portal");
-    section="Clients";
+    if(!permit.data()?.active||(password?permit.data().passwordUid!==account.uid:permit.data().email!==account.email))return blocked();
+    document.body.classList.add("portal");
+    document.title="siteYeti · Client portal";
+    $("#who").textContent=password?"@"+permit.data().username:user.email;
+    section="Overview";
     clientId=roomId=portal;
     data.clients=[{...permit.data(),id:portal}];
     watchPortal(context(),portal,subscriptions,render);
@@ -180,6 +205,19 @@ async function authorize(account){
     return;
   }
   $("#content").textContent="Loading workspace…";
+  $("#admin-name").hidden=false;
+  const profileRef=doc(db,"adminProfiles",account.uid);
+  subscriptions.push(onSnapshot(profileRef,snap=>{
+    replyName=snap.data()?.name||"";
+    $("#admin-name").textContent=replyName||"My account";
+  },()=>{replyName="";}));
+  $("#admin-name").onclick=()=>promptForm("My account",
+    '<label>Reply name<input required maxlength="60" value="'+escapeText(replyName)+'" placeholder="Your name"></label><p>Clients will see this name on new messages you send.</p>',
+    async name=>{
+      if(!name)throw Error("Enter your name.");
+      await setDoc(profileRef,{name,...stamp()});
+      toast("Reply name updated");
+    });
   const ready=new Set();
   for(const key of Object.keys(data)){
     subscriptions.push(onSnapshot(collection(db,key),snapshot=>{
@@ -253,9 +291,9 @@ function sites(list){
     const [label,status]=siteStatus(!navigator.onLine?"Browser offline":local?.running?"Checking…":local?.unsaved||s.result);
     const badge='<span class="tag '+status+'" title="Updated '+escapeText(when(s.updated))+'">'+escapeText(label)+'</span>';
     const link='<a class="out-link" href="'+escapeText(s.url)+'" title="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer"><span>'+escapeText(name)+'</span>'+arrowOut+'</a>';
-    const check=btn("Check","check",s.id);
+    const check=portal?'<button data-action="portal-nav" data-id="Analytics" data-site="'+escapeText(s.id)+'">View analytics</button>':btn("Check","check",s.id);
     if(!cards){
-      const details=[kind,client,s.active===false?"Inactive":"",when(s.updated)].filter(Boolean);
+      const details=[kind,portal?address:client,s.active===false?"Inactive":"",!portal&&when(s.updated)].filter(Boolean);
       return '<div class="row"><div>'+link+'<small>'+escapeText(details.join(" · "))+'</small></div><div class="tools">'+badge+check+'</div></div>';
     }
     const icon=kind==="Tool"?"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z":paths.Sites;
@@ -266,7 +304,7 @@ function sites(list){
       '<div class="site-details"><div class="site-top"><span class="site-kind '+(kind==="Tool"?"tool":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>'+escapeText(kind)+'</span>'+badge+'</div>'+
       '<div class="site-info"><h2>'+link+'</h2><small title="'+escapeText(address)+'">'+escapeText(address)+'</small>'+
       '<div class="site-owner">'+(s.active===false?'<span class="tag">Inactive</span>':"")+'<span title="'+escapeText(owner)+'">'+escapeText(owner)+'</span></div></div>'+
-      '<div class="site-controls">'+check+btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger")+'</div></div></article>';
+      '<div class="site-controls">'+check+(portal?"":btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger"))+'</div></div></article>';
   }).join("");
   return cards?'<div class="site-grid">'+items+'</div>':items;
 }
@@ -301,7 +339,9 @@ function render(){
   const draft=$("#compose textarea")?.value;
   const sameRoom=$("#compose")?.dataset.room===roomId;
   stopChat?.();
-  $("nav").innerHTML=invite||portal?"":Object.entries(paths).map(([name,path])=>'<button data-action="nav" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>'+name+'</button>').join("");
+  stopInbox.splice(0).forEach(stop=>stop());
+  const sections=portal?portalSections:Object.keys(paths);
+  $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+name+'</button>').join("");
   $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
   $("#title").textContent=section;
   const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
@@ -309,7 +349,10 @@ function render(){
   const create=btn("+ New invoice","create","","primary");
   $("#actions").innerHTML="";
   let html="";
-  if(["Revenue","Analytics","Overview"].includes(section)){
+  if(portal){
+    if(section==="Overview")$("#title").textContent="Client portal";
+    html=portalPage({...context(),sites},section,selectedSite);
+  }else if(["Revenue","Analytics","Overview"].includes(section)){
     $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):"");
     $("#money").onchange=e=>{money=e.target.value;render()};
     html=finance();
@@ -329,9 +372,9 @@ function render(){
     return;
   }else if(section==="Clients"){
     const client=data.clients.find(c=>c.id===clientId);
-    $("#title").textContent=portal?"Client portal":client?"Client profile":"Clients";
-    $("#actions").innerHTML=portal?"":client?btn("All clients","nav","Clients"):btn("+ New client","client-new","","primary");
-    html=client?profile(context(),client,portal):directory(context());
+    $("#title").textContent=client?"Client profile":"Clients";
+    $("#actions").innerHTML=client?btn("All clients","nav","Clients"):btn("+ New client","client-new","","primary");
+    html=client?profile(context(),client):directory(context());
   }else if(section==="Sites"){
     $("#actions").innerHTML=btn("+ Add site or tool","client-asset","","primary");
     html=sites(data.sites)+(data.sites.length?'<p>Checks refresh every five minutes while this page is open. Reachable means the server responded but hid its HTTP status. If a preview is blocked, open the site directly.</p>':"");
@@ -343,6 +386,7 @@ function render(){
     html=messages();
   }
   renderContent(html);
+  if(!portal&&!invite&&section==="Messages"&&!roomId)watchInbox();
   refreshSites();
   if($("#compose")){
     $("#compose").dataset.room=roomId;
@@ -354,11 +398,26 @@ function messages(){
   const room=data.rooms.find(x=>x.id===roomId);
   if(!room)return '<section class="panel">'+(data.rooms.map(r=>{
     const c=data.clients.find(client=>client.id===r.clientId);
-    return '<div class="row"><div>'+escapeText(c?c.name+(c.email?" · "+c.email:""):r.email)+'<small>'+(c?(c.active?"Client portal":"Portal disabled"):"Archived")+'</small></div>'+btn("Open",c?"client-open":"room",r.id)+'</div>';
+    return '<div class="row" data-chat="'+escapeText(r.id)+'"><div>'+escapeText(c?c.name+(c.email?" · "+c.email:""):r.email)+'<small>'+(c?(c.active?"Client portal":"Portal disabled"):"Archived")+'</small><p class="last-message"></p></div>'+btn("Open","room",r.id)+'</div>';
   }).join("")||empty("No conversations","Create a client profile to start a private chat."))+'</section>';
-  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":room.email)+'</h2>'+
+  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":data.clients.find(c=>c.id===room.clientId)?.name||room.email)+'</h2>'+
     (invite?"":btn("All chats","room"))+
     '</div><div class="thread" aria-live="polite"></div>'+(room.active&&room.clientId?'<form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form>':'<p>This conversation is closed.</p>')+'</section>';
+}
+function watchInbox(){
+  for(const row of document.querySelectorAll("[data-chat]")){
+    const ref=collection(db,"rooms",row.dataset.chat,"messages");
+    stopInbox.push(onSnapshot(query(ref,orderBy("updated","desc"),limit(1)),snap=>{
+      const message=snap.docs[0]?.data();
+      if(!message)return;
+      const preview=row.querySelector(".last-message");
+      preview.textContent=(message.staff?message.senderName||"siteYeti":"Client")+" · "+message.body.slice(0,100);
+      preview.classList.toggle("client-reply",!message.staff);
+      row.dataset.time=String(message.updated?.toMillis()||Date.now());
+      const next=[...row.parentNode.children].find(other=>other!==row&&Number(other.dataset.time||0)<Number(row.dataset.time));
+      row.parentNode.insertBefore(row,next||null);
+    },()=>{}));
+  }
 }
 function watchChat(){
   const room=roomId;
@@ -368,7 +427,7 @@ function watchChat(){
   stopChat=onSnapshot(query(ref,orderBy("updated")),snapshot=>{
     thread.innerHTML=snapshot.docs.map(d=>{
       const m=d.data();
-      return '<div class="bubble '+(m.by===user.uid?"mine":"")+'"><small>'+(m.staff?"siteYeti":"Client")+' · '+when(m.updated)+'</small>'+escapeText(m.body)+'</div>';
+      return '<div class="bubble '+(m.by===user.uid?"mine":"")+'"><small>'+escapeText(m.staff?m.senderName||"siteYeti":"Client")+' · '+when(m.updated)+'</small>'+escapeText(m.body)+'</div>';
     }).join("")||'<p>No messages yet.</p>';
     thread.scrollTop=thread.scrollHeight;
   },blocked);
@@ -381,7 +440,8 @@ function watchChat(){
     input.disabled=true;
     form.querySelector("button").disabled=true;
     try{
-      await addDoc(ref,{body,staff:!invite&&!portal,...stamp()});
+      const staff=!invite&&!portal;
+      await addDoc(ref,{body,staff,...(staff&&replyName?{senderName:replyName}:{}),...stamp()});
       input.value="";
     }catch{toast("Message could not be sent.");}
     finally{input.disabled=false;form.querySelector("button").disabled=false;input.focus();}
@@ -395,7 +455,7 @@ function promptForm(title,fields,submit,button="Save"){
   $("#cancel").onclick=()=>modal.close();
   $("#modal").onsubmit=async e=>{
     e.preventDefault();
-    const field=$("#fields input");
+      const field=$("#fields input, #fields select");
     $("#modal .primary").disabled=true;
     try{
       await submit(field.value.trim());
@@ -453,11 +513,13 @@ async function checkSite(site){
   }
 }
 function newRoom(){
-  promptForm("Start client chat",'<label>Client Google email<input type="email" required maxlength="254"></label><p>Enter an existing profile’s email. Add new clients under Clients first.</p>',async email=>{
-    email=email.toLowerCase();
-    const profile=data.clients.find(c=>c.email===email);
-    if(profile)return showClient(profile.id);
-    throw Error("No matching profile. Create one under Clients first.");
+  const options=data.clients.filter(c=>c.active).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>
+    '<option value="'+escapeText(c.id)+'">'+escapeText(c.name+" · "+(c.username?"@"+c.username:c.email))+'</option>');
+  if(!options.length)return toast("Enable portal access on a client profile to start a chat.");
+  promptForm("Start client chat",'<label>Client<select required><option value="">Choose a client</option>'+options.join("")+'</select></label><p>Open this client’s existing portal conversation.</p>',async id=>{
+    if(!data.clients.some(c=>c.id===id&&c.active))throw Error("Portal access is disabled.");
+    roomId=id;
+    render();
   },"Open chat");
 }
 async function changeInvoice(id,revision,changes){
@@ -525,7 +587,15 @@ document.addEventListener("click",async e=>{
   const invoice=data.invoices.find(x=>x.id===id);
   button.disabled=true;
   try{
-    if(portal){if(action==="edit"&&invoice)edit(invoice);return;}
+    if(portal){
+      if(action==="edit"&&invoice)edit(invoice);
+      if(action==="portal-nav"&&portalSections.includes(id)){
+        section=id;
+        selectedSite=button.dataset.site||"";
+        render();window.scrollTo(0,0);
+      }
+      return;
+    }
     if(action==="nav"){roomId=null;proposalId=null;clientId=null;section=id;render();}
     if(action==="email-client"){
       recipientFromClient(data.clients.find(c=>c.id===id));

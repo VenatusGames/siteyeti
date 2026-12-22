@@ -5,7 +5,7 @@ This source directory and its production output at `../dev/` belong to the same 
 ## Connect the project
 
 1. Open [siteyeti-dev](https://console.firebase.google.com/project/siteyeti-dev/overview). Register a [Web app](https://firebase.google.com/docs/web/setup) in Project settings. Leave Firebase Hosting unchecked.
-2. Enable [Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) under Authentication → Sign-in method. Choose a support email. Under Authentication → Settings → Authorized domains, add `siteyeti.dev` and `localhost` for local testing. Add a www hostname only if you serve the dashboard there too.
+2. Enable [Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) and [Email/Password](https://firebase.google.com/docs/auth/web/password-auth) under Authentication → Sign-in method. Choose a support email. Under Authentication → Settings → Authorized domains, add `siteyeti.dev` and `localhost` for local testing. Add a www hostname only if you serve the dashboard there too.
 3. Create the [default Firestore database](https://firebase.google.com/docs/firestore/quickstart) in Native mode, with production rules. Pick the region for your team. The tests use the Standard edition emulator. No seed data is necessary.
 4. Review `firestore.rules` and run `npm test`. This uses the Firebase CLI and Java with the local emulator only. Publish the rules to this dedicated project in the Firestore Rules tab or with `firebase deploy --only firestore:rules --project siteyeti-dev`. Publishing replaces the existing default database rules. Merge first if the project already contains another app.
 5. Assign the Firebase Web app configuration object to `window.siteYetiFirebase` in `config.js`. Only use the public SDK values. Never include an OAuth client secret, service account, admin credentials or private key.
@@ -26,7 +26,14 @@ Publish the reviewed Firestore rules with the new staff-only emailTemplates coll
 
 ### Clients and access
 
-Create a profile under **Clients → New client** with just a name. Leave the Google email blank to keep it staff-only. **Add login email** enables access on save unless you uncheck **Enable portal access**. Copy the portal link or have the client sign in at `/dev/`. Google manages passwords. Changing the login transfers the linked history to the new account. Disabling access or clearing the email blocks new reads, including direct links to linked proposals. Copies already downloaded cannot be recalled.
+Create a profile under **Clients → New client** with just a name. Profiles without a login stay private. Choose one or both methods on the saved profile.
+
+- **Add login email** assigns a Google account. Clearing the email removes Google access.
+- **Set username & password** works without a Google account. Pick a unique username of 3–40 characters, starting with a letter or digit, and a password of at least 12 characters. Share the credentials privately. Use **Manage username** to replace or remove the login. The dashboard cannot display a saved password.
+
+Check **Enable portal access** and have the client sign in at `/dev/` or use the copied portal link. Changing a login transfers access to the entire linked history. **Disable access** blocks future reads through both login methods, including direct proposal links. Copies already downloaded cannot be recalled.
+
+Firebase Auth manages passwords under random internal email aliases. An exact username lookup can reveal whether that name exists and its random alias. Directory listing is blocked. Choose non-sensitive usernames. Only the password account UID assigned by an admin can open the profile through this method. Replacing a login creates a new UID. Previous identities remain in Firebase Authentication without access to that profile. For recovery, have an admin replace the login.
 
 Each profile has its own conversation. Standalone chat and proposal links cannot grant access. Use **Link invoice** to attach earlier invoices, and **Sites → Edit** to assign existing sites. Linked active sites and tools, shared proposals and issued or paid invoices are visible in the portal. Drafts stay with the team. Check the recipient and all contents, including notes and signatures, before linking an issued record.
 
@@ -44,17 +51,18 @@ Use **Add products** in an invoice or proposal, search the library and select on
 
 ### Proposals and invoices
 
-**Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. Workspace actions and private review links stay off the printed page. Clients make selections through their separate review link.
+**Open** displays the saved proposal as a read-only document. **Print / PDF** includes the branded proposal, pricing, notes and any recorded decisions. Workspace actions and private review links stay off the printed page. Clients make selections in **Proposals → Review** or via their review link.
 
 Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit and then share it again. **Reuse** opens a new draft with a new number and date. It copies all original items, their requirements, pricing, discounts, tax, currency and sender details. The client, billing address, notes, signatures and client decisions start blank. Check the item text before sharing with another client. Completed proposals keep their original decisions.
 
 1. Select **New proposal** from an enabled client profile. Each item defaults to **Optional**. Choose **Required** for work included with every acceptance. **Free** can be combined with either option and saves that line at zero. Notes, pricing and recipient information are visible to the client.
-2. Save and close the draft. Select **Share proposal**, then copy the review link and send it to your client. Sharing grants access to the named account and sends no email. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires the currently invited Google account.
+2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. Sharing sends no email. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
 3. The client decides on each optional item. They can change their selections before accepting or decline the whole proposal. The final response is locked. Declining creates no invoice.
 4. On acceptance, the open team dashboard (or the next staff session) creates one draft invoice. It recalculates discounts and tax for the approved lines. Free services remain visible. The draft starts with a 14-day payment window from conversion. Open the invoice to sign, print or issue. The original proposal and client decisions remain available separately.
 
 - Use **Save** before leaving the invoice editor. Saved invoices are shared between staff. The editor checks revisions on save. If another staff member edited the same record, keep a PDF copy of your changes before reopening it. Old offline browser records are not automatically uploaded.
 - Print the invoice as a PDF to send separately. Reporting separates currencies and excludes tax from paid revenue. Billing charts use payment dates in your local time zone. There is no bank, Stripe or visitor analytics connection.
 - **Sites** shows sandboxed live previews. Some sites block embedding. Use the site link to open them directly. The browser checks saved public URLs automatically on Sites and the four displayed entries on Overview, refreshing every five minutes while visible. **Check** runs a manual refresh. **Online** means a confirmed 2xx response. **Reachable** means a response arrived but the browser hid the status. **Unreachable** and **Timed out** describe this browser’s connection. Checks stop when the dashboard is closed.
-- **Messages** creates a private conversation tied to an exact Google email. Share its link with the intended recipient. Only staff can list conversations. Closing one revokes the client's access, and reopening it restores the same history.
+- **Messages** shows a shared team inbox with a preview of each conversation. Reply from the inbox or a client profile. Select **My account** in the sidebar to set your personal reply name, then select your name to edit it. Earlier messages keep their original names. The default is siteYeti.
+- Client **Analytics** displays the latest saved site status. Traffic, referral and top-page panels are placeholders until an analytics provider is connected.
 - Rules tests use synthetic identities on the local emulator. They check staff membership and provider, isolation, required fields, invalid writes, revision and payment changes, and chat revocation. Sensitive invoice content is a bounded serialized document owned by the team. Only staff can write it, and the editor calculates totals. Review security rules and the trust placed in staff before expanding access.
