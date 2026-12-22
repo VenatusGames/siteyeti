@@ -1,6 +1,8 @@
 import {initializeApp} from "firebase/app";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
-import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,limit,connectFirestoreEmulator} from "firebase/firestore";
+import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
+import {trackUnread,observeThread} from "./unread.js";
+import {confirmRemoval} from "./confirm-removal.js";
 import {loginWithUsername,loginError} from "./credentials.js";
 import {portalSections,portalPage} from "./portal.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
@@ -42,7 +44,7 @@ const paths={
 };
 const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
-let replyName="",stopInbox=[],selectedSite="",stopPlanning;
+let replyName="",unread,selectedSite="",stopPlanning;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
 let financeTab="Revenue",expenseError=false;
 let billing=billingPreview();
@@ -184,7 +186,8 @@ function reset(){
   Object.assign(filters,{search:"",client:"",billing:""});
   subscriptions.splice(0).forEach(stop=>stop());
   stopChat?.();
-  stopInbox.splice(0).forEach(stop=>stop());
+  unread?.close();
+  unread=null;
   replyName=selectedSite="";
   notifications=null;
   $("#admin-name").hidden=true;
@@ -319,6 +322,7 @@ async function authorize(account){
   setupDrawer();
   $("#gate").hidden=true;
   $("#workspace").hidden=false;
+  if(!review)unread=trackUnread(db,account.uid,!!(portal||invite),showPreview,toast);
   if(portal){
     if(!permit.data()?.active||(password?permit.data().passwordUid!==account.uid:permit.data().email!==account.email))return blocked();
     document.body.classList.add("portal");
@@ -326,6 +330,7 @@ async function authorize(account){
     $("#who").textContent=password?"@"+permit.data().username:user.email;
     section=portalSections.find(name=>name.toLowerCase()===portalRoute[2])||"Overview";
     clientId=roomId=portal;
+    unread.sync([portal]);
     data.clients=[{...permit.data(),id:portal}];
     watchPortal(context(),portal,subscriptions,render);
     const preference=doc(db,"clients",portal,"preferences","notifications");
@@ -344,6 +349,7 @@ async function authorize(account){
   }
   if(invite){
     section="Messages";
+    unread.sync([invite]);
     data.rooms=[{...permit.data(),id:invite}];
     subscriptions.push(onSnapshot(doc(db,"rooms",invite),d=>{
       if(!d.exists() || !d.data().active)blocked();
@@ -378,6 +384,7 @@ async function authorize(account){
         return entry;
       }).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
       ready.add(key);
+      if(key==="rooms")unread.sync(data.rooms.map(r=>r.id));
       if(key==="proposals" && !snapshot.metadata.hasPendingWrites)convertAccepted(context());
       if(ready.size===Object.keys(data).length && !(section==="Messages" && roomId && key!=="rooms"))render();
     },error=>{
@@ -469,10 +476,11 @@ function render(){
   const draft=$("#compose textarea")?.value;
   const sameRoom=$("#compose")?.dataset.room===roomId;
   stopChat?.();
-  stopInbox.splice(0).forEach(stop=>stop());
   const sections=portal?portalSections:adminSections;
   const label=name=>portal&&name==="Messages"?"Support":name;
-  $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+'</button>').join("");
+  const badge='<span class="unread-count" hidden></span>';
+  $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"?badge:"")+'</button>').join("");
+  unread?.paint();
   $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
   $("#title").textContent=label(section);
   const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
@@ -546,7 +554,6 @@ function render(){
     $("#report-range").onchange=e=>{reportView.range=e.target.value;reportView.month="";render();};
     bindMonthlyChart($("#content"),reportView);
   }
-  if(!portal&&!invite&&section==="Messages"&&!roomId)watchInbox();
   refreshSites();
   if($("#compose")){
     $("#compose").dataset.room=roomId;
@@ -561,12 +568,12 @@ function messages(){
     const clients=new Map(data.clients.map(c=>[c.id,c]));
     return '<section class="widget-grid inbox-grid" aria-label="Conversations">'+data.rooms.map(r=>{
       const c=clients.get(r.clientId);
-      const name=c?.name||r.email||"Archived conversation";
+      const name=c?.name||r.archivedName||r.email||"Archived conversation";
       const contact=c?.email||(c?.username?"@"+c.username:c?.contact);
       const active=c?.active&&r.active;
       const status=!c?"Archived":!r.active?"Chat closed":active?"Client Portal":"Portal disabled";
       return `<article class="record-card chat-card" data-chat="${escapeText(r.id)}">
-        <div class="split"><span class="avatar" aria-hidden="true">${escapeText(initials({name}))}</span>
+        <div class="split"><span class="chat-avatar"><span class="avatar" aria-hidden="true">${escapeText(initials({name}))}</span><span class="unread-count" hidden></span></span>
           <span class="tag ${active?"paid":""}">${status}</span></div>
         <div class="chat-client"><h2 title="${escapeText(name)}">${escapeText(name)}</h2>
           ${contact?'<small title="'+escapeText(contact)+'">'+escapeText(contact)+'</small>':""}</div>
@@ -575,44 +582,45 @@ function messages(){
       </article>`;
     }).join("")+'</section>';
   }
-  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":data.clients.find(c=>c.id===room.clientId)?.name||room.email)+'</h2>'+
+  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":data.clients.find(c=>c.id===room.clientId)?.name||room.archivedName||room.email)+'</h2>'+
     (invite?"":btn("All chats","room"))+
     '</div><div class="thread" aria-live="polite"></div>'+(room.active&&room.clientId?'<form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form>':'<p>This conversation is closed.</p>')+'</section>';
 }
-function watchInbox(){
-  for(const row of document.querySelectorAll("[data-chat]")){
-    const ref=collection(db,"rooms",row.dataset.chat,"messages");
-    stopInbox.push(onSnapshot(query(ref,orderBy("updated","desc"),limit(1)),snap=>{
-      const message=snap.docs[0]?.data({serverTimestamps:"estimate"});
-      const preview=row.querySelector(".last-message");
-      const time=row.querySelector("time");
-      const date=message?.updated?.toDate();
-      row.querySelector(".chat-preview strong").textContent=message?(message.staff?message.senderName||"siteYeti":"Client"):"";
-      preview.textContent=message?message.body.slice(0,200):"No messages yet.";
-      preview.parentElement.classList.toggle("client-reply",!!message&&!message.staff);
-      time.textContent=date?date.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-      time.title=date?when(message.updated):"";
-      if(date)time.dateTime=date.toISOString();
-      else time.removeAttribute("datetime");
-      row.dataset.time=String(date?.getTime()||0);
-      if(!row.isConnected)return;
-      const next=[...row.parentNode.children].find(other=>other!==row&&Number(other.dataset.time||0)<Number(row.dataset.time));
-      if(row.nextElementSibling!==(next||null))row.parentNode.insertBefore(row,next||null);
-    },()=>{}));
-  }
+function showPreview(row,message){
+  const preview=row.querySelector(".last-message");
+  const time=row.querySelector("time");
+  const date=message?.updated?.toDate();
+  row.querySelector(".chat-preview strong").textContent=message?(message.staff?message.senderName||"siteYeti":"Client"):"";
+  preview.textContent=message?message.body.slice(0,200):"No messages yet.";
+  preview.parentElement.classList.toggle("client-reply",!!message&&!message.staff);
+  time.textContent=date?date.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+  time.title=date?when(message.updated):"";
+  if(date)time.dateTime=date.toISOString();
+  else time.removeAttribute("datetime");
+  const stamp=String(date?.getTime()||0);
+  if(row.dataset.time===stamp)return;
+  row.dataset.time=stamp;
+  const next=[...row.parentNode.children].find(other=>other!==row&&Number(other.dataset.time||0)<Number(row.dataset.time));
+  if(row.nextElementSibling!==(next||null))row.parentNode.insertBefore(row,next||null);
 }
 function watchChat(){
   const room=roomId;
   const thread=$(".thread");
   if(!thread)return;
   const ref=collection(db,"rooms",room,"messages");
-  stopChat=onSnapshot(query(ref,orderBy("updated")),snapshot=>{
+  const reader=unread;
+  const visibility=observeThread(thread,through=>reader?.mark(room,through));
+  const stop=onSnapshot(query(ref,orderBy("updated")),snapshot=>{
+    let through;
     thread.innerHTML=snapshot.docs.map(d=>{
       const m=d.data();
+      if(m.staff===!!(portal||invite)&&m.updated)through=m.updated;
       return '<div class="bubble '+(m.by===user.uid?"mine":"")+'"><small>'+escapeText(m.staff?m.senderName||"siteYeti":"Client")+' · '+when(m.updated)+'</small>'+escapeText(m.body)+'</div>';
     }).join("")||'<p>No messages yet.</p>';
     thread.scrollTop=thread.scrollHeight;
+    visibility.update(through);
   },blocked);
+  stopChat=()=>{visibility.close();stop();};
   const form=$("#compose");
   if(form)form.onsubmit=async e=>{
     e.preventDefault();
@@ -812,7 +820,7 @@ document.addEventListener("click",async e=>{
         const emailEnabled=!notifications.enabled;
         try{
           await setDoc(doc(db,"clients",portal,"preferences","notifications"),{emailEnabled,updated:serverTimestamp()});
-          toast(emailEnabled?"Email notifications turned on.":"Email notifications turned off.");
+          toast("Email preference saved.");
         }catch{toast("Couldn’t save your email preference. Please try again.");}
         if(section==="Settings")document.querySelector('[data-action="toggle-notifications"]')?.focus({preventScroll:true});
       }
@@ -856,14 +864,15 @@ document.addEventListener("click",async e=>{
     if(action.startsWith("product-"))await productAction(context(),action,id);
     if(action==="create" || action==="edit")edit(invoice);
     if(action==="issue"){
-      if(!invoice.clientId)return toast("Edit this invoice and select a client profile before issuing.");
+      if(!data.clients.some(c=>c.id===invoice.clientId))return toast("Edit this invoice and select a client profile before issuing.");
       if(confirm("Issue "+invoice.invoice.number+" for both signatures? The client can sign through the Client Portal. No email will be sent."))
         await changeInvoice(id,invoice.revision,{state:"open"});
     }
     if(action==="withdraw-invoice")await withdrawInvoice(invoice);
     if(action==="pay" && invoiceProgress(invoice,false).ready && confirm("Record the full payment today?"))await changeInvoice(id,invoice.revision,{state:"paid",paidAt:serverTimestamp()});
     if(action==="reopen" && confirm("Undo this payment and reopen the invoice?"))await changeInvoice(id,invoice.revision,{state:"open",paidAt:null});
-    if(action==="delete" && confirm("Permanently delete "+invoice.invoice.number+" and its signatures from both dashboards?"+(invoice.state==="paid"?" This also removes the payment from revenue.":"")+" Any linked proposal will remain.")){
+    if(action==="delete" && await confirmRemoval("invoice",[invoice.invoice.number,invoice.invoice.client].filter(Boolean).join(" · "),
+      "This removes the invoice and its signatures from both dashboards."+(invoice.state==="paid"?" It also removes the payment from revenue.":"")+" Any linked proposal will remain.")){
       await changeInvoice(id,invoice.revision,null);
       toast("Invoice deleted");
     }

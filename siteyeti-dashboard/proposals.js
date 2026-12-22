@@ -1,5 +1,6 @@
 import {doc,runTransaction,onSnapshot,updateDoc,serverTimestamp} from "firebase/firestore";
 import {amounts,frequencyLabel} from "./amounts.js";
+import {confirmRemoval} from "./confirm-removal.js";
 
 const status={draft:"Draft",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
 const final=p=>p.state==="accepted"||p.state==="converted";
@@ -85,7 +86,7 @@ function preview(ctx,p,offer,lines,chosen){
   const actions=[
     p.state==="draft"&&btn("Share proposal","proposal-share",p.id,"primary"),
     shareable&&btn("Copy review link","proposal-copy",p.id,"primary"),
-    p.state==="accepted"&&p.clientSignature&&btn("Create invoice","proposal-convert",p.id),
+    p.state==="accepted"&&p.clientSignature&&data.clients.some(c=>c.id===p.clientId)&&btn("Create invoice","proposal-convert",p.id),
     p.state==="converted"&&data.invoices.some(i=>i.id===p.id)&&btn("View invoice","edit",p.id),
     (p.state==="draft"||p.state==="sent")&&btn("Edit","proposal-edit",p.id),
     btn("Reuse","proposal-reuse",p.id),
@@ -261,7 +262,8 @@ export async function proposalAction(ctx,action,id){
   }
   if(action==="proposal-revoke" && confirm("Remove the client’s access to this proposal?"))
     await updateDoc(ref,{state:p.state==="sent"?"draft":p.state,active:false,...stamp(p.revision)});
-  if(action==="proposal-delete" && confirm("Permanently delete "+offer.number+" from the admin dashboard and Client Portal? Any existing invoice will remain.")){
+  if(action==="proposal-delete" && await confirmRemoval("proposal",[offer.number,offer.client].filter(Boolean).join(" · "),
+    "This removes the proposal and any signature from both dashboards. Any invoice created from it will remain.")){
     await runTransaction(db,async tx=>{
       if((await tx.get(ref)).data()?.revision!==p.revision)throw Error("Proposal changed. Reload before deleting.");
       tx.delete(ref);
@@ -278,6 +280,7 @@ async function convert({db,uid,today},id){
   await runTransaction(db,async tx=>{
     const p=(await tx.get(ref)).data();
     if(p?.state!=="accepted"||!p.clientSignature)return;
+    if(p.clientId&&!(await tx.get(doc(db,"clients",p.clientId))).exists())return;
     const invoice=selected(JSON.parse(p.snapshot),p.choices);
     if(!invoice.items.length || (await tx.get(invoiceRef)).exists())throw Error("Check the existing invoice before converting.");
     const due=new Date(today()+"T00:00:00Z");

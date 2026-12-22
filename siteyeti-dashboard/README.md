@@ -24,6 +24,10 @@ Before the first live send, confirm that [Gmail API](https://console.cloud.googl
 
 Publish the reviewed Firestore rules with the new staff-only emailTemplates collection before using this version. Run `node --test mail.test.mjs` for local tests using a simulated transport. Review the sender and recipient before a real send. Check Gmail’s Sent folder before retrying any ambiguous result. Messages are sent as HTML and plain text with the mascot embedded. Replies return to Gmail and are separate from portal chat.
 
+### Unread messages
+
+**Messages** shows the total unread count and a count on each conversation. Clients see their count on **Support** and **Message siteYeti**. Viewing the latest message marks the conversation read for that login across devices. Other admins keep their own counts. Until the first read, incoming messages since that login’s last reply count as unread. Counts above 99 display as 99+.
+
 ### Automatic client notifications
 
 The client sidebar has **Settings → Email notifications**. The switch defaults to on for active profiles with a linked email and applies across their portal logins. Profiles without an email only receive portal updates. Manual staff emails are independent of this preference.
@@ -42,6 +46,10 @@ Delivery uses [Resend idempotency keys](https://resend.com/docs/dashboard/emails
 ### Clients and access
 
 Create a profile under **Clients → New client** with just a name. Profiles without a login stay private. Choose one or both methods on the saved profile.
+
+**Delete client** on a profile permanently removes the profile and username lookup and closes the conversation. The Firebase Auth identity remains without access. Admins keep the named conversation as a read-only archive and retain invoices, proposals, sites and expenses. A new profile using the same email starts with a different ID and no access to the archive. For recurring expenses, choose who should cover future renewals when recording the next payment.
+
+Client, proposal and invoice deletions require confirmation. Cancel or press Escape to keep the record. Deleting a document removes its signatures and makes it unavailable in both dashboards. Deleting a paid invoice removes its payment from revenue. Invoices and proposals can be deleted independently.
 
 - **Add login email** assigns a Google account. Clearing the email removes Google access.
 - **Set username & password** works without a Google account. Pick a unique username of 3–40 characters, starting with a letter or digit, and a password of at least 12 characters. Share the credentials privately. Use **Manage username** to replace or remove the login. The dashboard cannot display a saved password.

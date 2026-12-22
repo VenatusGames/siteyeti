@@ -2,6 +2,7 @@ import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setD
 import {amounts} from "./amounts.js";
 import {changeCredentials} from "./credentials.js";
 import {proposalBadges} from "./proposals.js";
+import {confirmRemoval} from "./confirm-removal.js";
 
 const $=selector=>document.querySelector(selector);
 const portalLink=id=>location.origin+location.pathname+"#client/"+id;
@@ -72,7 +73,8 @@ export function profile(ctx,c){
     (c.email?btn("Email client","email-client",c.id):btn("Add login email","client-add-email",c.id))+
     btn(c.username?"Manage username":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
     (c.active?btn("Copy portal link","client-link",c.id):"")+
-    (c.email||c.username?btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):"")+'</div>';
+    (c.email||c.username?btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):"")+
+    btn("Delete client","client-delete",c.id,"link danger")+'</div>';
   const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2><div class="tools">'+controls+'</div></div>';
   return '<section class="panel profile"><div class="split">'+identity(c,h)+access(c)+'</div>'+actions+'</section>'+
     '<section class="panel">'+head("Sites & tools",btn("+ Add site or tool","client-asset",c.id))+
@@ -195,10 +197,29 @@ function assetForm(ctx,c,site){
       else await addDoc(collection(db,"sites"),entry);
     });
 }
+async function deleteClient({db,uid,showClient,toast},client){
+  const record=[client.name,client.email,client.username&&"@"+client.username].filter(Boolean).join(" · ");
+  if(!await confirmRemoval("client",record,
+    "This removes the profile, revokes portal access and closes the chat. Admins keep the chat history, invoices, proposals, sites and expenses."))return;
+  const profile=doc(db,"clients",client.id);
+  const room=doc(db,"rooms",client.id);
+  await runTransaction(db,async tx=>{
+    const current=(await tx.get(profile)).data();
+    if(!current||current.revision!==client.revision)throw Error("Profile changed. Reopen it before deleting.");
+    if((await tx.get(room)).exists()){
+      tx.update(room,{active:false,email:"",archivedName:current.name,by:uid,updated:serverTimestamp()});
+    }
+    if(current.username)tx.delete(doc(db,"loginKeys",current.username));
+    tx.delete(profile);
+  });
+  showClient(null);
+  toast("Client deleted and portal access revoked");
+}
 export async function clientAction(ctx,action,id){
   const {data,escapeText:h,edit,toast}=ctx;
   const c=data.clients.find(x=>x.id===id);
   if(action==="client-open")ctx.showClient(id);
+  if(action==="client-delete"&&c)return deleteClient(ctx,c);
   if(action==="client-new"||action==="client-edit")clientForm(ctx,c);
   if(action==="client-add-email")clientForm(ctx,c,true);
   if(action==="client-credentials")credentialForm(ctx,c);

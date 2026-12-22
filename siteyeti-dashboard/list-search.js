@@ -27,7 +27,7 @@ export function searchIndex(section,data,portal=false){
     let fields;
     if(section==="Sites")fields=[row.label,row.url,row.kind||"Site",owner||"Unassigned"];
     if(section==="Clients")fields=[clients.get(row.id),...(sitesByClient.get(row.id)||[])];
-    if(section==="Messages")fields=[owner,row.email];
+    if(section==="Messages")fields=[owner,row.email,row.archivedName];
     if(section==="Billing")fields=[owner,row.name,row.description,row.cycle,row.currency];
     if(section==="Invoices"||section==="Proposals"){
       const proposal=section==="Proposals";

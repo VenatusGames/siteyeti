@@ -62,7 +62,7 @@ export function expensePage(ctx,container,filters){
   const find=s=>container.querySelector(s);
   function row(x){
     const late=!x.paid&&x.date<today();
-    const owner=x.clientId?names.get(x.clientId)||"Linked client":"siteYeti overhead";
+    const owner=x.clientId?names.get(x.clientId)||"Deleted client":"siteYeti overhead";
     return '<article class="expense-row"><div><strong>'+h(x.name)+'</strong><small>'+h([owner,x.category,x.vendor].filter(Boolean).join(" · "))+'</small>'+
       (x.notes?'<small class="expense-note">'+h(x.notes)+'</small>':"")+'</div>'+
       '<div><span class="tag">'+intervals[x.billing]+'</span><small class="'+(late?"danger":"")+'">'+
@@ -145,7 +145,7 @@ async function saveExpense({db,uid},old,entry,renewal){
 
 function removeExpense(ctx,entry){
   const {price,escapeText:h,data,toast}=ctx;
-  const client=entry.clientId?data.clients.find(c=>c.id===entry.clientId)?.name||"Linked client":"siteYeti overhead";
+  const client=entry.clientId?data.clients.find(c=>c.id===entry.clientId)?.name||"Deleted client":"siteYeti overhead";
   const amount=price(entry.cents,entry.currency);
   const next=entry.paid?"":nextCharge(entry);
   const title=entry.paid?"Remove payment entry?":next?"Remove recurring expense?":"Remove scheduled expense?";
@@ -179,18 +179,22 @@ export async function expenseAction(ctx,action,id){
   const paying=action==="expense-pay";
   const currency=old?.currency||money;
   const selected=old?.clientId??(filters.client==="overhead"?"":filters.client);
+  const removed=old?.clientId&&!data.clients.some(c=>c.id===old.clientId);
+  const owners='<option value="">siteYeti overhead</option>'+sorted(data.clients).map(c=>option(c.id,c.name,selected,h)).join("");
+  const reassign=removed&&paying&&old.billing!=="once";
   const billing=old?.billing||filters.billing||"once";
   const date=paying?today():old?.date||today();
   const amount='<label>Amount per payment ('+currency+')<input type="number" inputmode="decimal" name="amount" required min="0.01" max="99999999.99" step="0.01" value="'+(old?(old.cents/100).toFixed(2):"")+'"></label>';
   const dateField='<label><span class="date-label">Payment date</span><input type="date" required name="date" min="1900-01-01" max="9999-12-31" value="'+h(date)+'"></label>';
   const title=paying?"Record payment":old?old.paid?"Edit payment":"Edit scheduled expense":"Add expense";
-  const fields=paying?'<p>'+h(old.name)+' · '+price(old.cents,currency)+' due '+dateLabel(old.date)+'</p><div class="expense-fields">'+amount+dateField+'</div>':
+  const fields=paying?'<p>'+h(old.name)+' · '+price(old.cents,currency)+' due '+dateLabel(old.date)+'</p><div class="expense-fields">'+amount+dateField+'</div>'+
+    (reassign?'<p>The original client was deleted. This payment keeps its original assignment.</p><label>Assign future renewals to<select name="renewalOwner">'+owners+'</select></label>':""):
     '<label>Expense name<input required maxlength="160" name="name" placeholder="example.com renewal" value="'+h(old?.name)+'"></label>'+
     '<div class="expense-fields"><label>Category<select name="category">'+categories.map(x=>option(x,x,old?.category,h)).join("")+'</select></label>'+
     '<label>Vendor (optional)<input name="vendor" maxlength="120" placeholder="Provider" value="'+h(old?.vendor)+'"></label>'+
     amount+'<label>Frequency<select name="billing" '+(old?.paid?"disabled":"")+'>'+Object.entries(intervals).map(([k,v])=>option(k,v,billing,h)).join("")+'</select></label>'+
     dateField+'<label>Payment status<select name="status" '+(old?"disabled":"")+'><option value="paid">Already paid</option><option value="scheduled" '+(old&&!old.paid?"selected":"")+'>Scheduled</option></select></label></div>'+
-    '<label>Client (optional)<select name="clientId"><option value="">siteYeti overhead</option>'+sorted(data.clients).map(c=>option(c.id,c.name,selected,h)).join("")+'</select></label>'+
+    '<label>Client (optional)<select name="clientId">'+(removed?option(selected,"Deleted client",selected,h):"")+owners+'</select></label>'+
     '<label>Notes (optional)<input name="notes" maxlength="400" value="'+h(old?.notes)+'"></label>';
   const box=form(title,fields+'<p class="schedule-note"></p>',async values=>{
     const paid=paying||(old?old.paid:values.status==="paid");
@@ -203,7 +207,7 @@ export async function expenseAction(ctx,action,id){
     const entry={name:name.trim(),vendor:vendor.trim(),clientId,notes:notes.trim(),category,cents,currency,
       billing:values.billing||billing,date:values.date,anchor,paid};
     const next=paid&&!old?.paid?nextCharge(paying?old:entry):"";
-    const renewal=next?{...entry,paid:false,date:next,cents:paying?old.cents:cents}:null;
+    const renewal=next?{...entry,clientId:reassign?values.renewalOwner:clientId,paid:false,date:next,cents:paying?old.cents:cents}:null;
     await saveExpense(ctx,old,entry,renewal);
     toast(next?"Payment saved · Next due "+dateLabel(next):"Expense saved");
   });

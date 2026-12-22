@@ -9,6 +9,22 @@ import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes} from "./planning.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
+import {unreadCount} from "./unread.js";
+
+test("unread badges count incoming messages for each account independently",()=>{
+  const messages=[
+    {staff:false,by:"client",updated:5},
+    {staff:true,by:"sam",updated:4},
+    {staff:true,by:"kim",updated:3},
+    {staff:false,by:"client",updated:2}
+  ];
+  assert.equal(unreadCount(messages,null,"sam",false),1);
+  assert.equal(unreadCount(messages,null,"alex",false),2);
+  assert.equal(unreadCount(messages,2,"alex",false),1);
+  assert.equal(unreadCount(messages,2,"client",true),2);
+  assert.equal(unreadCount(messages,4,"client",true),0);
+  assert.equal(unreadCount(messages,5,"sam",false),0);
+});
 
 test("list searches combine owner, site, contact and document terms without mixing clients",()=>{
   const clientId="a";

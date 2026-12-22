@@ -69,7 +69,7 @@ export function portalPage(ctx,section,selectedSite){
           <span aria-hidden="true"></span>${state?.error?"Unavailable":status}
         </button>
       </div>
-      <p id="email-info">Get emails about support replies, invoices, proposals and changes to your sites and tools.</p>
+      <p id="email-info">Save your preference for emails about support replies, invoices, proposals and changes to your sites and tools. Email delivery is pending setup.</p>
       <p>${address} You can always find updates in your portal.</p>
       ${state?.error?'<p role="alert">'+status+'</p>':""}
     </section>`;
@@ -88,7 +88,7 @@ export function portalPage(ctx,section,selectedSite){
   if(section==="Invoices")return data.invoices.length?bills(data.invoices):panel("Your invoices",bills([]));
   const metrics=[["Active sites & tools",data.sites.length,"Sites"],["Proposals to review",pending.length,"Proposals"],["Unpaid invoices",open.length,"Invoices"]];
   return '<section class="portal-hero"><div><small>'+h(client.name)+'</small><h2>Welcome'+(client.contact?", "+h(client.contact):"")+'!</h2>'+
-    go("Message siteYeti","Messages","primary")+'</div><img src="assets/yeti-face.svg" alt=""></section>'+
+    go('Message siteYeti<span class="unread-count" hidden></span>',"Messages","primary")+'</div><img src="assets/yeti-face.svg" alt=""></section>'+
     '<div class="portal-counts">'+metrics.map(([label,count,target])=>go('<strong>'+count+'</strong>'+label,target,"portal-count")).join("")+'</div>'+
     panel("Sites & tools",projects(data.sites.slice(0,3)),"Sites")+
     '<div class="'+(pending.length>1||data.invoices.length>1?"offer-stack":"wide")+'">'+group("Ready for review",pending.slice(0,3),true)+
