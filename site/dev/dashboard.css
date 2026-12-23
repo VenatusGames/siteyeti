@@ -532,10 +532,37 @@ textarea{flex:1;resize:vertical}
 .expense-fields label{margin:0;min-width:0}
 .expense-dialog .schedule-note{padding:10px 12px;border-radius:10px;color:#285671;background:var(--ice)}
 .billing-notice{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.billing-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.billing-workspace .bill-tabs{max-width:100%;flex-wrap:wrap}
+.bill-tabs button{flex:auto}
+.billing-workspace input[type=search]{background:white;padding:13px 16px;border-radius:13px;width:100%}
+.billing-overview>small{display:block;margin-top:16px;line-height:1.5}
+.ledger-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(115px,.75fr) minmax(200px,1fr);align-items:center;gap:12px}
+.ledger-row>div{min-width:0}
+.ledger-row small,.ledger-row .tag{margin-top:5px}
+.ledger-row strong{display:block}
+.ledger-row .tools{justify-content:flex-end;flex-wrap:wrap}
+.ledger-row button{font-size:13px;padding:8px 11px}
+.ledger-row:last-child{border-bottom:0;padding-bottom:0}
+.billing-dialog .bill-check{display:flex;align-items:flex-start;gap:10px;line-height:1.5}
+.billing-dialog .bill-check input{width:18px;height:18px;flex:none}
+.ledger-empty{padding-top:14px;color:var(--muted)}
+#bill-client{max-width:240px}
+@media(max-width:980px){
+ .ledger-row{grid-template-columns:minmax(0,1fr) auto}
+ .ledger-row .tools{grid-column:1/-1;justify-content:flex-start}
+ .ledger-row>div:nth-child(2){text-align:right}
+ .billing-workspace .bill-tabs button{font-size:13px;padding:9px}
+}
+@media(max-width:580px){
+ .billing-workspace .bill-tabs{width:100%;display:grid;grid-template-columns:1fr 1fr}
+ .portal .bill-tabs button:first-child{grid-column:1/-1}
+ #bill-client{max-width:100%}
+}
 .billing-notice .tag{font-weight:650}
 .billing-overview{background:linear-gradient(100deg,#e5f5ff 0%,#e5f5fff7 42%,#eef9ff80 100%),url(assets/alpine.svg) center/cover;border-color:#cde5f6;overflow-wrap:anywhere}
 .billing-overview select{max-width:min(100%,320px)}
-.billing-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:22px}
+.billing-numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));margin:18px 0;gap:14px 0}
 .billing-numbers>div+div{border-left:1px solid #bad8e9;padding-left:12%}
 .billing-numbers small{display:block;font-weight:600;color:#345870}
 .billing-numbers strong{display:block;font:580 clamp(21px,2.1vw,30px)/1.2 Fredoka,sans-serif;margin-top:5px}

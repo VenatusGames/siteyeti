@@ -4,8 +4,8 @@
     "subject": "demo stuff"
   },
   "dev": {
-    "sha": "87704a3cf74ccda3be6c8083adb8194048503c51",
-    "subject": "client portal fixes"
+    "sha": "544a8711e9bf4d4000eff8a98568edd59b994c4c",
+    "subject": "billing setup"
   },
   "demo": {
     "sha": "6f0d866d1a314e6bf7634b6dc4ba5371a5767771",
