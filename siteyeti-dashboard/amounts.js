@@ -4,7 +4,7 @@ export const frequencies=[
   {key:"quarterly",label:"Quarterly",first:"First quarter",unit:"quarter"},
   {key:"annual",label:"Annually",first:"First year",unit:"year"}
 ];
-export const frequencyLabel=key=>frequencies.find(f=>f.key===key)?.label||"One-time";
+export const frequencyLabel=key=>({weekly:"Weekly",semiannual:"Every 6 months"}[key]||frequencies.find(f=>f.key===key)?.label||"One-time");
 export const billingOptions=frequencies.map(f=>'<option value="'+f.key+'">'+f.label+'</option>').join("");
 
 // Discounts are rounded to cents and can never exceed their price.

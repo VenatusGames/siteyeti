@@ -57,7 +57,10 @@ test("invoice notices cover issue, studio signature, payment, reopening and with
     const [{email}]=await run({kind:"invoices",before,after},{current:after});
     assert.match(email.subject,pattern);
     assert.doesNotMatch(JSON.stringify(email),/PRIVATE|old@example/);
-    assert.ok(email.text.includes("/invoices"));
+    if(after===paid){
+      assert.match(email.text,/Download your receipt/);
+      assert.ok(email.text.includes("/billing"));
+    }else assert.ok(email.text.includes("/invoices"));
   }
   assert.equal(describeChange("invoices",null,draft),undefined);
   assert.equal(describeChange("invoices",invoice,{...invoice,clientSignature:{}}),undefined);

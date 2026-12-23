@@ -1,4 +1,5 @@
 import {siteStatus} from "./site-health.js";
+import {payable} from "./functions/billing-core.js";
 import {clientAvatar} from "./client-picture.js";
 import {amounts} from "./amounts.js";
 import {priceMarkup} from "./price-markup.js";
@@ -104,7 +105,7 @@ export function portalPage(ctx,section,selectedSite){
   if(section==="Messages")return '<section class="panel support"><h2>Message siteYeti</h2><p>Chat directly with the team managing your sites.</p>'+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
   const pending=data.proposals.filter(needsClientReview);
-  const open=data.invoices.filter(i=>i.state==="open");
+  const open=data.invoices.filter(payable);
   const group=(title,list,more=false)=>list.length?
     '<section class="offer-group"><div class="split"><h2>'+title+'</h2>'+(more?go("View all","Proposals"):"")+'</div>'+proposals(ctx,list)+'</section>':
     panel(title,proposals(ctx,list),more?"Proposals":"");
@@ -120,6 +121,7 @@ export function portalPage(ctx,section,selectedSite){
   return '<section class="portal-hero"><div><small>'+h(client.name)+'</small><h2>Welcome'+(client.contact?", "+h(client.contact):"")+'!</h2>'+
     go('Message siteYeti<span class="unread-count" hidden></span>',"Messages","primary")+'</div>'+
     (client.photo?clientAvatar(client,h):'<img src="assets/yeti-face.svg" alt="">')+'</section>'+
+    (ctx.billingSummary?.(ctx,client.id,true)||"")+
     '<div class="portal-counts">'+metrics.map(([label,count,target])=>go('<strong>'+count+'</strong>'+label,target,"portal-count")).join("")+'</div>'+
     panel("Sites & tools",projects(data.sites.slice(0,3)),"Sites")+
     '<div class="'+(pending.length>1||data.invoices.length>1?"offer-stack":"wide")+'">'+group("Ready for review",pending.slice(0,3),true)+

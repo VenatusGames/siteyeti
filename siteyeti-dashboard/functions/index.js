@@ -3,6 +3,8 @@ import {getFirestore} from "firebase-admin/firestore";
 import {defineSecret} from "firebase-functions/params";
 import {onDocumentWritten,onDocumentCreated} from "firebase-functions/v2/firestore";
 import {processChange,sendEmail} from "./notifications.js";
+import {onSchedule} from "firebase-functions/v2/scheduler";
+import {runBilling,runReminders} from "./billing-jobs.js";
 
 initializeApp();
 const db = getFirestore();
@@ -37,3 +39,8 @@ function watch(kind) {
 export const notifyInvoice = watch("invoices");
 export const notifyProposal = watch("proposals");
 export const notifySite = watch("sites");
+
+const daily={region:"us-central1",timeZone:"America/New_York",maxInstances:1,timeoutSeconds:540,retryCount:2};
+export const issueBills=onSchedule({...daily,schedule:"10 6 * * *"},()=>runBilling(db));
+export const remindBills=onSchedule({...daily,schedule:"0 10 * * *",secrets:[key]},()=>
+  runReminders(db,(email,id)=>sendEmail(email,id,key.value())));

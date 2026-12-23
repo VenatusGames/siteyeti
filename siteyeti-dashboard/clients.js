@@ -1,5 +1,6 @@
 import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setDoc,serverTimestamp} from "firebase/firestore";
 import {amounts} from "./amounts.js";
+import {payable} from "./functions/billing-core.js";
 import {changeCredentials} from "./credentials.js";
 import {proposalBadges} from "./proposals.js";
 import {signedCards} from "./signed-contracts.js";
@@ -24,6 +25,8 @@ export function watchPortal(ctx,id,subscriptions,render){
     render();
   });
   const streams={
+    billPlans:[],
+    autopayRequests:[],
     invoices:[where("state","in",["open","paid"])],
     sites:[where("active","==",true)],
     proposals:[where("active","==",true),where("state","in",["sent","accepted","declined","converted"])]
@@ -55,7 +58,7 @@ function access(c){
 export function directory({data,escapeText:h,btn}){
   const cards=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
     const active=data.sites.filter(s=>s.clientId===c.id&&s.active).length;
-    const bills=data.invoices.filter(x=>x.clientId===c.id&&x.state==="open").length;
+    const bills=data.invoices.filter(x=>x.clientId===c.id&&payable(x)).length;
     return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+bills+'</b> Unpaid</span></div>'+
       '<div class="split">'+access(c)+btn("View profile","client-open",c.id)+'</div></article>';
   }).join("");
@@ -79,6 +82,7 @@ export function profile(ctx,c){
     btn("Delete client","client-delete",c.id,"link danger")+'</div>';
   const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2><div class="tools">'+controls+'</div></div>';
   return '<section class="panel profile"><div class="split">'+identity(c,h,true)+access(c)+'</div>'+actions+'</section>'+
+    ctx.billingSummary(ctx,c.id,false)+
     '<section class="panel client-work" aria-label="Services, purchases and responsibilities"></section>'+
     '<section class="panel client-notes" aria-label="Client notes"></section>'+
     '<section class="panel">'+head("Sites & tools",btn("+ Add site or tool","client-asset",c.id))+

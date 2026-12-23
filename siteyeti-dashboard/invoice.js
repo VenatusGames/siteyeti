@@ -314,7 +314,11 @@ function addRow(item) {
 }
 function openInvoice(doc) {
   current = doc;
-  if(window.editor.contractInvoice){
+  if(window.editor.scheduled){
+    $(".signatures").hidden=true;
+    $("#contractReference").hidden=false;
+    $("#contractReference").textContent="Scheduled bill · VGDev LLC";
+  }else if(window.editor.contractInvoice){
     $(".signatures").hidden=true;
     $("#contractReference").hidden=false;
     $("#contractReference").textContent="Signed agreement on file · VGDev LLC · Proposal "+current.proposalNumber;
@@ -428,7 +432,7 @@ window.editor.refresh=info=>{
 };
 function showSignatures() {
   if(signing){
-    $("#payment").textContent=signing.state==="paid"?"Paid":current.due&&current.due<dateAfter()?"Unpaid · overdue":"Unpaid";
+    $("#payment").textContent=signing.paymentLabel||(signing.state==="paid"?"Paid":current.due&&current.due<dateAfter()?"Unpaid · overdue":"Unpaid");
     $(".total label").firstChild.textContent=signing.state==="paid"?"Total paid ":"Total ";
     $("#signing").hidden=false;
     $("#step").textContent=signing.label;

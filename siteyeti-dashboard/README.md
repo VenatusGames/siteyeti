@@ -44,7 +44,7 @@ Service totals group active recurring items by currency and frequency. Purchase 
 
 **Mark paid** on a signed invoice saves the payment and the linked client's items together. Each line gets its own entry, even when two lines have the same name. One-time items appear as ongoing purchases. Recurring items appear as active services. Entries show the invoice number and the amount paid on that invoice. The payment is split in cents, proportional to each line after item discounts, including any invoice-wide discount and tax. An introductory discount affects the first payment only. Future renewal terms remain on the invoice.
 
-Invoice-linked entries allow name, details, status and fulfillment changes. Their prices, quantities and frequencies come from the invoice. **Mark unpaid** or deleting a paid invoice removes that payment's linked entries and their fulfillment status. Manual entries and responsibilities remain. This applies to newly recorded payments and to paid invoices when first linked to a client. Previously paid linked invoices are left as they were.
+Invoice-linked entries allow name, details, status and fulfillment changes. Their prices, quantities and frequencies come from the invoice. **Mark unpaid** reverses a mistaken payment and removes that payment’s linked entries and their fulfillment status. Issued renewals prevent reversal of the original payment. Manual entries and responsibilities remain. This applies to newly recorded payments and to paid invoices when first linked to a client. Previously paid linked invoices are left as they were.
 
 Only admins can read or change these records. They sync under `clients/{clientId}/work` even for clients without login access. Deleting the client removes the profile from the dashboard and retains the records under the old client ID.
 
@@ -79,7 +79,7 @@ Create a profile under **Clients → New client** with just a name. Profiles wit
 
 **Delete client** on a profile permanently removes the profile and username lookup and closes the conversation. The Firebase Auth identity remains without access. Admins keep the named conversation as a read-only archive and retain invoices, proposals, sites and expenses. A new profile using the same email starts with a different ID and no access to the archive. For recurring expenses, choose who should cover future renewals when recording the next payment.
 
-Client, proposal and invoice deletions require confirmation. Cancel or press Escape to keep the record. Deleting a document removes its signatures and makes it unavailable in both dashboards. Deleting a paid invoice removes its payment from revenue. Invoices and proposals can be deleted independently.
+Client, proposal and invoice deletions require confirmation. Cancel or press Escape to keep the record. Deleting a document removes its signatures and makes it unavailable in both dashboards. Keep paid and scheduled invoices for the billing history. Use Billing to correct payments. Invoices and proposals can be deleted independently.
 
 - **Add login email** assigns a Google account. Clearing the email removes Google access.
 - **Set username & password** works without a Google account. Pick a unique username of 3–40 characters, starting with a letter or digit, and a password of at least 12 characters. Share the credentials privately. Use **Manage username** to replace or remove the login. The dashboard cannot display a saved password.
@@ -92,7 +92,7 @@ Each profile has its own conversation. Standalone chat and proposal links cannot
 
 ### Billing frequency and payment
 
-Products and individual lines default to one-time. Each monthly, quarterly and annual charge appears once on the first bill. The renewal totals for each period include item discounts and tax. Document-wide discounts apply to the first bill only. The schedule does not create future bills or charge payment methods. The Firestore product rules must allow `quarterly` and `annual` before saving those defaults to the library.
+Products and individual lines default to one-time. Each monthly, quarterly and annual charge appears once on the first bill. The renewal totals for each period include item discounts and tax. Document-wide discounts apply to the first bill only. When recording the first payment on a linked invoice, confirm the service start date. Each nonzero recurring line creates a separate renewal schedule. No money moves through this dashboard.
 
 Invoice cards on both dashboards show the payment status, due or payment date, an item preview and the full total. Only staff see drafts. Overdue items remain marked **Unpaid** until staff record payment. Invoices issued by countersigning a contract start at **Awaiting payment** and keep the approved scope and pricing locked. The following signature steps apply to standalone and older draft invoices.
 
@@ -101,7 +101,7 @@ Invoice cards on both dashboards show the payment status, due or payment date, a
 3. Once both parties sign, the card shows **Awaiting payment**. Staff select **Mark paid** after receiving the full payment. **Mark unpaid** reverses payment and preserves the signatures.
 4. To revise an issued invoice, open it and choose **Edit invoice**. Confirming returns it to draft, removes it from the Client Portal and clears both signatures. Save and issue it again for fresh signatures.
 
-**Delete** permanently removes the selected invoice or proposal from both dashboards after confirmation. A linked document remains separate. Deleting a paid invoice removes that payment from revenue. Previously downloaded copies stay with their recipients.
+**Delete** permanently removes the selected invoice or proposal from both dashboards after confirmation. A linked document remains separate. Use **Manage** in Billing to record a waiver, refund or correction. Previously downloaded copies stay with their recipients.
 
 ### Shared product library
 
@@ -119,9 +119,23 @@ Open **Planning → New note** to share a plain-text note with every admin. Open
 
 Drag the dotted handle left to close the sidebar or right to open it. On mobile, drag up or down from the bottom edge of the navigation. You can also click, tap or use the keyboard. The browser remembers each account’s preference.
 
-### Billing preview
+### Billing
 
-Use **Billing → New recurring bill** or open Billing from a client profile. Choose a service or fill in the details, select a frequency and set the first due date. **Client view** previews that client's bills. Drafts stay in the current tab and clear on refresh or sign-out. Clients can open a sample bill and see the payment screen. No bills, charges, payment details or revenue entries are created.
+Use **Billing** in the admin sidebar or open Billing from a client profile. The portal and Documents use the same invoices. Balances include signed open invoices and scheduled bills. Unsigned, processing, waived and refunded amounts are excluded. Switch currencies to review each balance separately.
+
+1. For a new agreement, use the proposal and contract workflow. Confirm receipt in **Documents → Invoices** or **Billing → Overview**. Check the service start date and next bills before saving. Renewals create separate invoices and keep the original service entry. Prior payments are not backfilled. Review existing arrangements before adding any schedule manually.
+2. For an existing arrangement, select **New bill**. Choose a client and product or enter a custom item. Set an agreed amount, fixed tax per bill, any next-period discount, deadline and frequency. Options include one-time, weekly, monthly, quarterly, six-month, annual and custom intervals in weeks or months. Confirm client agreement before saving. Scheduled bills issue without new signatures.
+3. **Recurring Bills** lets admins edit future terms, pause, skip a period or cancel. These actions leave issued invoices unchanged. Edit the next date before resuming if missed periods should stay unbilled. Check **Past Due** for invoices beyond the grace period. Review service manually before taking action.
+4. Confirm the full amount externally before recording payment. Use **Transactions** to review receipts and the staff-only activity log. Use **Manage** to record processing, failure, a waiver, a dispute, a full refund already sent, or a reversal of a recording error. A refund preserves processing fees and leaves future bills in place. Cancel the schedule separately when appropriate. Enter only a payment reference, never banking or card details.
+5. Clients can view their own bills, request payment instructions through Support and download PDF receipts in **Payment History**. **Payment Methods** lets clients request or withdraw autopay follow-up. A request does not authorize payment. Clients must keep paying externally until online payments are connected.
+
+#### Operations
+
+Schedules use New York calendar dates. By default a bill opens seven days before the deadline. Reminder day offsets are relative to that deadline. Leave the reminder field empty to disable schedule reminders. Admin sessions also check for due periods on sync and every minute. Each invoice ID combines the schedule and due date, so simultaneous checks cannot issue the same period twice.
+
+Scheduled functions are a separate deployment from the static build and Firestore rules. Until enabled, leave an admin dashboard connected or open it to catch up on missed periods. The local **issueBills** worker runs at 6:10 a.m. Eastern when deployed, and **remindBills** runs at 10 a.m. Eastern with the configured notification sender. Reminders respect client email preferences. Verify sender configuration and delivery with a test client before rollout. No checkout, card collection, automatic debit or charge retry is enabled.
+
+Revenue excludes tax, deducts recorded payment fees and offsets full refunds in the refund month. Projected revenue uses active schedules. It is separate from cash received.
 
 ### Revenue and expenses
 
@@ -163,7 +177,7 @@ Use **Edit** on a draft. For an unanswered proposal, confirm withdrawal to edit 
 2. Save and close the draft. Select **Share proposal** to show it in the client portal. You can also copy the review link. When notifications are enabled, sharing also emails the linked client. Withdraw an unanswered proposal to edit it. Sharing again reuses the same URL and requires a current login for the linked profile.
 3. The client decides on each optional item, then chooses **Draw** to sign by hand or **Type** to enter their full name. Changing the selections, signing method or signature resets consent. After confirming consent, the client selects **Sign and approve** to save the choices, signature, account ID and signing time together. Declining the proposal needs no signature and creates no invoice.
 4. The client signs the attached agreement in the same document after approving the proposal. To resume, open **Documents → Proposals & Contracts** and choose **Sign contract** on the proposal card. Both sides can use **Print / PDF** to retain a copy with the decisions, signatures and signing times.
-5. An admin opens **Documents → Contracts → Awaiting your signature**, reviews the approved work and selects **Countersign contract**. Countersigning for VGDev LLC issues one read-only invoice immediately, due in 14 days. Both actions succeed or fail together. The invoice includes only approved items, with discounts and tax recalculated.
+5. An admin opens **Documents → Contracts → Awaiting your signature**, reviews the approved work and selects **Countersign contract**. Countersigning for VGDev LLC issues one read-only invoice immediately, with a selectable deadline that defaults to 14 days. Both actions succeed or fail together. The invoice includes only approved items, with discounts and tax recalculated.
 6. After receiving payment, select **Mark paid** in **Documents → Invoices**. Recurring items appear under **Services** and one-time items under **Purchases**. Marking the invoice unpaid removes those entries. The agreement remains signed. Save a PDF before deleting any proposal because deletion also removes the contract and its signatures.
 
 Previously shared proposals without a contract retain the original approval and draft invoice process unless you use **Update contract** to attach the default agreement before approval. Existing signed proposals and invoices are unchanged.

@@ -278,19 +278,58 @@ test("list searches combine owner, site, contact and document terms without mixi
   assert.deepEqual(find("Proposals","backups",true),[]);
   assert.deepEqual(find("Billing","north support"),["0"]);
 });
-import {billingPreview,visibleBills} from "./billing.js";
-
-test("billing previews are temporary and client examples never contain admin drafts",()=>{
-  const view=billingPreview(),date="2026-12-22";
-  view.bills.push({client:"a",date,paused:true},{client:"b",date,paused:false},{client:"a",date,paused:false});
-  view.client="a";
-  assert.deepEqual(visibleBills(view,false,date),[view.bills[2],view.bills[0]]);
-  assert.deepEqual(visibleBills(view,true,date),[]);
-  view.example=true;
-  const example=visibleBills(view,true,date);
-  assert.equal(example.length,1);
-  assert.equal(example[0].name,"Website hosting");
-  assert.deepEqual(billingPreview().bills,[]);
+import {following,advance,scheduleDefaults,noticeFor,recurringStats,due,scheduledBill,scheduledInMonth} from "./functions/billing-core.js";
+test("monthly due includes every weekly bill with the discount applied just once",()=>{
+  const p={...scheduleDefaults("client","2027-01-01"),cycle:"weekly",tax:100,cents:1000,discount:500};
+  assert.equal(scheduledInMonth(p,"2027-01-01"),5000);
+  assert.equal(scheduledInMonth({...p,end:"2027-01-08"},"2027-01-01"),1700);
+  assert.equal(scheduledInMonth({...p,state:"paused"},"2027-01-01"),0);
+});
+test("reversing a payment removes its fee and unpaid balances exclude unsigned and processing invoices",()=>{
+  const open={state:"open",invoice:{currency:"USD",due:"2027-01-01"},amount:500};
+  const fee={target:"one",currency:"USD",fee:25,updated:{toMillis:()=>1000,toDate:()=>new Date(2027,0,2)}};
+  const report=revenueReport({invoices:[open,{...open,planId:"p",settlement:{status:"processing"}}],clients:[],expenses:[],
+    billingLog:[{target:"one",action:"open",updated:{toMillis:()=>2000}},fee]},"USD","2027-01-16","all");
+  assert.equal(report.fees,0);
+  assert.equal(report.invoices.outstanding,0);
+});
+import {renewalPlans} from "./invoice-work.js";
+import {settlementChanges} from "./billing-store.js";
+test("billing anchors survive short months, custom cycles, skips and end dates",()=>{
+  const p=scheduleDefaults("client","2028-01-31");
+  assert.equal(following(p),"2028-02-29");
+  assert.equal(following({...p,...advance(p)}),"2028-03-31");
+  assert.equal(following({...p,cycle:"weekly",step:2}),"2028-02-14");
+  assert.equal(following({...p,cycle:"annual"}),"2029-01-31");
+  assert.equal(following({...p,cycle:"quarterly"}),"2028-04-30");
+  assert.equal(following({...p,cycle:"semiannual"}),"2028-07-31");
+  assert.equal(following({...p,cycle:"once"}),"");
+  assert.equal(advance({...p,end:p.next},true).state,"ended");
+  assert(!due(p,"2028-01-23")&&due(p,"2028-01-24"));
+  assert(!due({...p,state:"paused"},"2028-02-05"));
+});
+test("prepaid periods, item discounts, tax, first bill discounts and recurring forecasts",()=>{
+  const invoice={currency:"USD",discount:{type:"percent",value:50},tax:10,items:[
+    {name:"Hosting",billing:"monthly",qty:1,rate:100,discount:{type:"percent",value:50}},
+    {name:"Care",billing:"monthly",qty:1,rate:100},{name:"Domain",billing:"annual",qty:1,rate:25},
+    {name:"Free",billing:"monthly",qty:1,rate:10,free:true},{name:"Website",billing:"once",qty:1,rate:1500}]};
+  const plans=renewalPlans("i",invoice,"c","2027-01-15").map(x=>x.plan);
+  assert.deepEqual(plans.map(p=>[p.next,p.cents,p.tax]),[["2027-02-15",5000,500],["2027-02-15",10000,1000],["2028-01-15",2500,250]]);
+  assert.deepEqual(recurringStats(plans,"USD","2027-01-16"),{monthly:15208,annual:182500,forecast:182500,lost:0});
+});
+test("pending, settled and waived invoices suppress reminders and duplicate collection",()=>{
+  const p={...scheduleDefaults("client","2027-01-20"),name:"Hosting",currency:"USD",cents:4900,id:"p"};
+  const r=scheduledBill(p,{name:"Client"},"2027-01-13");
+  assert.match(noticeFor(r,p,"2027-01-17").title,/Upcoming/);
+  for(const status of ["void","processing","paid"])assert.equal(noticeFor({...r,settlement:{status}},p,p.next),undefined);
+  assert.throws(()=>settlementChanges({...r,state:"paid"},"paid","Cash"));
+  assert.throws(()=>settlementChanges({...r,planId:null},"paid","Cash"));
+});
+test("refunds offset original pre-tax receipts and one fee is counted once",()=>{
+  const stamp={toDate:()=>new Date(2027,0,8),toMillis:()=>1000};
+  const r={state:"paid",amount:1100,taxCents:100,paidAt:stamp,invoice:{currency:"USD"},settlement:{status:"refunded",changed:stamp}};
+  const report=revenueReport({invoices:[r],clients:[],expenses:[],billingLog:[{currency:"USD",fee:40,updated:stamp}]},"USD","2027-01-16","all");
+  assert.deepEqual([report.net,report.refunds,report.taxCollected,report.fees],[-40,1100,0,40]);
 });
 import {proposalBadges,proposalPage,proposalList,needsSignature,convertAccepted,proposalShareIssue} from "./proposals.js";
 
@@ -372,7 +411,7 @@ test("net income uses paid amounts excluding tax and separates clients, overhead
 test("overview and merged analytics use the same net and keep invoice status independent of period",()=>{
   const paid=(month,amount)=>({state:"paid",invoice:{currency:"USD",items:[{qty:1,rate:amount/100}]},amount,
     paidAt:{toDate:()=>new Date(2026,month,5),toMillis:()=>month}});
-  const open={state:"open",invoice:{currency:"USD",due:"2026-12-01"},amount:10000};
+  const open={state:"open",contractId:"signed",invoice:{currency:"USD",due:"2026-12-01"},amount:10000};
   const data={clients:[],invoices:[paid(0,4000),paid(11,6000),open,{...open,state:"draft"},
     {...open,invoice:{currency:"EUR",due:"2026-12-01"}}],
     expenses:[{paid:true,date:"2026-12-10",category:"Hosting",currency:"USD",cents:15000}]};

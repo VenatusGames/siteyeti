@@ -82,8 +82,26 @@ function layout(d,background){
   };
 }
 
+export async function receiptPDF(d,stillAllowed){
+  const content=[
+    {image:await banner(),width:612,relativePosition:{x:-44,y:-48}},
+    {text:"Payment receipt",fontSize:25,bold:true,margin:[0,-20,0,0]},
+    {text:d.number,bold:true,color:blue,margin:[0,2,0,50]},
+    {text:"VGDev LLC (siteYeti)",bold:true,fontSize:15},
+    {text:"vgdevmail@gmail.com",color:muted,margin:[0,3,0,16]},
+    band("Received from"),{text:d.client,margin:[0,0,0,10]},
+    band("Invoice items"),...d.names.map(text=>({text,margin:[0,2]})),
+    band("Payment details"),
+    ...[["Received",d.date],["Method",d.method],["Invoice status",d.status],["Original payment",d.amount+" "+d.currency]]
+      .map(([key,value])=>({columns:[{text:key},{text:value,bold:true,alignment:"right"}],margin:[0,5]}))
+  ];
+  return savePDF({pageSize:"LETTER",pageMargins:[44,48,44,52],defaultStyle:{font:"Roboto",fontSize:12,color:ink},content},"receipt",d.number,stillAllowed);
+}
 export async function downloadPDF(d,stillAllowed){
-  const pdf=pdfMake.createPdf(layout(d,await banner()),undefined,undefined,fonts);
+  return savePDF(layout(d,await banner()),"contract",d.number,stillAllowed);
+}
+async function savePDF(definition,kind,number,stillAllowed){
+  const pdf=pdfMake.createPdf(definition,undefined,undefined,fonts);
   const blob=await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(Error("PDF generation timed out.")),60000);
     pdf.getBlob(result=>{clearTimeout(timer);resolve(result);});
@@ -91,7 +109,7 @@ export async function downloadPDF(d,stillAllowed){
   if(!stillAllowed())return;
   const link=document.createElement("a");
   link.href=URL.createObjectURL(blob);
-  link.download="siteYeti-contract-"+d.number.replace(/[^a-zA-Z0-9_-]/g,"-")+".pdf";
+  link.download="siteYeti-"+kind+"-"+number.replace(/[^a-zA-Z0-9_-]/g,"-")+".pdf";
   document.body.append(link);
   link.click();
   link.remove();

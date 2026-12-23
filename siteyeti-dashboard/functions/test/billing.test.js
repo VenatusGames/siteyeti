@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {initializeApp,deleteApp} from "firebase-admin/app";
+import {getFirestore} from "firebase-admin/firestore";
+import {generate,remind} from "../billing-jobs.js";
+import {scheduleDefaults,charge,advance,following,noticeFor} from "../billing-core.js";
+
+test("a temporary discount applies exactly once and keeps the tax set by staff",()=>{
+  const p={...scheduleDefaults("client","2027-02-28"),cents:5000,discount:1500,tax:350};
+  assert.equal(charge(p),3850);
+  assert.equal(charge({...p,...advance(p,true)}),5350);
+  assert.equal(following(p),"2027-03-28");
+  assert.equal(noticeFor({state:"draft"},p,p.next),undefined);
+});
+
+test("scheduled issuance is idempotent and notices respect client preferences and payment state",
+  {skip:!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||"")},async()=>{
+    const app=initializeApp({projectId:"demo-siteyeti"},"billing-test");
+    const db=getFirestore(app);
+    try{
+      const profile=db.collection("clients").doc();
+      const plan=db.collection("billPlans").doc();
+      const date="2028-03-31",pref=profile.collection("preferences").doc("notifications");
+      const invoice=db.doc("invoices/"+plan.id+"_"+date);
+      await profile.set({name:"Test",active:true,email:"billing@example.com"});
+      await plan.set({...scheduleDefaults(profile.id,date),name:"Care",currency:"USD",description:"",cents:2500,discount:500});
+      assert.equal(await generate(db,plan.id,"2028-03-23"),false);
+      assert.equal(await generate(db,plan.id,"2028-03-24"),true);
+      assert.equal(await generate(db,plan.id,"2028-03-24"),false);
+      assert.equal((await plan.get()).data().next,"2028-04-30");
+      const item=JSON.parse((await invoice.get()).data().snapshot).items[0];
+      assert.equal(item.discount.value,"5.00");
+      const messages=[];
+      const send=async(email,key)=>messages.push({email,key});
+      await pref.set({emailEnabled:false});
+      await remind(db,invoice,"2028-03-28",send);
+      assert.equal(messages.length,0);
+      await pref.set({emailEnabled:true});
+      await remind(db,invoice,date,send);
+      await remind(db,invoice,date,send);
+      assert.equal(messages.length,1);
+      assert(messages[0].email.text.includes("/"+profile.id+"/billing"));
+      await invoice.update({state:"paid"});
+      await remind(db,invoice,"2028-04-03",send);
+      assert.equal(messages.length,1);
+    }finally{await deleteApp(app);}
+  });

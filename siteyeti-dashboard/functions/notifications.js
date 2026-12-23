@@ -21,7 +21,13 @@ export function describeChange(kind, before, after) {
   const newlyShared = !wasVisible || before.clientId !== after.clientId;
   if (kind === "invoices") {
     const notice = title => ({title, body:"Open your client portal to see the latest invoice details.", action:"View invoices"});
-    if (after.state === "paid" && (newlyShared || before.state !== "paid")) return notice("Invoice marked paid");
+    if(after.settlement?.status!==before?.settlement?.status){
+      const title={failed:"Payment failed",void:"Invoice waived",processing:"Payment processing",refunded:"Refund recorded",disputed:"Payment disputed"}[after.settlement?.status];
+      if(title)return notice(title);
+    }
+    if (after.state === "paid" && (newlyShared || before.state !== "paid")) return {
+      title:"Invoice marked paid",body:"We recorded your payment. Download your receipt from Payment History in Billing.",action:"Open billing",destination:"billing"
+    };
     if (newlyShared) return notice("New invoice ready for review");
     if (before.state === "paid" && after.state === "open") return notice("Invoice reopened");
     if (!before.studioSignature && after.studioSignature) return notice("siteYeti signed your invoice");
@@ -41,7 +47,7 @@ const escape = value => value.replaceAll("&","&amp;").replaceAll("<","&lt;").rep
 
 export function makeEmail({kind,clientId,notice,to}) {
   const portal = "https://siteyeti.dev/dev/#client/"+clientId;
-  const url = portal+"/"+kind;
+  const url = portal+"/"+(notice.destination||kind);
   const settings = portal+"/settings";
   return {
     from:"siteYeti <notifications@siteyeti.dev>", reply_to:"vgdevmail@gmail.com",
@@ -88,5 +94,7 @@ export async function sendEmail(email,key,apiKey,transport=fetch) {
     // Never log provider response bodies, email addresses, or message content.
     if (response.status >= 500 || [408,409,429].includes(response.status)) throw Error("Resend temporary failure "+response.status);
     console.error("Notification rejected by Resend",response.status);
+    return false;
   }
+  return true;
 }

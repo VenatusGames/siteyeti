@@ -1,4 +1,5 @@
 import {amounts,frequencies} from "./amounts.js";
+import {paymentState,payable} from "./functions/billing-core.js";
 import {priceMarkup,linePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 
 export function sheetHero(title,number,h){
@@ -42,12 +43,14 @@ export function invoiceProgress(record,clientView){
   const {state,studioSignature,clientSignature}=record;
   const missing=[!studioSignature&&"siteYeti",!clientSignature&&"client"].filter(Boolean);
   const side=clientView?"client":"studio";
-  const canSign=state==="open"&&!record.contractId&&!record[side+"Signature"];
-  const ready=state==="open"&&(!!record.contractId||!missing.length);
-  const label=state==="paid"?"Paid":state==="draft"?"Draft":ready?"Awaiting payment":
-    "Awaiting "+missing.join(" & ")+" signature"+(missing.length===2?"s":"");
+  const canSign=state==="open"&&!record.planId&&!record.contractId&&!record[side+"Signature"];
+  const ready=payable(record);
+  const label=paymentLabel(record)||(state==="paid"?"Paid":state==="draft"?"Draft":ready?"Awaiting payment":
+    "Awaiting "+missing.join(" & ")+" signature"+(missing.length===2?"s":""));
   return {label,canSign,ready,side};
 }
+
+export const paymentLabel=r=>({processing:"Processing",failed:"Failed",refunded:"Refunded",disputed:"Disputed",void:"Waived"}[paymentState(r)]);
 
 export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
   const visible=clientView?list.filter(r=>r.state==="open"||r.state==="paid"):list;
@@ -55,8 +58,8 @@ export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
     const {invoice:i,state,id,paidAt}=record;
     const {label,canSign,ready}=invoiceProgress(record,clientView);
     const paid=state==="paid",draft=state==="draft";
-    const late=state==="open"&&i.due&&i.due<today();
-    const status=draft?"Draft":paid?"Paid":"Unpaid";
+    const late=state==="open"&&i.due&&i.due<today()&&!["void","processing"].includes(paymentState(record));
+    const status=paymentLabel(record)||(draft?"Draft":paid?"Paid":"Unpaid");
     const date=paid?paidAt?.toDate():i.due?new Date(i.due+"T12:00:00"):null;
     const dateText=date?(paid?"Paid ":late?"Overdue · ":"Due ")+shortDate(date):"";
     const billing=amounts(i);
@@ -66,7 +69,9 @@ export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
     const open=btn(draft?"Edit":canSign?"Sign":"View","edit",id,"primary");
     const next=draft?btn("Issue","issue",id):paid?btn("Mark unpaid","reopen",id):
       ready?btn("Mark paid","pay",id):btn("Edit","withdraw-invoice",id);
-    const manage=clientView?"":next+btn("Delete","delete",id,"danger");
+    const manage=clientView?(paid?btn("Receipt","bill-receipt",id):ready?btn("Payment options","bill-review",id):""):
+      (paymentLabel(record)?btn("Billing","billing-client",record.clientId):next)+
+      (record.planId||record.settlement&&record.settlement.status!=="open"?"":btn("Delete","delete",id,"danger"));
     const client=h(i.client||"No client");
     const count=i.items.length;
     return `<article class="offer-tile invoice-tile invoice-${state}" data-record="${h(id)}" aria-label="Invoice ${h(i.number)} · ${client} · ${status}">

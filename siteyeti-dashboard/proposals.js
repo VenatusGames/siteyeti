@@ -308,13 +308,15 @@ function countersign(ctx,p,offer){
   const dialog=document.createElement("dialog");
   dialog.className="contract-dialog";
   dialog.innerHTML='<h2>Countersign for VGDev LLC</h2><p>'+ctx.escapeText(p.contract.title)+' · '+ctx.escapeText(offer.client)+' · '+ctx.escapeText(offer.number)+'</p>'+
-    summary(ctx,selected(offer,p.choices),"Invoice total")+'<p>Signing issues this invoice immediately. Confirm payment separately after receiving it.</p>'+contractForm(true);
+    summary(ctx,selected(offer,p.choices),"Invoice total")+'<label>Invoice due date<input type="date" required class="due" min="'+ctx.today()+'" value="'+new Date(Date.parse(ctx.today())+14*86400000).toISOString().slice(0,10)+'"></label><p>Signing issues the invoice. Confirm payment after receiving it.</p>'+contractForm(true);
   const form=dialog.querySelector("form");
   form.querySelector(".cancel").onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(form.querySelector("fieldset").disabled)e.preventDefault();};
   dialog.onclose=()=>dialog.remove();
   bindContract(form,async mark=>{
-    await convert(ctx,p.id,{revision:p.revision,mark});
+    const due=dialog.querySelector(".due");
+    if(!due.reportValidity())throw Error("Select a valid due date.");
+    await convert(ctx,p.id,{revision:p.revision,mark,due:due.value});
     dialog.close();
     ctx.toast("Contract signed. Invoice issued and awaiting payment.");
   });
@@ -488,7 +490,7 @@ async function convert({db,uid,today},id,countersignature){
     invoice.proposalNumber=invoice.number;
     invoice.number="INV-P-"+id.slice(0,8).toUpperCase();
     invoice.issue=today();
-    invoice.due=due.toISOString().slice(0,10);
+    invoice.due=countersignature?.due||due.toISOString().slice(0,10);
     invoice.signatures={};
     const bill={snapshot:JSON.stringify(invoice),clientId:p.clientId||"",state:"draft",paidAt:null,by:uid,...stamp(0)};
     const change={state:"converted",...stamp(p.revision)};

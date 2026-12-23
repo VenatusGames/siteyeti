@@ -1,4 +1,5 @@
 import {amounts} from "./amounts.js";
+import {paymentState,payable} from "./functions/billing-core.js";
 
 export const ranges=[["month","This month"],["3","Last 3 months"],["6","Last 6 months"],["12","Last 12 months"],["year","Year to date"],["all","All time"]];
 const monthKey=date=>date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
@@ -20,7 +21,7 @@ export function revenueReport(data,money,today,range){
   const clients=new Map(),categories=new Map();
   const totals={revenue:0,cost:0,net:0};
   const invoices={paid:0,open:0,outstanding:0,overdue:0,pastDue:0,drafts:0};
-  let collected=0,expenseCount=0;
+  let collected=0,expenseCount=0,fees=0,refunds=0,taxCollected=0,disputed=0;
   const payments=[];
   function add(key,clientId,field,cents){
     const id=clientId||(field==="cost"?"overhead":"unlinked");
@@ -34,24 +35,52 @@ export function revenueReport(data,money,today,range){
   }
   for(const x of data.invoices){
     if(x.invoice.currency!==money)continue;
+    const status=paymentState(x);
+    if(status==="void")continue;
     if(x.state==="draft"){invoices.drafts++;continue;}
     if(x.state==="open"){
+      if(!payable(x))continue;
       invoices.open++;
       invoices.outstanding+=x.amount;
-      if(x.invoice.due&&x.invoice.due<today){
+      if(status!=="processing"&&x.invoice.due&&x.invoice.due<today){
         invoices.overdue++;
         invoices.pastDue+=x.amount;
       }
       continue;
     }
     if(x.state!=="paid"||!x.paidAt)continue;
+    if(status==="disputed")disputed+=x.amount;
     const date=x.paidAt.toDate(),key=monthKey(date);
     if(key+"-"+String(date.getDate()).padStart(2,"0")>today)continue;
-    invoices.paid+=x.amount;
+    const tax=x.taxCents??amounts(x.invoice).tax;
+    if(status==="refunded"){
+      const month=monthKey(x.settlement.changed?.toDate()||date);
+      if(month>=start&&month<=today.slice(0,7)){
+        refunds+=x.amount;
+        add(month,x.clientId,"revenue",tax-x.amount);
+        taxCollected-=tax;
+      }
+    }else invoices.paid+=x.amount;
     if(key<start)continue;
     payments.push(x);
     collected+=x.amount;
-    add(key,x.clientId,"revenue",x.amount-amounts(x.invoice).tax);
+    taxCollected+=tax;
+    add(key,x.clientId,"revenue",x.amount-tax);
+  }
+  // Reversing a recording error removes its fee. Actual refunds retain fees.
+  const charged=new Map();
+  for(const entry of [...(data.billingLog||[])].sort((a,b)=>(a.updated?.toMillis()||0)-(b.updated?.toMillis()||0))){
+    if(entry.action==="open")charged.delete(entry.target);
+    else if(entry.fee)charged.set(entry.target,entry);
+  }
+  for(const entry of charged.values()){
+    if(entry.currency!==money||!entry.fee||!entry.updated)continue;
+    const key=monthKey(entry.updated.toDate());
+    if(key<start||key>today.slice(0,7))continue;
+    add(key,entry.clientId,"cost",entry.fee);
+    fees+=entry.fee;
+    categories.set("Payment processing",fees);
+    expenseCount++;
   }
   for(const x of data.expenses){
     if(!x.paid||x.currency!==money||x.date<start||x.date>today)continue;
@@ -59,7 +88,7 @@ export function revenueReport(data,money,today,range){
     categories.set(x.category,(categories.get(x.category)||0)+x.cents);
     expenseCount++;
   }
-  return {...totals,invoices,months,collected,expenseCount,payments:payments.sort((a,b)=>b.paidAt.toMillis()-a.paidAt.toMillis()),
+  return {...totals,invoices,months,collected,expenseCount,fees,refunds,disputed,taxCollected,payments:payments.sort((a,b)=>b.paidAt.toMillis()-a.paidAt.toMillis()),
     categories:[...categories].sort((a,b)=>b[1]-a[1]),clients:[...clients.values()].sort((a,b)=>a.net-b.net)};
 }
 
@@ -152,12 +181,15 @@ function invoiceAnalytics({price},report,view){
   return '<div class="invoice-analytics"><section class="panel"><div class="split"><h2>Billing analytics</h2><small>'+period+'</small></div>'+
     row("Collected incl. tax",price(collected))+
     row("Average payment",payments.length?price(collected/payments.length):"—")+
-    row("Tax collected",price(collected-revenue))+
+    row("Tax collected",price(report.taxCollected))+
+    row("Processing fees",price(report.fees))+
+    row("Refunds",price(report.refunds))+
     row("Paid invoices",payments.length)+'</section>'+
     '<section class="panel"><div class="split"><h2>Invoice status</h2><small>All time</small></div>'+
     row("Paid share of billed amount",billed?percentage(i.paid/billed):"—")+
     row("Outstanding ("+i.open+")",price(i.outstanding))+
     row("Past due ("+i.overdue+")",price(i.pastDue))+
+    row("Under dispute",price(report.disputed))+
     row("Drafts",i.drafts)+'</section></div>';
 }
 

@@ -1,143 +1,349 @@
 import {form} from "./clients.js";
-import {nextCharge} from "./expenses.js";
+import {renewalPlans} from "./invoice-work.js";
+import {matchesQuery} from "./list-search.js";
+import {writePlan,issuePlan,settlementChanges,requestAutopay} from "./billing-store.js";
+import {cycles,cadence,charge,scheduleDefaults,businessDate,due,following,shift,recurringStats,payable,paymentState,outstanding,scheduledInMonth} from "./functions/billing-core.js";
 
-const cycles={weekly:"Weekly",monthly:"Monthly",quarterly:"Quarterly",semiannual:"Every 6 months",annual:"Annually"};
-const dateLabel=date=>new Date(date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
-const option=(value,label,selected,h)=>'<option value="'+h(value)+'" '+(value===selected?"selected":"")+'>'+h(label)+'</option>';
+export const billingState=()=>({tab:"Overview",client:"",currency:"",queries:new Map(),checked:new Set()});
+const dateLabel=date=>date?new Date(date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"No deadline";
+const timeLabel=t=>t?.toDate().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})||"Saving…";
+const sum=(rows,fn)=>rows.reduce((v,r)=>v+fn(r),0);
+const opt=(value,label,selected,h)=>'<option value="'+h(value)+'" '+(value===selected?'selected':'')+'>'+h(label)+'</option>';
+const field=(label,name,type,value,h,attrs="")=>'<label>'+label+'<input type="'+type+'" name="'+name+'" value="'+h(value)+'" '+attrs+'></label>';
+const stat=(name,value)=>'<div><small>'+name+'</small><strong>'+value+'</strong></div>';
+const button=(label,action,id="",cls="")=>'<button type="button" class="'+cls+'" data-bill="'+action+'" data-key="'+id+'">'+label+'</button>';
+const flag=(text,type="open")=>'<span class="tag '+type+'">'+text+'</span>';
+const empty=text=>'<p class="ledger-empty">'+text+'</p>';
+const statuses={paid:"Paid",open:"Awaiting payment",failed:"Failed",processing:"Processing",void:"Waived",refunded:"Refunded",disputed:"Disputed",paused:"Paused",active:"Active",ended:"Completed",canceled:"Canceled",created:"Created",updated:"Updated",resolved:"Resolved",issued:"Issued",skipped:"Skipped"};
+const requested=(data,p)=>data.autopayRequests?.some(a=>a.id===p.id&&a.requested);
+const late=(r,date)=>payable(r)&&r.invoice.due&&r.invoice.due<date;
+const byDate=(a,b)=>a.next.localeCompare(b.next);
 
-// UI only. Discard drafts on refresh or sign-out. Never load admin drafts into a client session.
-export function billingPreview(){
-  return {bills:[],client:"",preview:false,example:false};
-}
-
-export function visibleBills(view,portal,today){
-  if(portal){
-    if(!view.example)return [];
-    return [{name:"Website hosting",description:"Managed hosting and daily backups",currency:"USD",cents:4900,
-      cycle:"monthly",date:today,paused:false}];
+export async function issueReady(ctx,state){
+  const date=businessDate();
+  for(const plan of ctx.data.billPlans){
+    const key=plan.id+"/"+plan.revision+"/"+date;
+    if(!due(plan,date)||state.checked.has(key)||!ctx.data.clients.some(c=>c.id===plan.clientId))continue;
+    state.checked.add(key);
+    try{await issuePlan(ctx,plan,date);}
+    catch(error){
+      if(["aborted","deadline-exceeded","unavailable"].includes(error.code))state.checked.delete(key);
+      ctx.toast("Could not issue "+plan.name+". "+error.message);
+    }
   }
-  return view.bills.filter(b=>!view.client||b.client===view.client)
-    .sort((a,b)=>Number(a.paused)-Number(b.paused)||a.date.localeCompare(b.date));
 }
 
-function editBill(ctx,view,clients,original,draw){
-  const {escapeText:h,data,currencies,money,today}=ctx;
-  const b=original||{client:view.client,cycle:"monthly",currency:money,date:today()};
-  const products=data.products.filter(p=>!p.free&&p.cents>0&&cycles[p.billing]);
-  const box=form(original?"Edit recurring bill":"New recurring bill",
-    '<label>Client<select name="client" required><option value="">Choose a client</option>'+
-      clients.map(c=>option(c.id,c.name,b.client,h)).join("")+'</select></label>'+
-    (products.length?'<label>Start from a product<select name="product"><option value="">Custom service</option>'+
-      products.map(p=>option(p.id,p.name+" · "+cycles[p.billing],null,h)).join("")+'</select></label>':"")+
-    '<label>Service<input name="service" required maxlength="150" placeholder="Website hosting" value="'+h(b.name)+'"></label>'+
-    '<label>Description (optional)<textarea name="description" rows="2" maxlength="2000" placeholder="What’s included each billing period?">'+h(b.description)+'</textarea></label>'+
-    '<div class="expense-fields"><label>Amount per bill<input name="amount" type="number" required inputmode="decimal" min="0.01" max="99999999.99" step="0.01" placeholder="0.00" value="'+(b.cents?(b.cents/100).toFixed(2):"")+'"></label>'+
-    '<label>Currency<select name="currency">'+currencies.map(c=>option(c,c,b.currency,h)).join("")+'</select></label>'+
-    '<label>Frequency<select name="cycle">'+Object.entries(cycles).map(([key,label])=>option(key,label,b.cycle,h)).join("")+'</select></label>'+
-    '<label>First due date<input name="date" type="date" min="1900-01-01" max="9999-12-31" required value="'+h(b.date)+'"></label></div>'+
-    '<p class="billing-hint">This preview clears on refresh. Clients won’t receive a bill.</p>',async fields=>{
-      if(!fields.service.trim())throw Error("Enter a service name.");
-      const bill={client:fields.client,name:fields.service.trim(),description:fields.description.trim(),
-        currency:fields.currency,cents:Math.round(Number(fields.amount)*100),cycle:fields.cycle,date:fields.date,paused:!!b.paused};
-      if(original)Object.assign(original,bill);
-      else view.bills.push(bill);
-      if(view.client)view.client=bill.client;
-      draw();
+function planEditor(ctx,view,p){
+  const {data,escapeText:h,currencies,money}=ctx;
+  const clients=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name));
+  if(!clients.length)return ctx.toast("Create a client profile first.");
+  const products=data.products.filter(x=>x.cents>0&&!x.free);
+  const item=p||{...scheduleDefaults(view.client||clients[0].id,businessDate()),currency:view.currency||money};
+  const option=(v,label,selected)=>opt(v,label,selected,h);
+  const date=(label,key,required)=>field(label,key,"date",item[key],h,(required?"required ":"")+'max="9998-12-31" min="'+(item.last?shift(item.last,1):"2000-01-01")+'"');
+  const box=form(p?"Edit schedule":"New bill",
+    (p?'<p>'+h(clients.find(c=>c.id===p.clientId)?.name||"Former client")+' · Changes apply to future invoices only.</p>':
+     '<label>Client<select name="client" required>'+clients.map(c=>option(c.id,c.name,item.clientId)).join("")+'</select></label>'+
+     '<label>Start from a product<select name="product"><option value="">Custom item</option>'+products.map(x=>option(x.id,x.name,"")).join("")+'</select></label>')+
+    field("Service or purchase","name","text",p?.name||"",h,'required maxlength="160"')+
+    '<label>Description<textarea name="description" maxlength="4000" rows="2">'+h(p?.description||"")+'</textarea></label>'+
+    '<div class="expense-fields">'+field("Price per bill","amount","number",p?(p.cents/100).toFixed(2):"",h,'min="0.01" max="99999999.99" step="0.01" required')+
+    '<label>Currency<select name="currency">'+currencies.map(c=>option(c,c,item.currency)).join("")+'</select></label>'+
+    '<label>Frequency<select name="cycle">'+Object.entries(cycles).map(([v,label])=>option(v,label,item.cycle)).join("")+'</select></label>'+
+    field("Repeat every (units)","step","number",item.step,h,'min="1" max="36" required')+
+    date(p?"Next due date":"First due date","next",true)+date("End date (optional)","end",false)+
+    field("Issue days before due","notice","number",item.notice,h,'min="0" max="90" required')+
+    field("Grace period in days","grace","number",item.grace,h,'min="0" max="90" required')+
+    field("Tax per bill","tax","number",(item.tax/100).toFixed(2),h,'min="0" step="0.01" required')+
+    field("Next bill discount only","discount","number",(item.discount/100).toFixed(2),h,'min="0" step="0.01" required')+
+    '<label>Future autopay<select name="allowAuto">'+option("yes","Allow requests",item.allowAuto?"yes":"no")+option("no","Manual only",item.allowAuto?"yes":"no")+'</select></label></div>'+
+    field("Reminder days relative to deadline","reminders","text",item.reminders,h,'maxlength="48"')+
+    '<small>Use −3 for three days before, 0 for the due date and 7 for a week after. Earlier reminders are skipped if the invoice has not been issued. Leave blank to disable reminders. Times use New York time.</small>'+
+    '<p class="billing-hint" role="status"></p><label class="bill-check"><input name="confirmed" type="checkbox" required> This client has agreed to these charges. Bills in the issue window appear immediately without another signature.</label>',
+    async v=>{
+      const cycle=v.cycle,step=Number(v.step||1),name=v.name.trim(),tax=Math.round(Number(v.tax)*100),cents=Math.round(Number(v.amount)*100);
+      const discount=Math.round(Number(v.discount)*100);
+      if(!name||tax>cents||discount>=cents)throw Error("Enter a name and check the price, discount and tax. To waive a period, use Skip next.");
+      const offsets=v.reminders.trim().replaceAll("−","-").split(",").map(x=>x.trim()).filter(Boolean);
+      if(offsets.length>12||offsets.some(x=>!/^[-]?\d{1,2}$/.test(x)))throw Error("Use up to 12 day offsets between −99 and 99.");
+      const values={...item,name,description:v.description.trim(),cycle,step,next:v.next,anchor:v.next===item.next?item.anchor:Number(v.next.slice(-2)),
+        end:cycle==="once"?"":v.end,cents,tax,currency:v.currency,notice:Number(v.notice),grace:Number(v.grace),allowAuto:cycle!=="once"&&v.allowAuto==="yes",
+        reminders:[...new Set(offsets.map(Number))].join(",")};
+      delete values.id;
+      values.discount=discount;
+      if(!p)values.clientId=v.client;
+      if(values.next<businessDate()&&!confirm("Start in the past? All missed periods through the issue window will be invoiced."))throw Error("Choose a later date.");
+      await writePlan(ctx,p,p?"updated":"created",values);
+      view.currency=v.currency;
+      ctx.toast(p?"Schedule updated":"Billing schedule saved");
+      ctx.render();
     });
   box.classList.add("billing-dialog");
-  box.querySelector(".primary").textContent=original?"Update preview":"Add to preview";
-  const fields=box.querySelector("form").elements;
-  if(fields.product)fields.product.onchange=()=>{
-    const product=products.find(p=>p.id===fields.product.value);
-    if(!product)return;
-    fields.service.value=product.name;
-    fields.description.value=product.description||"";
-    fields.amount.value=(Math.round(product.cents*product.units/1000)/100).toFixed(2);
-    fields.currency.value=product.currency;
-    fields.cycle.value=product.billing;
+  const f=box.querySelector("form").elements;
+  const refresh=()=>{
+    const cycle=f.cycle.value;
+    f.step.disabled=!["weekly","monthly"].includes(cycle);
+    f.step.closest("label").hidden=f.step.disabled;
+    f.step.closest("label").firstChild.textContent=cycle==="weekly"?"Repeat every (weeks)":"Repeat every (months)";
+    f.end.disabled=f.allowAuto.disabled=cycle==="once";
+    if(!f.next.value||!f.notice.checkValidity()||!f.step.checkValidity())return;
+    const next=following({cycle,step:f.step.disabled?1:Number(f.step.value),anchor:f.next.value===item.next?item.anchor:Number(f.next.value.slice(-2)),next:f.next.value,end:f.end.value});
+    const issue=shift(f.next.value,-Number(f.notice.value));
+    const total=Math.round(f.amount.valueAsNumber*100)+Math.round((f.tax.valueAsNumber||0)*100);
+    const first=total-Math.round((f.discount.valueAsNumber||0)*100);
+    const amount=n=>Number.isFinite(n)&&n>0?ctx.price(n,f.currency.value)+" ":"";
+    box.querySelector('[role="status"]').textContent=(issue<=businessDate()?"Issue immediately":"Issue "+dateLabel(issue))+" · "+amount(first)+"due "+dateLabel(f.next.value)+(next?" · "+amount(total)+"renews "+dateLabel(next):" · Final bill");
   };
+  if(f.product)f.product.onchange=()=>{
+    const x=products.find(t=>t.id===f.product.value);
+    if(x){f.namedItem("name").value=x.name;f.description.value=x.description;f.amount.value=(Math.round(x.cents*x.units/1000)/100).toFixed(2);f.currency.value=x.currency;f.cycle.value=x.billing;f.step.value=1;refresh();}
+  };
+  box.querySelector("form").oninput=refresh;
+  refresh();
 }
 
-function paymentPreview({escapeText:h,price},bill){
-  const box=document.createElement("dialog");
-  box.className="product-dialog billing-dialog";
-  box.setAttribute("aria-label","Payment preview");
-  const amount=price(bill.cents,bill.currency);
-  box.innerHTML='<div class="split"><h2>Review payment</h2><span class="tag open">Preview</span></div>'+
-    '<div class="row"><strong>'+h(bill.name)+'</strong><span>'+cycles[bill.cycle]+'</span></div>'+
-    '<div class="row">Due date<strong>'+dateLabel(bill.date)+'</strong></div>'+
-    '<div class="row">Payment amount<strong>'+bill.currency+" "+amount+'</strong></div>'+
-    '<p class="billing-hint">Online payments aren’t connected yet. No payment information is collected and no charge will be made.</p>'+
-    '<footer><button class="cancel">Close</button><button class="primary" disabled>Pay '+amount+'</button></footer>';
-  document.body.append(box);
-  box.onclose=()=>box.remove();
-  box.querySelector(".cancel").onclick=()=>box.close();
-  box.showModal();
+export function recordPayment(ctx,row,action){
+  const {price,escapeText:h,today,changeInvoice}=ctx;
+  const i=row.invoice,prior=paymentState(row);
+  const paying=action==="paid"&&prior!=="disputed";
+  const review=["disputed","refunded"].includes(action);
+  const names={paid:paying?"Record payment":"Resolve dispute",refunded:"Record full refund",disputed:"Flag dispute",void:"Waive invoice",processing:"Payment processing",failed:"Record failed payment",open:prior==="paid"?"Reverse payment":"Reset to unpaid"};
+  const recurring=paying&&!row.planId&&row.clientId&&renewalPlans(row.id,i,row.clientId,today()).length;
+  const message={paid:paying?"Confirm the full amount was received outside the portal.":"Confirm the dispute was resolved in our favor.",
+    void:"The client will owe nothing for this invoice. Future schedules continue.",refunded:"Record a refund already sent outside the portal. Review active services and cancel future billing separately.",
+    open:prior==="paid"?"Reversing removes the related purchases and unissued schedules. Use only to correct a recording error.":"Confirm that no payment is still in progress."};
+  const box=form(names[action],'<div class="split"><h3>'+h(i.client)+' · '+h(i.number)+'</h3><strong>'+price(row.amount,i.currency)+'</strong></div>'+
+    '<p>'+h(message[action]||"Record the external payment status. No funds will move.")+'</p>'+
+    (paying?'<label>Payment method<select name="method">'+(row.amount?["Bank transfer","Check","Cash","Other"]:["No charge"]).map(x=>'<option>'+x+'</option>').join("")+'</select></label>'+
+      field("Processing fee (admin only)","fee","number","0.00",h,'step="0.01" min="0" max="'+row.amount/100+'" required'):"")+
+    (recurring?field("First service period starts","start","date",today(),h,'required min="2000-01-01" max="9998-01-01"')+'<div class="billing-hint"></div>':"")+
+    (review?field("Assigned reviewer (admin only)","reviewer","text",ctx.reviewer||"",h,'required maxlength="60"'):"")+
+    field("Reference or reason (admin only)","reference","text","",h,'maxlength="'+(review?160:240)+'" '+(paying?"":"required"))+
+    '<small>Use a reference only. Never enter card or bank details.</small>',async v=>{
+      if(!paying&&!v.reference.trim())throw Error("Add a reason for this change.");
+      if(v.start&&renewalPlans(row.id,i,row.clientId,v.start).some(x=>x.plan.next<=businessDate())&&!confirm("This service period has elapsed. Generate missed renewals?"))throw Error("Review the service start date.");
+      if(review&&!v.reviewer.trim())throw Error("Assign someone to review this payment.");
+      const reference=(review?"Review by "+v.reviewer.trim()+" · ":"")+v.reference.trim();
+      await changeInvoice(row.id,row.revision,settlementChanges(row,action,v.method),{reference,start:v.start,fee:Math.round(Number(v.fee||0)*100)});
+      ctx.toast("Billing updated");
+    });
+  box.classList.add("billing-dialog");
+  box.querySelector(".primary").textContent=names[action];
+  if(recurring){
+    const input=box.querySelector("[name=start]");
+    input.oninput=()=>{if(input.value)box.querySelector(".billing-hint").textContent="Next bills · "+renewalPlans(row.id,i,row.clientId,input.value).map(({plan})=>plan.name+" "+price(charge(plan),i.currency)+" on "+dateLabel(plan.next)).join(" · ");};
+    input.oninput();
+  }
+}
+export function reviewPayment(ctx,row){
+  if(!payable(row))return ctx.toast("This balance is no longer payable.");
+  const {price,btn,escapeText:h}=ctx,i=row.invoice;
+  const dialog=document.createElement("dialog");
+  dialog.className="product-dialog billing-dialog";
+  dialog.innerHTML='<h2>Payment options</h2><div class="row"><strong>'+h(i.number)+'</strong><strong>'+price(row.amount,i.currency)+'</strong></div>'+
+    '<p>Due '+dateLabel(i.due)+' · '+h(i.currency)+'</p><p class="billing-hint">Online payments are not connected yet. Contact siteYeti to arrange payment. Your balance will update when the team confirms receipt.</p>'+
+    '<div class="tools"><button>Close</button>'+btn("Ask for payment instructions","bill-contact",row.id,"primary")+'</div>';
+  dialog.querySelectorAll("button").forEach(b=>b.onclick=()=>dialog.close());
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+}
+export async function downloadReceipt(ctx,row){
+  const {receiptPDF}=await import(new URL("contract-pdf.js"+ctx.editorQuery,location.href).href);
+  const i=row.invoice;
+  if(!row.paidAt)return ctx.toast("Receipt is still being saved.");
+  await receiptPDF({number:i.number,client:i.client,date:timeLabel(row.paidAt),amount:ctx.price(row.amount,i.currency),
+    currency:i.currency,method:row.settlement?.method||"External payment",status:statuses[paymentState(row)],
+    names:i.items.map(x=>x.name||"Service")},()=>ctx.data.invoices.some(x=>x.id===row.id&&x.revision===row.revision));
+}
+function currenciesOf(rows,plans){
+  return [...new Set([...rows.map(r=>r.invoice.currency),...plans.map(p=>p.currency)])];
+}
+export function billingSummary(ctx,clientId,portal){
+  const {data,price,btn}=ctx;
+  const rows=data.invoices.filter(r=>r.clientId===clientId&&r.state!=="draft");
+  const plans=(data.billPlans||[]).filter(p=>p.clientId===clientId&&p.state==="active").sort(byDate);
+  if(!rows.length&&!plans.length)return "";
+  const content=currenciesOf(rows,plans).map(currency=>{
+    const invoices=rows.filter(r=>r.invoice.currency===currency);
+    const active=plans.filter(p=>p.currency===currency);
+    const open=invoices.filter(payable).sort((a,b)=>(a.invoice.due||"").localeCompare(b.invoice.due||""));
+    const failed=open.filter(r=>paymentState(r)==="failed").length;
+    const pending=invoices.some(r=>paymentState(r)==="processing");
+    const lifetime=sum(invoices.filter(r=>r.state==="paid"&&paymentState(r)!=="refunded"),r=>r.amount);
+    const stats=recurringStats(active,currency,businessDate());
+    const money=n=>price(n,currency);
+    return '<div class="billing-numbers">'+stat("Outstanding · "+currency,money(sum(open,r=>r.amount)))+
+      stat(failed?failed+" failed · earliest due":open.length?"Earliest due":pending?"Payment status":"Next scheduled",open.length?dateLabel(open[0].invoice.due):pending?"Processing":active.length?dateLabel(active[0].next):"All clear")+
+      (portal?stat("Upcoming charges",String(active.length)):stat("Monthly equivalent",money(stats.monthly))+stat("Lifetime paid",money(lifetime)))+'</div>'+
+      (!portal?'<small>Annualized '+money(stats.annual)+' · '+active.filter(p=>requested(data,p)).length+' autopay requests · '+(active.length?"Next bill "+dateLabel(active[0].next):"No active schedules")+'</small>':"");
+  }).join("");
+  return '<section class="panel billing-overview"><div class="split"><h2>Billing</h2>'+btn(portal?"View billing":"Manage",portal?"portal-nav":"billing-client",portal?"Billing":clientId,"link")+'</div>'+content+'</section>';
+}
+export function forecastPanel(ctx,currency){
+  const {data,price}=ctx;
+  const profiles=new Set(data.clients.map(c=>c.id));
+  const v=recurringStats(data.billPlans.filter(p=>profiles.has(p.clientId)),currency,businessDate());
+  const money=n=>price(n,currency);
+  return '<section class="panel billing-overview"><h2>Recurring revenue</h2><div class="billing-numbers">'+
+    stat("Monthly equivalent",money(v.monthly))+stat("Annualized",money(v.annual))+stat("Scheduled · next 12 months",money(v.forecast))+stat("Canceled · annualized",money(v.lost))+
+    '</div><p>Forecast includes future unissued bills, including one-time schedules. Rates exclude tax and paused plans.</p></section>';
+}
+function autoDialog(ctx,p){
+  const enabled=requested(ctx.data,p);
+  const dialog=form(enabled?"Withdraw autopay request":"Request autopay setup",
+    '<h3>'+ctx.escapeText(p.name)+'</h3><p>'+ctx.price(charge(p),p.currency)+' · '+cadence(p)+' · Next due '+dateLabel(p.next)+'</p>'+
+    '<p>This only '+(enabled?'withdraws your request for follow-up':'asks siteYeti to contact you when online autopay is available')+'. No payment method is saved or authorized. Continue to pay manually.</p>',
+    async()=>{await requestAutopay(ctx,p,!enabled);ctx.toast(enabled?"Request withdrawn":"Request saved. Autopay is still off.");});
+  dialog.querySelector(".primary").textContent=enabled?"Withdraw request":"Request setup";
 }
 
 export function billingPage(ctx,view,portal,content,actions){
-  const {data,escapeText:h,price,today}=ctx;
-  const clients=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name));
-  if(!portal&&!clients.length)clients.push({id:"example",name:"Example client"});
-  const clientName=id=>clients.find(c=>c.id===id)?.name||"Client";
-  function draw(){
-    const customer=portal||view.preview;
-    const bills=visibleBills(view,portal,today());
-    const active=bills.filter(b=>!b.paused);
-    const due=active.filter(b=>b.date<=today());
-    const upcoming=active.map(b=>b.date>today()?b.date:nextCharge({
-      date:b.date,billing:b.cycle,anchor:Number(b.date.slice(-2))
-    })).filter(date=>date>today()).sort()[0];
-    const amount=b=>price(b.cents,b.currency);
-    const dueLabel=due.length===1?amount(due[0]):due.length+" bills";
-    const button=(key,label,css="")=>'<button class="'+css+'" data-billing="'+key+'">'+label+'</button>';
-    const summary=portal?(view.example?"Example bill":"Billing coming soon"):view.preview?"Client preview":"Preview only";
-    const message=portal?(view.example?"Sample charges only. No payment is due.":"Recurring bills and online payments aren’t connected yet."):
-      "Changes stay in this tab until refresh. No bills are sent or charged.";
-    actions.innerHTML=portal?(view.example?button("example","Close example"):""):
-      view.preview?button("back","Back to setup"):button("new","+ New recurring bill","primary");
-    const filter='<select id="billing-client" aria-label="Filter bills by client"><option value="">All clients</option>'+
-      clients.map(c=>option(c.id,c.name,view.client,h)).join("")+'</select>';
-    const heading=customer?h(portal?clients[0].name:clientName(view.client)):"Recurring bills";
-    const intro='<section class="panel billing-overview"><div class="split"><h2>'+heading+'</h2>'+(!customer?filter:"")+'</div>'+
-      '<div class="billing-numbers"><div><small>Active schedules</small><strong>'+active.length+'</strong></div>'+
-      '<div><small>Due now</small><strong>'+dueLabel+'</strong></div>'+
-      '<div><small>Next due date</small><strong>'+(upcoming?dateLabel(upcoming):"—")+'</strong></div></div></section>';
-    function card(b,i){
-      const state=b.paused?"Paused":b.date<today()?"Overdue":b.date===today()?"Due today":"Upcoming";
-      const label=b.paused?"":b.date<today()?"bad":b.date===today()?"unpaid":"open";
-      const controls=customer?(b.paused?"":button("pay","Pay now","primary")):
-        button("preview","Client view","primary")+button("edit","Edit")+button("pause",b.paused?"Resume":"Pause")+button("remove","Remove","link danger");
-      return '<article class="panel recurring-bill" data-index="'+i+'"><div class="split"><span class="tag '+label+'">'+state+'</span><small>'+cycles[b.cycle]+'</small></div>'+
-        '<div class="bill-service">'+(!customer?'<small>'+h(clientName(b.client))+'</small>':"")+'<h2>'+h(b.name)+'</h2>'+
-        (b.description?'<p>'+h(b.description)+'</p>':"")+'</div>'+
-        '<div class="bill-amount"><strong>'+amount(b)+'</strong> <small>'+b.currency+'</small>'+
-        '<p>'+(b.paused?"Schedule paused":"Due "+dateLabel(b.date))+'</p></div>'+
-        (controls?'<div class="tools">'+controls+'</div>':"")+'</article>';
+  const {data,price,btn,escapeText:h,currencies,money,render,toast}=ctx;
+  ctx.listSearch.hide();
+  const today=businessDate();
+  const tabs=portal?["Overview","Payment Methods","Payment History"]:["Overview","Recurring Bills","Transactions","Past Due"];
+  if(!tabs.includes(view.tab))view.tab="Overview";
+  const tab=view.tab;
+  const owner=id=>data.clients.find(c=>c.id===id)?.name||"Former client";
+  const scoped=x=>portal?x.clientId===data.clients[0].id:!view.client||x.clientId===view.client;
+  const bills=data.invoices.filter(x=>scoped(x)&&x.state!=="draft");
+  const plans=data.billPlans.filter(scoped);
+  const available=currenciesOf(bills,plans);
+  const choices=portal?(available.length?available:["USD"]):currencies;
+  const currency=choices.includes(view.currency)?view.currency:available.includes(money)?money:available[0]||choices[0];
+  const fmt=n=>price(n,currency);
+  const rows=bills.filter(x=>x.invoice.currency===currency);
+  const schedules=plans.filter(p=>p.currency===currency).sort(byDate);
+  const active=schedules.filter(p=>p.state==="active"&&data.clients.some(c=>c.id===p.clientId));
+  const open=rows.filter(outstanding).sort((a,b)=>(a.invoice.due||"").localeCompare(b.invoice.due||""));
+  const overdue=open.filter(x=>late(x,today));
+  const dueThisMonth=open.filter(r=>r.invoice.due?.startsWith(today.slice(0,7)));
+  const scheduledThisMonth=sum(active,p=>scheduledInMonth(p,today));
+  const controls='<select aria-label="Billing currency" id="bill-currency">'+choices.map(x=>opt(x,x,currency,h)).join("")+'</select>';
+  actions.innerHTML=(portal?"":'<select aria-label="Filter by client" id="bill-client"><option value="">All clients</option>'+
+    [...data.clients].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>opt(c.id,c.name,view.client,h)).join("")+'</select>')+
+    (choices.length>1?controls:"")+(portal?"":button("+ New bill","new","","primary"));
+  const client=actions.querySelector("#bill-client"),currencyField=actions.querySelector("#bill-currency");
+  if(client)client.onchange=()=>{view.client=client.value;view.currency="";render();};
+  if(currencyField)currencyField.onchange=()=>{view.currency=currencyField.value;render();};
+  const nav='<div class="finance-tabs bill-tabs">'+tabs.map(label=>'<button data-bill="tab" data-key="'+label+'" aria-pressed="'+(tab===label)+'">'+label+'</button>').join("")+'</div>';
+  const amounts=rs=>fmt(sum(rs,r=>r.amount));
+  const count=active.filter(p=>requested(data,p)).length;
+  const summary='<section class="panel billing-overview"><div class="split"><h2>'+h(portal?"Your balance":view.client?owner(view.client):"Billing overview")+'</h2>'+flag(currency)+'</div>'+
+    '<div class="billing-numbers">'+stat("Outstanding",amounts(open.filter(payable)))+stat("Past due",amounts(overdue))+
+    stat("Due this month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay requests",portal?"Off":String(count))+'</div>'+
+    (portal?'<small>Online payments are not connected yet. Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
+  const groups=[];
+  const entries=[];
+  const row=(search,html)=>{
+    const index=entries.push(String(search).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase())-1;
+    return '<div class="row ledger-row" data-ledger="'+index+'">'+html+'</div>';
+  };
+  const group=(title,html,none)=>groups.push('<section class="panel ledger"><h2>'+title+'</h2>'+(html||empty(none))+'</section>');
+  const planRow=p=>{
+    const req=requested(data,p);
+    const enabled=p.allowAuto&&p.cycle!=="once"&&p.state==="active";
+    const pending=due(p,today);
+    const controls=portal?(req||enabled?button(req?"Manage request":"Set up autopay","auto",p.id):""):
+      (["active","paused"].includes(p.state)?button("Edit","edit",p.id)+button(p.state==="paused"?"Resume":"Pause",p.state==="paused"?"active":"paused",p.id)+
+      (p.state==="active"&&p.cycle!=="once"?button("Skip next","skipped",p.id):"")+
+      (pending?button("Issue","issue",p.id):"")+button("Cancel","canceled",p.id,"danger"):"");
+    const dates=(p.next&&["active","paused"].includes(p.state)?"Next due "+dateLabel(p.next):p.last?"Last period "+dateLabel(p.last):"")+(p.end?" · Ends "+dateLabel(p.end):"");
+    return row([p.name,p.description,owner(p.clientId),cadence(p),p.state,p.next,req?"autopay requested":""].join(" "),
+      '<div><strong>'+h(p.name)+'</strong><small>'+h((portal?"":owner(p.clientId)+" · ")+cadence(p))+'</small><small>'+h(dates)+'</small></div>'+
+      '<div><strong>'+(p.discount?'<span class="price-pair"><del>'+fmt(p.cents+p.tax)+'</del> <ins>'+fmt(charge(p))+'</ins></span>':fmt(charge(p)))+'</strong>'+flag(statuses[p.state],p.state==="active"?"paid":"open")+(req?flag("Autopay requested"):"")+'</div><div class="tools">'+controls+'</div>');
+  };
+  const invoiceRow=r=>{
+    const i=r.invoice,s=paymentState(r),isLate=late(r,today),plan=schedules.find(p=>p.id===r.planId);
+    const grace=plan?.grace??5;
+    const state=isLate&&s==="open"?"Overdue":statuses[s];
+    const label=i.items.map(x=>x.name).join(", ");
+    let controls=btn("View","edit",r.id);
+    if(r.state==="paid")controls+=btn("Receipt","bill-receipt",r.id);
+    if(portal&&payable(r))controls+=btn("Payment options","bill-review",r.id,"primary");
+    if(!portal){
+      if(outstanding(r))controls+=button("Record payment","paid",r.id,"primary");
+      if(payable(r)&&data.clients.some(c=>c.id===r.clientId&&c.active))controls+=button("Copy billing link","link",r.id);
+      if(!["refunded","void"].includes(s))controls+=button("Manage","manage",r.id);
     }
-    const empty='<div class="panel empty billing-empty"><img src="assets/yeti-face.svg" alt=""><h3>No recurring bills yet</h3><p>'+
-      (customer?"Your recurring services and due dates will appear here.":"Set up a service, choose a client and preview their payment screen.")+'</p>'+
-      (!customer?button("new","Create a recurring bill","link"):portal?button("example","See a sample bill","link"):"")+'</div>';
-    content.innerHTML='<div class="billing-notice"><span class="tag open">'+summary+'</span><p>'+message+'</p></div>'+intro+
-      (bills.length?'<section class="billing-grid" aria-label="Recurring bills">'+bills.map(card).join("")+'</section>':empty)+
-      (customer?'<section class="panel"><h2>Payment history</h2><p>No payments recorded.</p></section>':"");
-    if(customer)ctx.listSearch.hide();
-    else ctx.listSearch.bind("Billing",{clients,bills});
-    const select=content.querySelector("#billing-client");
-    if(select)select.onchange=()=>{view.client=select.value;draw();};
-    for(const root of [actions,content])for(const el of root.querySelectorAll("[data-billing]"))el.onclick=()=>{
-      const key=el.dataset.billing;
-      const bill=bills[el.closest("[data-index]")?.dataset.index];
-      if(portal&&key==="example")view.example=!view.example;
-      else if(customer&&key==="pay")return paymentPreview(ctx,bill);
-      else if(portal)return;
-      else if(key==="back"){view.preview=false;view.client=view.previousClient;}
-      else if(key==="preview"){view.previousClient=view.client;view.client=bill.client;view.preview=true;}
-      else if(key==="new"||key==="edit")return editBill(ctx,view,clients,bill,draw);
-      else if(key==="pause")bill.paused=!bill.paused;
-      else if(key==="remove"&&confirm("Remove this bill from the preview?"))view.bills.splice(view.bills.indexOf(bill),1);
-      draw();
-    };
+    return row([i.number,i.client,owner(r.clientId),label,state,r.settlement?.method,i.due].join(" "),
+      '<div><strong>'+h(i.number+(portal?"":" · "+i.client))+'</strong><small>'+h(label)+'</small><small>'+
+      (r.state==="paid"?timeLabel(r.paidAt)+" · "+h(r.settlement?.method||"External payment"):"Due "+dateLabel(i.due))+'</small>'+
+      (isLate&&shift(i.due,grace)<today&&!portal?'<small class="danger">Grace period ended · Review service</small>':"")+'</div>'+
+      '<div><strong>'+fmt(r.amount)+'</strong>'+flag(state,isLate||s==="failed"||s==="disputed"?"bad":s==="paid"?"paid":"open")+'</div><div class="tools">'+controls+'</div>');
+  };
+  if(tab==="Overview"){
+    group("Open invoices",open.map(invoiceRow).join(""),"No outstanding payments.");
+    const unsigned=rows.filter(r=>r.state==="open"&&!outstanding(r)&&paymentState(r)!=="void");
+    if(unsigned.length)group("Awaiting signatures",unsigned.map(r=>row(r.invoice.number+" "+r.invoice.client,'<div><strong>'+h(r.invoice.number)+'</strong><small>'+h(r.invoice.client)+'</small></div><strong>'+fmt(r.amount)+'</strong><div class="tools">'+btn("Review","edit",r.id)+'</div>')).join(""));
+    group("Upcoming payments",active.map(planRow).join(""),"No future payments scheduled.");
+  }else if(tab==="Recurring Bills"){
+    group("Billing schedules",schedules.map(planRow).join(""),"Choose New bill to schedule a one-time or recurring invoice.");
+  }else if(tab==="Past Due")group("Past due",overdue.map(invoiceRow).join(""),"No overdue invoices.");
+  else if(tab==="Payment Methods"){
+    group("Payment methods","", "Cards and bank payments are coming soon. No payment details are stored. Autopay requests do not authorize charges.");
+    group("Autopay requests",schedules.filter(p=>requested(data,p)||p.state==="active"&&p.allowAuto&&p.cycle!=="once").map(planRow).join(""),"No services eligible for autopay.");
+  }else{
+    const history=rows.filter(r=>r.state==="paid"||r.settlement).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
+    group("Payment history",history.map(invoiceRow).join(""),"No recorded payments yet.");
+    if(!portal)group("Activity log",data.billingLog.filter(x=>scoped(x)&&x.currency===currency).map(x=>{
+      const id=rows.find(r=>r.id===x.target)?.invoice.number||"Schedule";
+      const description=owner(x.clientId)+" · "+id;
+      return row([description,x.reference,x.action].join(" "),'<div><strong>'+h(description)+'</strong><small>'+h(timeLabel(x.updated)+" · "+x.reference)+'</small></div><div>'+flag(h(x.action==="open"?"Reopened":statuses[x.action]||x.action))+'</div><div><strong>'+fmt(x.amount)+'</strong>'+(x.fee?'<small>Fee '+fmt(x.fee)+'</small>':"")+'</div>');
+    }).join(""),"Billing changes will appear here.");
   }
-  draw();
+  const previous=content.querySelector("#bill-query"),focused=previous===document.activeElement,caret=previous?.selectionStart;
+  const search='<input id="bill-query" type="search" aria-label="Search billing" placeholder="Search invoices, clients or services" value="'+h(view.queries.get(tab)||"")+'">';
+  content.innerHTML='<div class="billing-workspace">'+nav+(tab==="Overview"?summary:"")+search+groups.join("")+'<p id="bill-empty" hidden>No matching records.</p></div>';
+  const root=content.firstElementChild;
+  const input=root.querySelector("#bill-query");
+  input.oninput=()=>{
+    view.queries.set(tab,input.value);
+    let found=0;
+    const match=matchesQuery(input.value);
+    for(const el of root.querySelectorAll("[data-ledger]")){
+      el.hidden=!match(entries[el.dataset.ledger]);if(!el.hidden)found++;
+    }
+    for(const section of root.querySelectorAll(".ledger"))section.hidden=!!input.value&&!section.querySelector("[data-ledger]:not([hidden])");
+    root.querySelector("#bill-empty").hidden=!input.value||!!found;
+  };
+  input.oninput();
+  if(focused){input.focus({preventScroll:true});input.setSelectionRange(caret,caret);}
+  async function click(e){
+    const b=e.target.closest("[data-bill]");
+    if(!b)return;
+    const {bill:action,key:id}=b.dataset;
+    if(action==="tab"){view.tab=id;render();return;}
+    const plan=schedules.find(p=>p.id===id);
+    if(portal){if(action==="auto"&&plan)autoDialog(ctx,plan);return;}
+    const invoice=rows.find(r=>r.id===id);
+    b.disabled=true;
+    try{
+      if(action==="new"||action==="edit")return planEditor({...ctx,money:currency},view,plan);
+      if(action==="link"){
+        await navigator.clipboard.writeText(location.origin+location.pathname+"#client/"+invoice.clientId+"/billing");
+        toast("Client billing link copied. Sign-in required.");
+        return;
+      }
+      if(action==="paid")return recordPayment(ctx,invoice,"paid");
+      if(action==="manage"){
+        const s=paymentState(invoice);
+        const options={open:["processing","failed","void"],failed:["processing","open","void"],processing:["failed","open"],paid:["open","disputed","refunded"],disputed:["paid","refunded"]}[s];
+        if(!options)return;
+        const labels={open:s==="paid"?"Reverse mistaken payment":"Return to unpaid",processing:"Payment processing",failed:"Report failure",void:"Waive balance",paid:"Resolve dispute",refunded:"Record full refund",disputed:"Flag dispute"};
+        const box=form("Manage "+h(invoice.invoice.number),'<label>Action<select name="operation">'+options.map(o=>opt(o,labels[o],"",h)).join("")+'</select></label>',v=>recordPayment(ctx,invoice,v.operation));
+        box.querySelector(".primary").textContent="Continue";
+        return;
+      }
+      if(!plan)return;
+      if(action==="issue"){await issuePlan(ctx,plan);return;}
+      const question={paused:"Pause future invoices",active:"Resume invoicing",skipped:"Skip the "+dateLabel(plan.next)+" invoice",canceled:"Cancel all future invoices"};
+      if(action==="active"&&plan.next<today&&!confirm("This schedule has missed periods. Issue those bills now? To avoid back billing, cancel and edit the next date first."))return;
+      if(question[action]&&confirm(question[action]+" for "+plan.name+"? Already issued invoices will stay unchanged.")){
+        await writePlan(ctx,plan,action);toast("Schedule updated");
+      }
+    }catch(error){toast(error.message);}finally{b.disabled=false;}
+  }
+  root.onclick=click;
+  const add=actions.querySelector('[data-bill="new"]');
+  if(add)add.onclick=click;
 }
