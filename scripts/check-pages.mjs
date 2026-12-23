@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { previewBranches } from './pages-routes.mjs';
 
 const [output, ...entries] = process.argv.slice(2);
 if (!output) {
@@ -10,7 +11,9 @@ const outputUrl = pathToFileURL(resolve(output) + sep);
 if (entries.length === 0) {
   const revisions = JSON.parse(readFileSync(new URL('../revisions.json', outputUrl), 'utf8'));
   entries.push('index.html');
-  if (revisions.dev) entries.push('dev/index.html');
+  for (const preview of previewBranches) {
+    if (revisions[preview]) entries.push(`${preview}/index.html`);
+  }
 }
 const siteUrl = new URL('https://siteyeti.dev/');
 const assetTags = /<(?:script|link|img|image|source|audio|video)\b[^>]*>/gi;
@@ -32,7 +35,7 @@ for (const entry of entries) {
   for (const asset of pending) {
     if (asset.origin !== siteUrl.origin || checked.has(asset.pathname)) continue;
     if (!asset.pathname.startsWith(route) ||
-        (route === '/' && asset.pathname.startsWith('/dev/'))) {
+        (route === '/' && previewBranches.some((preview) => asset.pathname.startsWith(`/${preview}/`)))) {
       throw new Error(entry + ' references an asset outside ' + route + ': ' + asset.pathname);
     }
     const file = new URL('.' + asset.pathname, outputUrl);
