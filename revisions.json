@@ -4,8 +4,8 @@
     "subject": "remove dash"
   },
   "dev": {
-    "sha": "f677d84129dc6ac711d346706d02d3e93bb295d3",
-    "subject": "billing emails, client profile improvements, other improvements"
+    "sha": "f76a7287895dd94e30c487e09b67162c143c3cf6",
+    "subject": "client password changes"
   },
   "demo": {
     "sha": "8dee51d6d384456568f98c2f852f9f4b8afdba8f",
