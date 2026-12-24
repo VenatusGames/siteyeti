@@ -254,23 +254,23 @@ export function proposalPage(ctx,p){
     '<p class="instruction">'+instruction+(choosing&&p.contract?' <button id="go-agreement" type="button" class="link">Review contract</button>':"")+'</p>'+
     lines+(offer.notes?'<p class="description terms">'+h(offer.notes)+'</p>':"")+
     (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Selected total")+'</div>')+
-    creatorRecord(p,h)+(needsSignature(p)?signatureFields("Client signature","I agree to sign electronically and approve the selected items, pricing and terms above.")+
+    creatorRecord(p,h)+(needsSignature(p)?signatureFields("Client signature","I agree to sign electronically and approve the selected items, pricing and terms above.",true)+
       '<footer>'+(choosing?'<button id="decline" class="danger">Decline proposal</button>':"")+'<button class="primary" id="accept" disabled>Sign and approve</button></footer>':
       signatureRecord(p,h))+'</section>'+contractSection(ctx,p,offer);
 }
-export function signatureFields(label,consent){
+export function signatureFields(label,consent,drawFirst=false){
   return '<fieldset class="proposal-sign"><legend>'+label+'</legend>'+
       '<div class="signature-tools"><div class="finance-tabs" role="group" aria-label="Signature method">'+
-      '<button type="button" id="proposal-draw" aria-pressed="false">Draw</button><button type="button" id="proposal-type" aria-pressed="true">Type</button></div>'+
+      '<button type="button" id="proposal-draw" aria-pressed="'+drawFirst+'">Draw</button><button type="button" id="proposal-type" aria-pressed="'+!drawFirst+'">Type</button></div>'+
       '<button type="button" class="link" id="proposal-clear">Clear</button></div>'+
-      '<canvas id="proposal-ink" width="1200" height="360" aria-label="Draw your signature" hidden></canvas>'+
-      '<input id="proposal-name" autocomplete="name" maxlength="120" aria-label="Type your full name to sign" placeholder="Type your full name to sign">'+
+      '<canvas id="proposal-ink" width="1200" height="360" aria-label="Draw your signature"'+(drawFirst?"":" hidden")+'></canvas>'+
+      '<input id="proposal-name" autocomplete="name" maxlength="120" aria-label="Type your full name to sign" placeholder="Type your full name to sign"'+(drawFirst?" hidden":"")+'>'+
       '<label class="sign-consent"><input type="checkbox" id="proposal-consent" required>'+consent+'</label></fieldset>';
 }
 function contractForm(studio){
   const label=studio?"VGDev LLC signature":"Client contract signature";
   const consent="I am authorized to sign for "+(studio?"VGDev LLC":"the client named above")+". I agree to this contract and the approved proposal, and consent to sign electronically.";
-  return '<form class="contract-sign">'+signatureFields(label,consent)+
+  return '<form class="contract-sign">'+signatureFields(label,consent,!studio)+
     '<p class="danger" role="alert"></p><footer>'+(studio?'<button type="button" class="cancel">Cancel</button>':"")+
     '<button class="primary" type="submit" disabled>'+(studio?"Countersign and issue invoice":"Sign contract")+'</button></footer></form>';
 }
