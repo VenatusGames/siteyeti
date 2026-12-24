@@ -1,10 +1,10 @@
-import {doc,runTransaction,onSnapshot,updateDoc,serverTimestamp} from "firebase/firestore";
+import {doc,runTransaction,onSnapshot,updateDoc,deleteField,serverTimestamp} from "firebase/firestore";
 import {amounts,frequencyLabel} from "./amounts.js";
 import {priceMarkup,linePriceMarkup} from "./price-markup.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {templates,terms,templateSheet} from "./contracts.js";
 import {signaturePad} from "./signature-pad.js";
-import {sheetHero,agreementSheet,documentBanner,previewLines} from "./document-cards.js";
+import {sheetHero,agreementSheet,documentBanner,previewLines,attachedContract} from "./document-cards.js";
 
 const status={draft:"Draft",accepted:"Approved",converted:"Invoiced",declined:"Declined"};
 const final=p=>p.state==="accepted"||p.state==="converted";
@@ -25,6 +25,10 @@ function signatureRecord(p,h,sig=p.clientSignature,label="Client signature"){
   const mark=sig.image?'<img src="'+h(sig.image)+'" alt="Drawn '+label.toLowerCase()+'">':'<strong>'+h(sig.name)+'</strong>';
   return '<div class="proposal-signed"><div><h3>'+label+'</h3>'+mark+'</div>'+
     '<div><span class="tag signature-signed">Signed</span><small>'+h(date)+'</small></div></div>';
+}
+function creatorRecord(p,h){
+  const sig=p.creatorSignature;
+  return sig?signatureRecord(p,h,sig,"siteYeti proposal signature · "+h(sig.signer)):"";
 }
 const reference=(db,id)=>doc(db,"proposals",id);
 const stamp=revision=>({updated:serverTimestamp(),revision:revision+1});
@@ -100,7 +104,7 @@ export function proposalShareIssue(offer){
   }
   return "";
 }
-export async function prepareProposal({db,data},offer,revision,agreement){
+export async function prepareProposal({db,data,uid},offer,revision,agreement){
   const contract=terms(agreement||templates(data)[0]);
   offer.number=offer.number.trim();
   if(!offer.number)throw Error("Enter a proposal number.");
@@ -114,13 +118,13 @@ export async function prepareProposal({db,data},offer,revision,agreement){
     if(item.free)delete item.discount;
   }
   const snapshot=JSON.stringify(offer);
-  // Reserve space for three signatures and Firestore metadata before sharing.
+  // Three 150 KB signatures and a compact creator mark must fit with the terms.
   if(new Blob([snapshot,JSON.stringify(contract)]).size>560000)throw Error("This proposal is too large to sign. Shorten the descriptions or terms.");
   const ref=reference(db,offer.id);
   await runTransaction(db,async tx=>{
     const old=(await tx.get(ref)).data();
     if((old?.revision||0)!==revision || (old && old.state!=="draft"))throw Error("This proposal has changed. Reopen the latest draft.");
-    tx.set(ref,{snapshot,contract,email:offer.email,clientId:offer.clientId||"",count:offer.items.length,optional:offer.items.filter(i=>!i.required).length,
+    tx.set(ref,{snapshot,contract,creatorUid:old?.creatorUid||uid,email:offer.email,clientId:offer.clientId||"",count:offer.items.length,optional:offer.items.filter(i=>!i.required).length,
       choices:"",active:false,state:"draft",...stamp(revision)});
   });
 }
@@ -141,7 +145,7 @@ export function proposalList({btn,escapeText:h,price},list,cards=false){
         documentBanner("Proposal",offer.number,h)+
         '<div class="offer-meta proposal-meta">'+proposalBadges(p)+'<small>'+h(offer.issue)+'</small></div>'+
         '<div class="invoice-party"><h4 title="'+h(client)+'">'+h(client)+'</h4><small>'+count+(count===1?" item":" items")+'</small></div>'+
-        '<div class="offer-lines">'+previewLines(chosen,lines,money,h,2)+'</div>'+
+        '<div class="offer-lines">'+attachedContract(p.contract,h)+previewLines(chosen,lines,money,h,p.contract?1:2)+'</div>'+
         '<div class="offer-bottom"><small>'+label+'</small><strong>'+displayTotal+'</strong></div>'+
         '<div class="invoice-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+btn("Delete","proposal-delete",p.id,"danger")+'</div></article>';
     }
@@ -162,13 +166,15 @@ function preview(ctx,p,offer,lines,chosen){
   const recipient=data.clients.find(c=>c.id===p.clientId && c.active);
   const shareable=p.active&&recipient;
   const issue=p.state==="draft"&&proposalShareIssue(offer);
+  const ownDraft=p.state==="draft"&&(!p.creatorUid||p.creatorUid===ctx.uid);
+  const saved=ownDraft&&ctx.proposalSignature;
   const issued=offer.issue?new Date(offer.issue+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):"";
   const party=(label,name,contact,address)=>'<div><h3>'+label+'</h3><strong>'+h(name)+'</strong>'+
     [contact,address].filter(Boolean).map(value=>'<p>'+h(value)+'</p>').join("")+'</div>';
   const totals=p.state==="declined"?'<strong class="sheet-declined">Proposal declined</strong>':
     '<div class="sheet-totals">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Proposal total")+'</div>';
   const actions=ctx.signedCopy?"":[
-    p.state==="draft"&&btn("Share proposal","proposal-share",p.id,"primary"),
+    ownDraft&&btn(saved?"Sign & share":"Set up signature","proposal-share",p.id,"primary"),
     shareable&&btn("Copy review link","proposal-copy",p.id,"primary"),
     needsStudio(p)&&btn("Countersign contract","proposal-sign-contract",p.id,"primary"),
     !p.contract&&p.state==="accepted"&&p.clientSignature&&data.clients.some(c=>c.id===p.clientId)&&btn("Create invoice","proposal-convert",p.id),
@@ -176,6 +182,7 @@ function preview(ctx,p,offer,lines,chosen){
     latestContract(p,data)&&btn("Update contract","proposal-refresh",p.id),
     (p.state==="draft"||p.state==="sent")&&btn("Edit","proposal-edit",p.id),
     btn("Reuse","proposal-reuse",p.id),
+    btn("Save as template","proposal-template",p.id),
     p.active&&btn(p.state==="sent"?"Withdraw":"Revoke link","proposal-revoke",p.id,"link danger"),
     btn("Delete","proposal-delete",p.id,"link danger")
   ].filter(Boolean).join("");
@@ -186,6 +193,8 @@ function preview(ctx,p,offer,lines,chosen){
       </div>
       ${shareable?'<details><summary>Private review link for '+h(recipient.email||recipient.username)+'</summary><input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'"></details>':""}
       ${p.state==="sent"&&!recipient?'<p>Client access is disabled.</p>':""}
+      ${p.state==="draft"&&!ownDraft?'<p>Only the creator can sign and share this draft. Use Reuse to create your own copy.</p>':""}
+      ${ownDraft?'<p>'+(saved?"Your saved signature will be added when you share.":"Save a proposal signature in My account before sharing.")+'</p>':""}
       ${issue?'<p class="danger" role="status">'+h(issue)+'</p>':""}
     </div>`;
   return `<div class="proposal-preview">${tools}
@@ -203,7 +212,7 @@ function preview(ctx,p,offer,lines,chosen){
           <div class="sheet-terms">${offer.notes?"<h3>Notes &amp; terms</h3><p>"+h(offer.notes)+"</p>":""}</div>
           ${totals}
         </div>
-        ${signatureRecord(p,h)}
+        ${creatorRecord(p,h)}${signatureRecord(p,h)}
         <div class="sheet-foot"><img src="assets/yeti-face.svg" alt="">siteYeti <span>siteyeti.dev</span></div>
       </div>
     </article>
@@ -245,11 +254,11 @@ export function proposalPage(ctx,p){
     '<p class="instruction">'+instruction+(choosing&&p.contract?' <button id="go-agreement" type="button" class="link">Review contract</button>':"")+'</p>'+
     lines+(offer.notes?'<p class="description terms">'+h(offer.notes)+'</p>':"")+
     (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Selected total")+'</div>')+
-    (needsSignature(p)?signatureFields("Client signature","I agree to sign electronically and approve the selected items, pricing and terms above.")+
+    creatorRecord(p,h)+(needsSignature(p)?signatureFields("Client signature","I agree to sign electronically and approve the selected items, pricing and terms above.")+
       '<footer>'+(choosing?'<button id="decline" class="danger">Decline proposal</button>':"")+'<button class="primary" id="accept" disabled>Sign and approve</button></footer>':
       signatureRecord(p,h))+'</section>'+contractSection(ctx,p,offer);
 }
-function signatureFields(label,consent){
+export function signatureFields(label,consent){
   return '<fieldset class="proposal-sign"><legend>'+label+'</legend>'+
       '<div class="signature-tools"><div class="finance-tabs" role="group" aria-label="Signature method">'+
       '<button type="button" id="proposal-draw" aria-pressed="false">Draw</button><button type="button" id="proposal-type" aria-pressed="true">Type</button></div>'+
@@ -435,22 +444,26 @@ export async function proposalAction(ctx,action,id){
   if(action==="proposal-open")return open(id);
   if(action==="proposal-refresh")return reviewRefresh(ctx,p,offer);
   if(action==="proposal-sign-contract"&&needsStudio(p))return countersign(ctx,p,offer);
-  if(action==="proposal-reuse")return edit(null,true,null,offer);
+  if(action==="proposal-reuse"||action==="proposal-template")
+    return edit(null,true,null,{source:offer,contract:p.contract,template:action==="proposal-template"?{}:null});
   if(action==="proposal-edit" && p.state==="draft")return edit({...p,invoice:offer},true);
   if(action==="proposal-edit" && p.state==="sent"){
     if(!confirm("Withdraw this proposal to edit it? Your client will lose access until you share it again."))return;
-    await updateDoc(ref,{state:"draft",active:false,...stamp(p.revision)});
+    await updateDoc(ref,{state:"draft",active:false,creatorSignature:deleteField(),...stamp(p.revision)});
     return edit({...p,revision:p.revision+1,state:"draft",invoice:offer},true);
   }
   if(action==="proposal-share"){
+    if(p.creatorUid&&p.creatorUid!==ctx.uid)return toast("Only this proposal’s creator can sign and share it.");
+    if(!ctx.proposalSignature)return ctx.editAccount(true);
     const issue=proposalShareIssue(offer);
     if(issue)return toast(issue);
     const linked=data.clients.find(c=>c.id===p.clientId);
     if(!linked?.active||!(linked.email||linked.passwordUid))return toast("Link a client profile with an enabled login before sharing.");
     const contract=terms(p.contract||templates(data)[0]);
     if(new Blob([p.snapshot,JSON.stringify(contract)]).size>560000)return toast("This proposal is too large to sign. Shorten the descriptions or terms.");
-    if(!confirm("Share this proposal and “"+contract.title+"” in "+linked.name+"’s portal?"))return;
-    await updateDoc(ref,{contract,active:true,state:"sent",email:linked.email,...stamp(p.revision)});
+    if(!confirm("Sign this proposal as "+ctx.reviewer+" with your saved signature and share it with "+linked.name+"? The attached contract “"+contract.title+"” will still need a separate countersignature."))return;
+    const creatorSignature={...ctx.proposalSignature,uid:ctx.uid,signer:ctx.reviewer,signedAt:serverTimestamp()};
+    await updateDoc(ref,{contract,creatorUid:ctx.uid,creatorSignature,active:true,state:"sent",email:linked.email,...stamp(p.revision)});
     toast("Shared in the Client Portal. You can also copy the private review link.");
   }
   if(action==="proposal-copy"){
@@ -458,7 +471,8 @@ export async function proposalAction(ctx,action,id){
     toast("Private proposal link copied");
   }
   if(action==="proposal-revoke" && confirm("Remove the client’s access to this proposal?"))
-    await updateDoc(ref,{state:p.state==="sent"?"draft":p.state,active:false,...stamp(p.revision)});
+    await updateDoc(ref,{state:p.state==="sent"?"draft":p.state,active:false,
+      ...(p.state==="sent"?{creatorSignature:deleteField()}:{}),...stamp(p.revision)});
   if(action==="proposal-delete" && await confirmRemoval("proposal",[offer.number,offer.client].filter(Boolean).join(" · "),
     "This deletes the proposal, attached contract and all signatures from both dashboards. Save a PDF first if you need a copy. Any invoice created from it will remain.")){
     await runTransaction(db,async tx=>{

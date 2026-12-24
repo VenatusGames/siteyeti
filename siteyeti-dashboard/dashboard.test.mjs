@@ -9,12 +9,29 @@ import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes} from "./planning.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
-import {unreadCount} from "./unread.js";
+import {unreadCount,chatFolders} from "./unread.js";
 import {profileItems,serviceFromProduct} from "./client-work.js";
 import {clientAvatar} from "./client-picture.js";
 import {templates,terms,contractLibrary,templateSheet} from "./contracts.js";
 import {needsContract,needsStudio,latestContract} from "./proposals.js";
+import {templateRecord,reusableContent,proposalLibrary,templateAction} from "./proposal-templates.js";
 import {signedCards,contractDocument,signedFor,allSigned,signedArchive} from "./signed-contracts.js";
+
+test("only former client chats can move between the inbox and archive",()=>{
+  const clients=[{id:"current",active:false}];
+  const rooms=[{id:"current",clientId:"current",active:false},{id:"former",clientId:"former",active:false,archivedName:"Old Client"},
+    {id:"legacy",email:"past@example.org"},{id:"mismatch",clientId:"current"}];
+  assert.deepEqual([...chatFolders({clients,rooms}).former],["former","legacy"]);
+  assert.equal(chatFolders({clients,rooms}).archived.size,0);
+  rooms.forEach(r=>r.archived=true);
+  assert.deepEqual([...chatFolders({clients,rooms}).archived],["former","legacy"]);
+  const search=searchIndex("Messages",{clients,rooms});
+  assert(matchesQuery("old client")(search.get("former")));
+  assert(matchesQuery("past@example.org")(search.get("legacy")));
+  rooms[1].archived=false;
+  assert.deepEqual([...chatFolders({clients,rooms}).archived],["legacy"]);
+  assert.equal(rooms[1].active,false);
+});
 
 test("the Documents badge follows a shared proposal through both signatures",()=>{
   const proposal={clientId:"one",active:true,state:"sent",contract:{}};
@@ -28,8 +45,8 @@ test("the Documents badge follows a shared proposal through both signatures",()=
   assert.equal(admin().total,0);
   proposal.clientContractSignature={};
   assert.equal(client().total,0);
-  assert.equal(admin().firstTab,"Contracts");
-  assert.equal(admin().counts.Contracts,1);
+  assert.equal(admin().firstTab,"Proposals");
+  assert.deepEqual(admin().counts,{Proposals:1,Invoices:0});
   Object.assign(proposal,{studioContractSignature:{},state:"converted"});
   assert.equal(admin().total,0);
   assert.equal(client().total,0);
@@ -68,13 +85,46 @@ test("invoice notifications go to missing signers, then the payer, and clear on 
 });
 
 test("clients have one proposal and contract tab while admins retain the template library",()=>{
-  assert.deepEqual(adminDocumentTabs,["Proposals","Contracts","Invoices","Signed Documents"]);
+  assert.deepEqual(adminDocumentTabs,["Proposals","Invoices","Signed Documents","Templates"]);
   assert.deepEqual(clientDocumentTabs,["Proposals","Invoices","Signed Documents"]);
   for(const [path,target] of [["proposals","Proposals"],["invoices","Invoices"],["contracts","Signed Documents"],
     ["documents","Documents"],["documents/contracts","Proposals"],["documents/signed-documents","Signed Documents"],
     ["documents/invoices","Invoices"],["documents/proposals","Proposals"],["messages","Messages"],[undefined,"Overview"]]){
     assert.equal(clientDestination(path),target);
   }
+});
+
+test("proposal templates carry pricing and terms into a fresh document without client or signature fields",async()=>{
+  const offer={id:"private",client:"private",billing:"private",clientId:"private",number:"private",
+    notes:"private",email:"private",issue:"private",signatures:{studio:"private"},choices:"private",
+    currency:"CAD",tax:"5",discount:{type:"fixed",value:2,label:"Sale",other:"private"},
+    items:[{name:"Design",billing:"annual",qty:"2",rate:"100",required:true,client:"private",
+      discount:{type:"percent",value:25}},{name:"Setup",qty:"1",rate:"30",free:true,discount:{type:"fixed",value:10}}]};
+  const contract={templateId:"default",title:"Scope",body:"Original",signature:"private"};
+  const clean=reusableContent(offer);
+  assert.equal(clean.notes,"");
+  clean.notes="Reusable note";
+  const t={id:"sample",...templateRecord(" Package ",clean,contract)};
+  assert.doesNotMatch(JSON.stringify(t),/private/);
+  assert.equal(t.title,"Package");
+  contract.body="Changed";
+  assert.equal(t.contract.body,"Original");
+  assert.throws(()=>templateRecord(" ",clean,contract),/template name/);
+  assert.throws(()=>templateRecord("Demo",{items:[]},contract),/Name each/);
+  let options;
+  const ctx={data:{proposalTemplates:[t]},edit:(r,p,c,opts)=>{options=opts;},price:String,btn:label=>label,escapeText:String};
+  assert.match(proposalLibrary(ctx),/Package.*Contract · Scope.*Design.*UseEditDelete/s);
+  await templateAction(ctx,"template-use",t.id);
+  assert.equal(options.template,null);
+  const copy=reusableContent(options.source,options.fromTemplate);
+  assert.equal(copy.notes,"Reusable note");
+  assert.equal(copy.items[0].required,true);
+  assert.equal(copy.items[1].discount,undefined);
+  assert.equal(copy.items[1].free,true);
+  assert.equal(amounts(copy).total,amounts(offer).total);
+  assert.equal(copy.items[0].billing,"annual");
+  await templateAction(ctx,"template-edit",t.id);
+  assert.equal(options.template.id,t.id);
 });
 
 test("the same client proposal card follows both approvals and the studio countersignature",()=>{
@@ -88,6 +138,9 @@ test("the same client proposal card follows both approvals and the studio counte
   assert.equal(html.match(/Contract · Hosting &amp; support/g).length,3);
   assert.match(html,/#proposal\/first".*Review.*#proposal\/second".*Sign contract.*Awaiting VGDev LLC signature.*#proposal\/third"/s);
   assert.doesNotMatch(html,/contract-tile|\/contract"|Edit template|Countersign/);
+  const cards=proposalList({btn:String,price:String,escapeText:v=>String(v).replaceAll("&","&amp;")},data.proposals,true);
+  assert.equal(cards.match(/Contract · Hosting &amp; support/g).length,3);
+  assert.equal(cards.match(/proposal-card/g).length,4);
   assert(matchesQuery("hosting")(searchIndex("Proposals",data,true).get("first")));
 });
 
@@ -144,12 +197,27 @@ test("signed contract cards isolate clients and use the agreed proposal and both
   assert.match(archive,/data-record="signed"/);
   assert.doesNotMatch(archive,/data-record="(other|revoked|missing|pending|old)"/);
   const file=contractDocument(record,ctx.price);
+    assert.equal(file.creator,null);
+    for(const mark of [{name:"Alex Sample"},{image:"data:image/png;base64,iVBORw0KGgoAAA=="}]){
+      const signed={...record,creatorUid:"creator",creatorSignature:{...mark,uid:"creator",signedAt,signer:"Alex"}};
+      const pdf=contractDocument(signed,ctx.price);
+      assert.equal(pdf.creator.label,"siteYeti proposal signature · Alex");
+      assert.equal(pdf.creator.name||pdf.creator.image,mark.name||mark.image);
+      assert.deepEqual(pdf.approval,file.approval);
+      assert.deepEqual(pdf.signatures,file.signatures);
+      assert.equal(pdf.creator.uid,undefined);
+      for(const mode of [{review:true},{signedCopy:true},{}]){
+        const html=proposalPage({...ctx,...mode},signed);
+        assert.match(html,/siteYeti proposal signature · Alex.*Client signature.*Client contract signature.*VGDev LLC signature/s);
+        assert(html.includes(mark.name||mark.image));
+      }
+    }
   assert.deepEqual(file.items.map(item=>item.name),["Setup","Hosting"]);
   assert.deepEqual(file.decisions.map(item=>[item.name,item.approved]),[["Setup",true],["Hosting",true],["Skipped",false]]);
   const packet=proposalPage({...ctx,signedCopy:true},record);
   assert.match(packet,/Setup.*Approved.*Skipped.*Declined.*Client signature.*Original terms.*Client contract signature.*VGDev LLC signature/s);
   assert.doesNotMatch(packet,/sheet-tools|Revoke link|Reuse|View invoice|Update contract|Delete/);
-  assert.match(proposalList(ctx,[record],true),/offer-banner.*Proposal.*siteyeti.svg.*Taylor.*Setup.*Hosting.*OpenReuseDelete/s);
+  assert.match(proposalList(ctx,[record],true),/offer-banner.*Proposal.*siteyeti.svg.*Taylor.*2 items.*Contract · Support agreement.*Setup.*OpenReuseDelete/s);
   assert.deepEqual(file.totals.slice(-2),[["First bill","$108",true],["Monthly thereafter","$20"]]);
   assert.equal(file.paragraphs[0].body,"Original terms");
   assert.equal(file.originalTotal,"$120");

@@ -735,6 +735,15 @@ textarea{flex:1;resize:vertical}
 #login-error{color:#962a30;background:#fff2f2;padding:10px 12px;border-radius:10px;overflow-wrap:anywhere}
 #login-error:empty{display:none}
 #admin-name{max-width:100%;overflow-wrap:anywhere;color:#91d8ff}
+.admin-account .account-mark{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.admin-account .account-mark p,.admin-account .sign-consent{font-size:14px;line-height:1.45;font-weight:400;color:var(--muted);margin:8px 0 14px}
+.admin-account .sign-consent{display:flex;align-items:flex-start}
+.admin-account .saved-mark:not(:empty){background:var(--ice);border-radius:12px;padding:10px 14px;margin-bottom:12px;overflow-wrap:anywhere}
+.admin-account .saved-mark img{display:block;max-width:100%;width:260px}
+.admin-account .saved-mark strong{font:italic 25px/1.45 "Segoe Script","Brush Script MT",cursive}
+.admin-account .proposal-sign{margin-bottom:6px}
+.chat-tabs button{padding-inline:clamp(10px,4vw,22px)}
+.chat-archive{position:relative;z-index:1;padding:6px 12px;font-size:14px;color:var(--blue)}
 .chat-card{position:relative;container-type:inline-size;padding:16px;gap:10px}
 .chat-card:hover,.chat-card:focus-within{border-color:#83bee9;box-shadow:0 5px 16px #1232480a}
 .chat-card .avatar{width:40px;height:40px;border-radius:13px;font-size:17px}

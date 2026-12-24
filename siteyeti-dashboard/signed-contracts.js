@@ -101,6 +101,7 @@ export function contractDocument(p,price){
     renewalNote:bill.cycles.length?"Item discounts repeat. Proposal discounts apply to the first bill only.":"",
     paragraphs:agreementParts(p.contract.body),
     signatures:[mark("Client contract signature",p.clientContractSignature),mark("VGDev LLC signature",p.studioContractSignature)],
+    creator:p.creatorSignature?mark("siteYeti proposal signature · "+p.creatorSignature.signer,p.creatorSignature):null,
     approval:mark("Client proposal approval",p.clientSignature)
   };
 }

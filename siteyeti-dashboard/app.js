@@ -1,13 +1,14 @@
 import {initializeApp} from "firebase/app";
 import {checkout,localPayments,productionPayments,watchPaymentPlans,offerAutopay} from "./stripe-checkout.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
-import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
-import {trackUnread,observeThread} from "./unread.js";
+import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,updateDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
+import {trackUnread,observeThread,chatFolders} from "./unread.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
 import {portalSections,portalPage,clientPortals,clientSections,adminDocumentTabs,clientDocumentTabs,clientDestination,documentQueue} from "./portal.js";
 import {contractLibrary,editTemplate,templates,terms,previewTemplate} from "./contracts.js";
+import {proposalLibrary,templateAction,reusableContent,templateRecord,writeTemplate} from "./proposal-templates.js";
 import {allSigned,signedFor,signedArchive,bindArchive,showContract,contractDocument} from "./signed-contracts.js";
 import {invoiceCards,invoiceProgress,paymentLabel} from "./document-cards.js";
 import {amounts} from "./amounts.js";
@@ -26,6 +27,7 @@ import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
 import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
 import {clientAvatar} from "./client-picture.js";
+import {editAdminAccount} from "./admin-account.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
 import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal} from "./proposals.js";
 
@@ -57,6 +59,8 @@ const paths={
 const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal"].includes(name));
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",unread,selectedSite="",stopPlanning,stopDemos,siteDirectory,clientPanels;
+let proposalSignature,editAccount;
+let archiveOpen=false;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
 let financeTab="Revenue",expenseError=false;
 let billing=billingState();
@@ -68,6 +72,7 @@ const expenseContext=()=>({...context(),money,metric,filters});
 data.clients=[];
 data.emailTemplates=[];
 data.contractTemplates=[];
+data.proposalTemplates=[];
 data.billPlans=[];
 data.billingLog=[];
 data.autopayRequests=[];
@@ -83,7 +88,7 @@ function selectSection(target){
 let proposalId=null,clientId=null,notifications=null;
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
-const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,payments,reviewer:replyName||user.email,invoiceList,showClient,changeInvoice,render,editorQuery,billingSummary,open:id=>{
+const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,payments,proposalSignature,editAccount,reviewer:replyName||user.email,invoiceList,showClient,changeInvoice,render,editorQuery,billingSummary,open:id=>{
   documentTab="Proposals";section="Documents";proposalId=id;render();window.scrollTo(0,0);
 }});
 const subscriptions=[];
@@ -200,6 +205,7 @@ function setupDrawer(){
   };
 }
 function reset(){
+  archiveOpen=false;
   payments=undefined;
   clientPanels?.stop();
   clientPanels=null;
@@ -221,6 +227,8 @@ function reset(){
   unread?.close();
   unread=null;
   replyName=selectedSite="";
+  proposalSignature=editAccount=undefined;
+  $("#admin-name").onclick=null;
   notifications=null;
   $("#admin-name").hidden=true;
   $("#password-login").reset();
@@ -407,15 +415,12 @@ async function authorize(account){
   const profileRef=doc(db,"adminProfiles",account.uid);
   subscriptions.push(onSnapshot(profileRef,snap=>{
     replyName=snap.data()?.name||"";
+    proposalSignature=snap.data()?.proposalSignature;
     $("#admin-name").textContent=replyName||"My account";
-  },()=>{replyName="";}));
-  $("#admin-name").onclick=()=>promptForm("My account",
-    '<label>Reply name<input required maxlength="60" value="'+escapeText(replyName)+'" placeholder="Your name"></label><p>Clients will see this name on new messages you send.</p>',
-    async name=>{
-      if(!name)throw Error("Enter your name.");
-      await setDoc(profileRef,{name,...stamp()});
-      toast("Reply name updated");
-    });
+    if(section==="Documents"&&proposalId)render();
+  },()=>{replyName="";proposalSignature=undefined;}));
+  editAccount=setup=>editAdminAccount(profileRef,context(),replyName,setup);
+  $("#admin-name").onclick=()=>editAccount(false);
   const ready=new Set();
   const timer=setInterval(()=>{
     if(user&&ready.size===Object.keys(data).length)issueReady(context(),billing);
@@ -433,7 +438,7 @@ async function authorize(account){
         return entry;
       }).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
       ready.add(key);
-      if(key==="rooms")unread.sync(data.rooms.map(r=>r.id));
+      if(key==="rooms"||key==="clients")syncInbox();
       if(key==="proposals" && !snapshot.metadata.hasPendingWrites)convertAccepted(context());
       if(ready.size===Object.keys(data).length && !(section==="Messages" && roomId && key!=="rooms")){
         render();
@@ -581,7 +586,7 @@ function render(){
   if(!tabs.hidden){
     tabs.innerHTML=documentTabs.map(name=>
       '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(documentTab===name)+'">'+
-      (portal&&name==="Proposals"?"Proposals &amp; Contracts":name)+
+      (name==="Proposals"?"Proposals &amp; Contracts":name)+
       (counts[name]?' <span class="tag signature-pending" title="Awaiting your action">'+counts[name]+'</span>':"")+'</button>').join("");
   }
   let html="";
@@ -644,9 +649,10 @@ function render(){
     return;
   }else if(documents){
     const selected=data.proposals.find(p=>p.id===proposalId);
-    if(selected)$("#title").textContent="Proposal preview";
+    if(selected)$("#title").textContent=selected.contract?"Proposal & contract":"Proposal preview";
     $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):
-      documentTab==="Invoices"?create:documentTab==="Contracts"?btn("+ New template","contract-new","","primary"):
+      documentTab==="Invoices"?create:documentTab==="Templates"?
+        btn("+ Proposal template","template-new","","primary")+btn("+ Contract template","contract-new"):
       documentTab==="Proposals"?btn("+ New proposal","proposal-new","","primary"):"";
     if(documentTab==="Signed Documents"&&!selected){
       const input=$("#contract-search");
@@ -657,11 +663,14 @@ function render(){
       return;
     }
     if(selected)html=proposalPage(context(),selected);
-    else if(documentTab==="Contracts"){
-      const queue=waiting.length?'<section class="offer-group"><h2>Awaiting your signature</h2>'+proposalList(context(),waiting,true)+'</section>':"";
-      html=queue+contractLibrary(context());
-    }else if(documentTab==="Invoices")html=invoiceList(data.invoices);
-    else html=proposalList(context(),data.proposals,true);
+    else if(documentTab==="Templates")html=proposalLibrary(context())+contractLibrary(context());
+    else if(documentTab==="Invoices")html=invoiceList(data.invoices);
+    else if(waiting.length){
+      const pending=new Set(waiting);
+      const others=data.proposals.filter(p=>!pending.has(p));
+      html='<section class="offer-group"><h2>Awaiting your signature</h2>'+proposalList(context(),waiting,true)+'</section>';
+      if(others.length)html+='<section class="offer-group"><h2>Other proposals &amp; contracts</h2>'+proposalList(context(),others,true)+'</section>';
+    }else html=proposalList(context(),data.proposals,true);
   }else if(section==="Products"){
     $("#actions").innerHTML=btn("+ New product","product-new","","primary");
     productPage(context(),$("#content"));
@@ -705,20 +714,36 @@ function render(){
   }
   if($(".thread")&&roomId)watchChat();
 }
+function syncInbox(){
+  const {archived}=chatFolders(data);
+  const ids=data.rooms.map(r=>r.id).filter(id=>!archived.has(id)||archiveOpen||id===roomId);
+  unread.sync(ids,archived);
+}
+function archiveButton(room,archived){
+  return btn(archived?"Restore":"Archive",archived?"chat-restore":"chat-archive",room.id,"chat-archive");
+}
 function messages(){
   const room=data.rooms.find(x=>x.id===roomId);
+  const {former,archived}=chatFolders(data);
   if(!room){
-    if(!data.rooms.length)return '<section class="panel">'+empty("No conversations","Create a client profile to start a private chat.")+'</section>';
+    const tabs='<div class="finance-tabs chat-tabs" role="group" aria-label="Conversation folders">'+
+      '<button data-action="chat-inbox" aria-pressed="'+!archiveOpen+'">Inbox</button>'+
+      '<button data-action="chat-archived" aria-pressed="'+archiveOpen+'">Archived ('+archived.size+')</button></div>';
+    $("#actions").insertAdjacentHTML("afterbegin",tabs);
+    const visible=data.rooms.filter(r=>archived.has(r.id)===archiveOpen);
+    if(!visible.length)return '<section class="panel">'+(archiveOpen?
+      empty("No archived chats","Archive a former client’s chat to keep it here."):
+      empty("No conversations",archived.size?"Open Archived to see past conversations.":"Create a client profile to start a private chat."))+'</section>';
     const clients=new Map(data.clients.map(c=>[c.id,c]));
-    return '<section class="widget-grid inbox-grid" aria-label="Conversations">'+data.rooms.map(r=>{
+    return '<section class="widget-grid inbox-grid" aria-label="Conversations">'+visible.map(r=>{
       const c=clients.get(r.clientId);
-      const name=c?.name||r.archivedName||r.email||"Archived conversation";
-      const contact=c?.email||(c?.username?"@"+c.username:c?.contact);
+      const name=c?.name||r.archivedName||r.email||"Former client";
+      const contact=c?(c.email||(c.username?"@"+c.username:c.contact)):archiveOpen?"Archived conversation":"Former client";
       const active=c?.active&&r.active;
-      const status=!c?"Archived":!r.active?"Chat closed":active?"Client Portal":"Portal disabled";
+      const status=!r.active?"Chat closed":active?"Client Portal":"Portal disabled";
       return `<article class="record-card chat-card" data-chat="${escapeText(r.id)}">
         <div class="split"><span class="chat-avatar">${clientAvatar(c||{name},escapeText)}<span class="unread-count" hidden></span></span>
-          <span class="tag ${active?"paid":""}">${status}</span></div>
+          ${former.has(r.id)?archiveButton(r,archiveOpen):'<span class="tag '+(active?"paid":"")+'">'+status+'</span>'}</div>
         <div class="chat-client"><h2 title="${escapeText(name)}">${escapeText(name)}</h2>
           ${contact?'<small title="'+escapeText(contact)+'">'+escapeText(contact)+'</small>':""}</div>
         <div class="chat-preview"><strong></strong><p class="last-message">No messages yet.</p></div>
@@ -726,9 +751,10 @@ function messages(){
       </article>`;
     }).join("")+'</section>';
   }
-  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":data.clients.find(c=>c.id===room.clientId)?.name||room.archivedName||room.email)+'</h2>'+
-    (invite?"":btn("All chats","room"))+
-    '</div><div class="thread" aria-live="polite"></div>'+(room.active&&room.clientId?'<form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form>':'<p>This conversation is closed.</p>')+'</section>';
+  const past=!invite&&former.has(room.id);
+  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":data.clients.find(c=>c.id===room.clientId)?.name||room.archivedName||room.email||"Former client")+'</h2>'+
+    (invite?"":'<div class="tools">'+(past?archiveButton(room,archived.has(room.id)):"")+btn(archiveOpen?"Archived chats":"All chats","room")+'</div>')+
+    '</div><div class="thread" aria-live="polite"></div>'+(!past&&room.active&&room.clientId?'<form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form>':'<p>This conversation is closed.</p>')+'</section>';
 }
 function showPreview(row,message){
   const preview=row.querySelector(".last-message");
@@ -853,6 +879,7 @@ function newRoom(){
   promptForm("Start client chat",'<label>Client<select required><option value="">Choose a client</option>'+options.join("")+'</select></label><p>Open this client’s existing portal conversation.</p>',async id=>{
     if(!data.clients.some(c=>c.id===id&&c.active))throw Error("Portal access is disabled.");
     roomId=id;
+    if(archiveOpen){archiveOpen=false;syncInbox();}
     render();
   },"Open chat");
 }
@@ -892,11 +919,12 @@ function signingInfo(record){
   return {...progress,signatures,state:record.state,revision:record.revision,paymentLabel:paymentLabel(record)};
 }
 
-function edit(record,proposal=false,client=null,reuse=null){
+function edit(record,proposal=false,client=null,{source,fromTemplate,contract,template}={}){
   const frame=document.createElement("iframe");
   frame.className="document-editor";
-  frame.title=proposal?"Proposal editor":"Invoice editor";
-  let revision=record?.revision||0;
+  frame.title=template?"Proposal template editor":proposal?"Proposal editor":"Invoice editor";
+  const templateId=template&&(template.id||crypto.randomUUID());
+  let revision=template?.revision||record?.revision||0;
   const issued=!proposal&&record&&record.state!=="draft";
   if(issued)frame.refreshInvoice=()=>{
     const latest=data.invoices.find(x=>x.id===record.id);
@@ -911,17 +939,18 @@ function edit(record,proposal=false,client=null,reuse=null){
     if(!frame.isConnected)return;
     const win=frame.contentWindow;
     win.editor={
-      clients:portal?[]:data.clients.map(({name,email,id})=>({name,email,id})),
+      clients:portal||template?[]:data.clients.map(({name,email,id})=>({name,email,id})),
       clientId:record?.clientId||client?.id||"",
       payment:record?.state==="open"?(record.invoice.due<today()?"Unpaid · overdue":"Unpaid"):record?.state||"Draft",
       pickProducts:(currency,add)=>pickProducts(context(),currency,add),
       saveProduct:(item,currency)=>productForm(context(),{...item,currency}),
       initial:record?structuredClone(record.invoice):null,
-      reuse:reuse?structuredClone(reuse):null,
+      reuse:source?reusableContent(source,fromTemplate):null,
+      template:template?{title:template.title||"",existing:!!template.id}:null,
       proposal,
       contracts:proposal?templates(data).map(terms):[],
       previewContract:(template,offer)=>previewTemplate(context(),template,offer),
-      contract:record?.contract,
+      contract:record?.contract||contract,
       contractInvoice:!!record?.contractId,
       scheduled:!!record?.planId,
       invoices:proposal?data.proposals.map(x=>({number:JSON.parse(x.snapshot).number})):data.invoices.map(x=>({number:x.invoice.number})),
@@ -936,10 +965,18 @@ function edit(record,proposal=false,client=null,reuse=null){
         await changeInvoice(record.id,version,{[side+"Signature"]:{image,uid:user.uid,signedAt:serverTimestamp()}});
         toast("Signature saved");
       },
-      save:async (invoice,contract)=>{
+      save:async (invoice,contract,title)=>{
         if(portal)throw Error("Read-only invoice.");
         if(proposal){
           if(!user)throw Error("Sign in again to save.");
+          if(template){
+            await writeTemplate(context(),templateId,revision,templateRecord(title,invoice,contract));
+            revision++;
+            documentTab="Templates";
+            proposalId=null;
+            section="Documents";
+            return;
+          }
           await prepareProposal(context(),invoice,revision,contract);
           documentTab="Proposals";
           revision++;
@@ -1041,12 +1078,14 @@ document.addEventListener("click",async e=>{
       return;
     }
     if(action==="nav"&&(adminSections.includes(id)||documentTabs.includes(id))){
+      if(archiveOpen){archiveOpen=false;roomId=null;syncInbox();}
       if(id==="Billing"){billing.client="";billing.tab="Overview";}
       roomId=proposalId=clientId=null;
       selectSection(id);
       financeTab="Revenue";
       render();
     }
+    if(action.startsWith("template-"))return await templateAction(context(),action,id);
     if(["contract-new","contract-preview","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
     if(action==="billing-client"){
       section="Billing";
@@ -1094,7 +1133,24 @@ document.addEventListener("click",async e=>{
     if(action==="check"){button.textContent="Checking…";await checkSite(data.sites.find(x=>x.id===id));}
     if(action==="removeSite" && confirm("Remove this site from monitoring?"))await deleteDoc(doc(db,"sites",id));
     if(action==="newRoom")newRoom();
-    if(action==="room"){section="Messages";roomId=id;render();}
+    if(action==="chat-inbox"||action==="chat-archived"){
+      archiveOpen=action==="chat-archived";
+      roomId=null;
+      syncInbox();
+      render();
+    }
+    if(action==="chat-archive"||action==="chat-restore"){
+      if(!chatFolders(data).former.has(id))return toast("Only former clients’ chats can be archived.");
+      const archived=action==="chat-archive";
+      await updateDoc(doc(db,"rooms",id),{archived});
+      if(section==="Messages"&&roomId===id){roomId=null;syncInbox();render();}
+      toast(archived?"Chat archived":"Chat restored to inbox");
+    }
+    if(action==="room"){
+      section="Messages";roomId=id;
+      if(id)archiveOpen=chatFolders(data).archived.has(id);
+      syncInbox();render();
+    }
   }catch(error){toast(error.message);}
   finally{button.disabled=false;if(action==="check")button.textContent="Check";}
 });

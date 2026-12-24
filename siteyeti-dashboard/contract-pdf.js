@@ -68,7 +68,7 @@ function layout(d,background){
         fontSize:total?13:10,bold:!!total,color:total?blue:ink,margin:[0,4,0,4]})),
       ...(d.renewalNote?[{text:d.renewalNote,fontSize:9,color:muted,margin:[0,0,0,8]}]:[]),
       ...(d.notes?[band("Notes & terms"),{text:d.notes,margin:[0,0,0,8]}]:[]),
-      signatures([d.approval]),
+      signatures([d.creator,d.approval].filter(Boolean)),
       ...hero("Contract"),
       {text:d.title,fontSize:18,bold:true,margin:[0,0,0,12]},
       parties(),band("Agreement"),

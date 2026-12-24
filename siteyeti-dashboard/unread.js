@@ -1,5 +1,16 @@
 import {collection,doc,limit,onSnapshot,orderBy,query,setDoc} from "firebase/firestore";
 
+export function chatFolders({rooms,clients}){
+  const current=new Set(clients.map(c=>c.id));
+  const former=new Set(),archived=new Set();
+  for(const room of rooms){
+    if(current.has(room.id)||room.clientId&&room.clientId!==room.id)continue;
+    former.add(room.id);
+    if(room.archived===true)archived.add(room.id);
+  }
+  return {former,archived};
+}
+
 // Messages arrive newest first. Before the first read marker, an existing
 // reply from this account establishes how far back to count.
 export function unreadCount(messages,through,uid,clientView){
@@ -22,13 +33,13 @@ function badge(el,count){
 // latest message for inbox previews across page changes and search filters.
 export function trackUnread(db,uid,clientView,preview,toast){
   const rooms=new Map();
-  let pendingPaint=0,failed=false;
+  let pendingPaint=0,failed=false,archived=new Set();
   function paint(){
     if(pendingPaint)return;
     pendingPaint=requestAnimationFrame(()=>{
       pendingPaint=0;
       let total=0;
-      for(const state of rooms.values())total+=state.count;
+      for(const [id,state] of rooms)if(!archived.has(id))total+=state.count;
       badge(document.querySelector('nav [data-id="Messages"] .unread-count'),total);
       if(clientView)badge(document.querySelector(".portal-hero .unread-count"),total);
       for(const card of document.querySelectorAll("[data-chat]")){
@@ -71,7 +82,8 @@ export function trackUnread(db,uid,clientView,preview,toast){
       watch(12);
     },unavailable);
   }
-  function sync(ids){
+  function sync(ids,excluded=new Set()){
+    archived=excluded;
     const wanted=new Set(ids);
     for(const [id,state] of rooms){
       if(wanted.has(id))continue;

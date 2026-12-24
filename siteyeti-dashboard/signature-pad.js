@@ -66,7 +66,7 @@ export function signaturePad({canvas,typed,draw,type,clear,changed}){
     }
     changed();
   };
-  function image(){
+  function image(maxLength=150000){
     const out=document.createElement("canvas");
     for(const width of [1200,800,500,320]){
       out.width=width;
@@ -81,7 +81,7 @@ export function signaturePad({canvas,typed,draw,type,clear,changed}){
         pen.fillText(typed.value.trim(),600,225,1120);
       }
       const png=out.toDataURL("image/png");
-      if(png.length<=150000)return png;
+      if(png.length<=maxLength)return png;
     }
     throw Error("This signature is too large. Clear it and try again.");
   }
