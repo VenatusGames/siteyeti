@@ -20,7 +20,7 @@ async function request(url,options={}){
 
 export function createSitePortal(connection){
   const [project,site,scope,apiKey,...extra]=String(connection).trim().split(":");
-  if(project!=="siteyeti-dev"||!/^[A-Za-z0-9]{20}$/.test(site||"")||
+  if(project!=="siteyeti-327f1"||!/^[A-Za-z0-9]{20}$/.test(site||"")||
     !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(scope||"")||
     !/^[a-zA-Z0-9_-]+$/.test(apiKey||"")||extra.length)throw Error("Invalid Site Portal connection code.");
   const root="https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents/sites/"+site+"/portals/"+scope;

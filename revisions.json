@@ -4,8 +4,8 @@
     "subject": "remove dash"
   },
   "dev": {
-    "sha": "e4cebc1aec0d64b574d193c6dff47582ecb97485",
-    "subject": "firebase to prod"
+    "sha": "1f0c614e5a555866ec5f602f6d7fc3970d67f557",
+    "subject": "stripe"
   },
   "demo": {
     "sha": "6f0d866d1a314e6bf7634b6dc4ba5371a5767771",
