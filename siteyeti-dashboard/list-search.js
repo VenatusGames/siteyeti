@@ -55,7 +55,7 @@ export function createListSearch(){
   const clear=bar.querySelector("button"),count=bar.querySelector("small");
   const empty=document.querySelector("#list-empty"),content=document.querySelector("#content");
   const queries=new Map();
-  let overdueOnly=false;
+  const overdueOnly=new Set();
   function hide(){
     bar.hidden=empty.hidden=true;
     input.oninput=null;
@@ -63,11 +63,11 @@ export function createListSearch(){
   function reset(){
     hide();
     queries.clear();
-    overdueOnly=false;
+    overdueOnly.clear();
     input.value=count.textContent="";
   }
   clear.onclick=()=>{input.value="";input.oninput();input.focus();};
-  function bind(section,data,portal){
+  function bind(section,data,portal,key=section){
     if(!lists[section])return hide();
     const [,selector,placeholder]=lists[section];
     const index=searchIndex(section,data,portal);
@@ -78,19 +78,23 @@ export function createListSearch(){
     const overdue=section==="Clients"&&document.querySelector("#clients-overdue");
     if(overdue){
       const total=rows.filter(row=>row.el.querySelector(".balance-late")).length;
-      if(!total)overdueOnly=false;
+      if(!total)overdueOnly.delete(key);
       overdue.hidden=!total;
       overdue.textContent="Overdue ("+total+")";
-      overdue.onclick=()=>{overdueOnly=!overdueOnly;input.oninput();};
+      overdue.onclick=()=>{
+        if(overdueOnly.has(key))overdueOnly.delete(key);
+        else overdueOnly.add(key);
+        input.oninput();
+      };
     }
     input.placeholder=section==="Proposals"?"Search proposals, contracts, clients or services":placeholder;
     input.setAttribute("aria-label",input.placeholder);
-    if(input.value!==(queries.get(section)||""))input.value=queries.get(section)||"";
+    if(input.value!==(queries.get(key)||""))input.value=queries.get(key)||"";
     input.oninput=()=>{
-      const filtered=overdue&&overdueOnly;
-      if(overdue)overdue.setAttribute("aria-pressed",String(overdueOnly));
+      const filtered=overdue&&overdueOnly.has(key);
+      if(overdue)overdue.setAttribute("aria-pressed",String(filtered));
       const active=!!input.value.trim()||filtered;
-      queries.set(section,input.value);
+      queries.set(key,input.value);
       const match=matchesQuery(input.value);
       let visible=0;
       for(const {el,text} of rows){
@@ -104,7 +108,6 @@ export function createListSearch(){
         for(const group of content.children)group.hidden=active&&!group.querySelector(".offer-tile:not([hidden])");
       }
       if(section==="Clients"){
-        for(const group of content.querySelectorAll("[data-client-group]"))group.hidden=!group.querySelector(".profile-card:not([hidden])");
         for(const panel of content.querySelectorAll(":scope > .panel"))panel.hidden=active;
       }
       clear.hidden=!input.value.trim();

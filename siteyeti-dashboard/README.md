@@ -32,7 +32,7 @@ Publish the reviewed Firestore rules with the new staff-only emailTemplates coll
 
 ### Potential Clients and Outreach
 
-Enable **Potential Client** during creation or in the profile header. The directory groups these profiles separately. New potential clients start with portal access off unless you enable it. Changing an existing profile’s category leaves its login, billing and portal access unchanged.
+Open **Clients** and switch between the **Clients** and **Potential Clients** tabs. Each tab keeps its own search and overdue filter. Choose **New Potential Client** to start with that status selected, or use **Edit Profile** to move an existing client between tabs. New potential clients start with portal access off unless you enable it. Changing an existing profile’s category leaves its login, billing and portal access unchanged.
 
 Under **Demos**, select a published demo and choose **Link Demo**. Links stay with the profile after conversion. Sharing a link or password is a separate step. If the package changes, check the new version and unlink and relink it before sharing. Unlinking does not revoke demo access.
 

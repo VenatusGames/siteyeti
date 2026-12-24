@@ -398,12 +398,16 @@ button.portal-open{color:#075da4;border-color:#99cff2;font-weight:650}
 .profile-open:is(:hover,:focus-visible){color:var(--blue)}
 .profile-open:focus-visible{outline:none}
 .profile-open:focus-visible::after{outline:3px solid var(--blue);outline-offset:2px}
-[data-client-group]>h2{margin-bottom:12px}
-.prospect-badge,.prospect-switch[aria-checked=true]{background:#f1edff;color:#5d41a5;border-color:#d5c8f8}
+#client-tabs{margin-bottom:18px;max-width:100%}
+#client-tabs button{padding-inline:clamp(8px,2vw,22px);gap:7px}
+#client-tabs span{font-size:12px;padding:2px 7px;border-radius:12px;background:#cde0f1}
+#client-tabs [aria-pressed=true] span{background:#e2f2ff}
+@media(max-width:520px){
+ #client-tabs{width:100%}
+ #client-tabs button{flex:1 0 auto;font-size:13px;padding-inline:4px;gap:4px}
+}
+.prospect-badge{background:#f1edff;color:#5d41a5;border-color:#d5c8f8}
 .profile-card:has(.prospect-badge){background:linear-gradient(145deg,#f5f2ff,white 58%)}
-.prospect-switch{padding:7px 11px;font-size:13px}
-.prospect-switch::before{content:"";width:34px;height:20px;border-radius:20px;background:radial-gradient(circle at 10px 10px,white 6px,transparent 7px),#728aa0}
-.prospect-switch[aria-checked=true]::before{background:radial-gradient(circle at 24px 10px,white 6px,transparent 7px),#7054bf}
 .client-outreach>.split{margin-bottom:12px}
 .client-outreach .row{overflow-wrap:anywhere}
 .client-outreach .row>div{min-width:0}

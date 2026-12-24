@@ -91,7 +91,7 @@ function selectSection(target){
   documentTab=isTab?target:target==="Documents"?documentQueue(data,portal).firstTab:"Proposals";
 }
 let proposalId=null,clientId=null,notifications=null,passwordSession=false;
-let clientTab="Overview",clientDraft="";
+let clientTab="Overview",clientDraft="",potentialClients=false;
 function showClient(id,tab="Overview"){
   if(clientId!==id)clientDraft="";
   section="Clients";clientId=id;roomId=id;clientTab=tab;
@@ -270,6 +270,8 @@ function reset(){
   roomId=invite;
   documentTab="Proposals";
   $("#document-tabs").hidden=true;
+  $("#client-tabs").hidden=true;
+  potentialClients=false;
   proposalId=null;
   clientId=null;
   $("nav").replaceChildren();
@@ -585,6 +587,7 @@ function render(){
   const activeClient=!portal&&section==="Clients"&&data.clients.find(c=>c.id===clientId);
   if(!activeClient){clientTab="Overview";clientDraft="";}
   const potential=activeClient&&isProspect(data,activeClient.id);
+  if(activeClient)potentialClients=potential;
   if(clientPanels&&(!activeClient||clientPanels.id!==activeClient.id||clientPanels.name!==activeClient.name||clientPanels.tab!==clientTab||
     clientPanels.email!==activeClient.email||clientPanels.potential!==potential)){
     clientPanels.stop();
@@ -635,6 +638,8 @@ function render(){
   const create=btn("+ New Invoice","create","","primary");
   $("#actions").innerHTML="";
   const tabs=$("#document-tabs");
+  const clientTabs=$("#client-tabs");
+  clientTabs.hidden=!!portal||section!=="Clients"||!!activeClient;
   const documents=section==="Documents";
   if(documents&&proposalId&&!data.proposals.some(p=>p.id===proposalId))proposalId=null;
   tabs.hidden=!documents||!!proposalId;
@@ -736,8 +741,16 @@ function render(){
   }else if(section==="Clients"){
     const client=activeClient;
     $("#title").textContent=client?"Client Profile":"Clients";
-    $("#actions").innerHTML=client?btn("All Clients","nav","Clients"):'<button id="clients-overdue" aria-pressed="false" hidden>Overdue</button>'+btn("+ New Client","client-new","","primary");
-    html=client?profile({...context(),paths,sites},client,clientTab):directory(context());
+    if(client){
+      $("#actions").innerHTML=btn(potential?"Potential Clients":"All Clients","nav","Clients");
+      html=profile({...context(),paths,sites},client,clientTab);
+    }else{
+      $("#actions").innerHTML='<button id="clients-overdue" aria-pressed="false" hidden>Overdue</button>'+
+        (potentialClients?btn("+ New Potential Client","client-new-potential","","primary"):btn("+ New Client","client-new","","primary"));
+      const group=directory(context(),potentialClients);
+      clientTabs.innerHTML=group.tabs;
+      html=group.html;
+    }
   }else if(section==="Sites"){
     $("#actions").innerHTML=btn("+ Add Site or Tool","client-asset","","primary");
     html=siteDirectoryPage();
@@ -773,7 +786,7 @@ function render(){
       clientPanels={id:activeClient.id,name:activeClient.name,email:activeClient.email,potential,tab:clientTab,panel,...watcher};
     }
   }
-  if(searchable)listSearch.bind(list,data,!!portal);
+  if(searchable)listSearch.bind(list,data,!!portal,list==="Clients"&&potentialClients?"Potential Clients":list);
   if($("#report-range")){
     $("#report-range").onchange=e=>{reportView.range=e.target.value;reportView.month="";render();};
     bindMonthlyChart($("#content"),reportView);
@@ -1165,6 +1178,7 @@ document.addEventListener("click",async e=>{
       return;
     }
     if(action==="nav"&&(adminSections.includes(id)||documentTabs.includes(id))){
+      if(id==="Clients"&&section!=="Clients")potentialClients=false;
       if(archiveOpen){archiveOpen=false;roomId=null;syncInbox();}
       if(id==="Billing"){billing.client="";billing.tab="Overview";}
       roomId=proposalId=clientId=null;
@@ -1175,6 +1189,12 @@ document.addEventListener("click",async e=>{
     }
     if(action.startsWith("template-"))return await templateAction(context(),action,id);
     if(["contract-new","contract-preview","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
+    if(action==="directory-tab"&&section==="Clients"&&!clientId){
+      potentialClients=id==="potential";
+      render();
+      $("#client-tabs [aria-pressed=true]").focus({preventScroll:true});
+      return;
+    }
     if(action==="profile-overdue"&&section==="Clients"&&data.clients.some(c=>c.id===id))return showClient(id,"Overdue");
     if(action==="profile-tab"&&section==="Clients"&&clientId){
       clientTab=id;

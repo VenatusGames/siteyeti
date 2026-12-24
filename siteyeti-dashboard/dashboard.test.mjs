@@ -34,15 +34,22 @@ test("Overview keeps creation shortcuts together below the lists and links to a 
   assert.doesNotMatch(tasks,/View All\|nav\|Needs Attention/);
 });
 
-test("prospects are grouped separately, searchable and independent of portal access",()=>{
+test("directory tabs show only their profiles, count both groups and preserve portal access",()=>{
   const clients=[{id:"p",name:"Possible",email:"",active:false},{id:"c",name:"Current",active:true}];
   const data={clients,sites:[],invoices:[],prospects:[{id:"p"}]};
-  const html=directory({data,escapeText:String});
-  assert.match(html,/Clients<\/h2>.*data-record="c".*Portal enabled.*Potential Clients<\/h2>.*data-record="p".*Potential Client<.*Portal disabled/);
-  assert.equal(html.match(/data-record="p"/g).length,1);
+  const ctx={data,escapeText:String};
+  const current=directory(ctx),potential=directory(ctx,true);
+  assert.match(current.tabs,/aria-pressed="true">Clients <span>1<.*aria-pressed="false">Potential Clients <span>1</);
+  assert.match(potential.tabs,/aria-pressed="false">Clients <span>1<.*aria-pressed="true">Potential Clients <span>1</);
+  assert.match(current.html,/data-record="c".*Portal enabled/);
+  assert.doesNotMatch(current.html,/data-record="p"|Potential Client/);
+  assert.match(potential.html,/data-record="p".*Potential Client<.*Portal disabled/);
+  assert.doesNotMatch(potential.html,/data-record="c"/);
   assert(matchesQuery("potential")(searchIndex("Clients",data).get("p")));
   data.prospects=[];
-  assert.doesNotMatch(directory({data,escapeText:String}),/Potential Client/);
+  assert.match(directory(ctx).html,/data-record="p"/);
+  assert.match(directory(ctx,true).html,/No Potential Clients Yet/);
+  assert.match(directory(ctx,true).tabs,/Clients <span>2<.*Potential Clients <span>0</);
   assert.equal(clients[0].active,false);
 });
 test("outreach only associates unambiguous recipients and current published demo versions",()=>{

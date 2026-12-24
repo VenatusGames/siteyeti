@@ -66,21 +66,26 @@ function balanceBadge({escapeText:h,price},id,balance){
     '<strong>'+h(amounts)+'</strong></button>';
 }
 
-export function directory(ctx){
+export function directory(ctx,potential=false){
   const {data,escapeText:h}=ctx;
   const balances=clientBalances(data.invoices);
   const leads=new Set(data.prospects?.map(p=>p.id));
-  const clients=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name));
-  const cards=potential=>clients.filter(c=>leads.has(c.id)===potential).map(c=>{
+  const clients=data.clients.filter(c=>leads.has(c.id)===potential).sort((a,b)=>a.name.localeCompare(b.name));
+  const tab=(label,id,selected)=>'<button data-action="directory-tab" data-id="'+id+'" aria-pressed="'+selected+'">'+
+    label+' <span>'+(selected?clients.length:data.clients.length-clients.length)+'</span></button>';
+  const tabs=tab("Clients","clients",!potential)+tab("Potential Clients","potential",potential);
+  const cards=clients.map(c=>{
     const active=data.sites.filter(s=>s.clientId===c.id&&s.active).length;
     const balance=balances.get(c.id);
     return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+(balance?.unpaid||0)+'</b> Unpaid</span></div>'+
       '<div class="split">'+(potential?'<span class="tag prospect-badge">Potential Client</span>':"")+access(c)+balanceBadge(ctx,c.id,balance)+'</div></article>';
   }).join("");
-  const group=(title,html)=>html?'<section data-client-group><h2>'+title+'</h2><div class="profiles">'+html+'</div></section>':"";
-  const old=[...new Set(data.invoices.filter(i=>!i.clientId).map(i=>i.invoice.client.trim()).filter(Boolean))];
-  return (clients.length?group("Clients",cards(false))+group("Potential Clients",cards(true)):'<div class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>Create Your First Client</h2><p>Manage portal access, projects, invoices and messages in one profile.</p></div>')+
+  const old=potential?[]:[...new Set(data.invoices.filter(i=>!i.clientId).map(i=>i.invoice.client.trim()).filter(Boolean))];
+  const empty=potential?'<h2>No Potential Clients Yet</h2><p>Create a potential client or turn on Potential Client in Edit Profile.</p>':
+    '<h2>Create Your First Client</h2><p>Manage portal access, projects, invoices and messages in one profile.</p>';
+  const html=(cards?'<div class="profiles">'+cards+'</div>':'<div class="panel empty"><img src="assets/yeti-face.svg" alt="">'+empty+'</div>')+
     (old.length?'<div class="panel"><h2>Unlinked Invoice Names</h2><p>Use Link Invoice in a profile to assign previous work.</p>'+old.map(h).join(" · ")+'</div>':"");
+  return {tabs,html};
 }
 
 const profileTabs=["Overview","Billing","Documents","Sites & Tools","Work","Notes","Messages","Emails","Demos","Access"];
@@ -101,8 +106,7 @@ export function profile(ctx,c,view="Overview"){
   const addProposal=btn("+ New Proposal","client-offer",c.id);
   const potential=isProspect(data,c.id);
   const header='<section class="panel profile"><div class="split">'+identity(c,h,true)+
-    '<div class="profile-status">'+balanceBadge(ctx,c.id,balance)+access(c)+
-    '<button class="prospect-switch" role="switch" aria-checked="'+potential+'" data-action="client-potential" data-id="'+h(c.id)+'">Potential Client</button></div></div></section>'+
+    '<div class="profile-status">'+balanceBadge(ctx,c.id,balance)+access(c)+'</div></div></section>'+
     '<div class="finance-tabs profile-tabs" role="group" aria-label="Client Profile">'+profileTabs.map(id=>tab(id,id,current)).join("")+'</div>';
   let body;
   if(current==="Billing"){
@@ -209,15 +213,15 @@ async function saveClient(ctx,c,fields,potential){
   });
   ctx.showClient(ref.id);
 }
-function clientForm(ctx,c,focus="name"){
+function clientForm(ctx,c,focus="name",newPotential=false){
   const h=ctx.escapeText;
   const wasPotential=!!c&&isProspect(ctx.data,c.id);
-  const box=form(c?"Edit Client Profile":"New Client",
+  const box=form(c?"Edit Client Profile":newPotential?"New Potential Client":"New Client",
     pictureFields+'<label>Company or Client Name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
     '<label>Contact Name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
     '<label>Google Login Email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
     '<div class="site-settings"><label><span>Potential Client<small>'+(c?"Move this profile between groups without changing portal access.":"List separately from existing clients.")+
-    '</small></span><input type="checkbox" role="switch" name="potential" '+(wasPotential?"checked":"")+'></label></div>'+
+    '</small></span><input type="checkbox" role="switch" name="potential" '+(wasPotential||newPotential?"checked":"")+'></label></div>'+
     '<label class="inline"><input type="checkbox" name="active" '+(c?.active?"checked":"")+'>Enable Portal Access</label>'+
     '<p>'+ (c?.username?"Username @"+h(c.username)+" is also assigned. Disabling access pauses both login methods.":"Leave the email blank to save a private profile. You can set a username and password from the saved profile.")+'</p>',
     fields=>{
@@ -370,11 +374,7 @@ export async function clientAction(ctx,action,id){
   const {data,escapeText:h,edit,toast}=ctx;
   const c=data.clients.find(x=>x.id===id);
   if(action==="client-open")ctx.showClient(id);
-  if(action==="client-potential"&&c){
-    const old=isProspect(data,id);
-    await runTransaction(ctx.db,tx=>setPotential(ctx,tx,id,!old));
-    toast(old?"Moved to Clients":"Moved to Potential Clients");
-  }
+  if(action==="client-new-potential")clientForm(ctx,null,"name",true);
   if(action==="client-delete"&&c)return deleteClient(ctx,c);
   if(action==="client-new"||action==="client-edit")clientForm(ctx,c);
   if(action==="client-add-email")clientForm(ctx,c,"email");
