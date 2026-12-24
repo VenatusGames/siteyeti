@@ -87,6 +87,9 @@ nav{display:grid;gap:5px;margin-top:40px}
 nav button,.account button{background:none;color:#cce1f0;border:0;justify-content:flex-start;padding:12px 15px;gap:13px;font-weight:500;font-size:15px}
 nav svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
 nav .active,aside button:hover{background:#255371;color:white}
+.marketing-nav{display:grid;gap:inherit;min-width:0}
+.marketing-nav h2{display:flex;align-items:center;gap:12px;margin:10px 15px 3px;color:#94c9ed;font-size:16px;letter-spacing:.02em}
+.marketing-nav h2::after{content:"";height:1px;background:#ffffff26;flex:1}
 .account{margin-top:auto;border-top:1px solid #ffffff26;padding-top:15px}
 .account small{display:block;padding:0 10px;color:#d0e3ed;overflow-wrap:anywhere;font-size:13px}
 main{width:100%;max-width:1450px;margin:0 auto;padding:36px 4.5% 64px}
@@ -211,6 +214,15 @@ dialog.contract-dialog{width:min(680px,95%);max-height:90dvh;overflow:auto;overf
 }
 .widget-grid>.empty{grid-column:1/-1}
 .planning-tools{gap:16px}
+.planning-preview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:12px;margin-top:14px}
+.planning-preview>p{grid-column:1/-1}
+.planning-entry{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;background:#f6faff;border-color:var(--line);border-radius:13px;padding:15px}
+.planning-entry:hover{border-color:#8ebedf;background:var(--ice)}
+.planning-entry strong{font:560 19px/1.2 Fredoka,sans-serif;min-width:0;flex:1}
+.planning-entry .split{flex-wrap:nowrap}
+.planning-entry .tag{color:#875208;background:#fff1cc}
+.planning-entry .note-body,.planning-entry strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.planning-entry small{font-size:12px;margin-top:auto}
 #note-search{width:min(100%,320px)}
 .note-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));gap:18px;align-items:start}
 .note-grid>.empty{grid-column:1/-1}
@@ -369,7 +381,16 @@ button.portal-open{color:#075da4;border-color:#99cff2;font-weight:650}
  .picture-options small{display:block;line-height:1.35}
  .picture-editor .picture-crop button{padding:6px 10px}
 }
-.profile-card{display:flex;flex-direction:column;gap:14px}
+.profile-card{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:14px;transition:border-color .15s,box-shadow .15s}
+.profile-open{display:block;max-width:100%;padding:0;border:0;font:inherit;letter-spacing:inherit;overflow-wrap:anywhere;text-align:left}
+.profile-open,.profile-open:hover{background:transparent}
+/* Stretch the name button over the card, keeping the overdue action independent. */
+.profile-open::after{content:"";position:absolute;inset:0;z-index:1;border-radius:17px}
+.profile-card .balance-late{position:relative;z-index:2;flex:1 1 100%}
+.profile-card:has(.profile-open:is(:hover,:focus-visible)){border-color:#79b5df;box-shadow:0 5px 16px #11395614}
+.profile-open:is(:hover,:focus-visible){color:var(--blue)}
+.profile-open:focus-visible{outline:none}
+.profile-open:focus-visible::after{outline:3px solid var(--blue);outline-offset:2px}
 .profile-status{display:flex;flex-wrap:wrap;align-items:center;gap:14px;min-width:0}
 .balance-clear{font-size:14px;color:var(--muted)}
 #clients-overdue{color:#922e2b;border-color:#efc1bc}
@@ -980,6 +1001,61 @@ dialog.signed-view{width:min(960px,96vw);max-height:94dvh;padding:0;background:#
 .traffic-chart{height:210px;display:grid;place-items:center;text-align:center;border-radius:12px;background:repeating-linear-gradient(0deg,#f5fbff,#f5fbff 41px,#d9ebf5 41px,#d9ebf5 42px)}
 .traffic-chart div{background:#ffffffed;border:1px solid var(--line);border-radius:12px;padding:18px;margin:12px}
 .support .thread{min-height:35dvh;max-height:55dvh}
+.call-support:disabled{opacity:1;background:#f4f8fc;color:#48687f;min-height:44px}
+.call-support svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.call-support .tag{background:#dbeefa;color:#155b91}
+[data-site-group]>h2{margin-bottom:14px}
+[data-site-group=company]+[data-site-group]{padding-top:20px;border-top:1px solid var(--line)}
+[data-site-group=company][hidden]+[data-site-group]{padding-top:0;border:0}
+[data-site-group=company] .site-owner{color:var(--blue);font-weight:600}
+.overview-today{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 22px;border:1px solid #c8e1f4;border-radius:18px;background:#e3f4ff url(assets/alpine.svg) center/100% 100% no-repeat}
+.overview-clock{display:flex;align-items:center;gap:16px;flex-wrap:wrap;row-gap:4px;color:#234d6a}
+.overview-clock strong{font:600 25px/1.15 Fredoka,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.overview-clock span{font-size:15px;font-weight:600;border-left:1px solid #b4d3e7;padding-left:16px}
+.task-grid,.overview-lists{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.overview-lists{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.task-panel{--tint:#e4f3ff;--accent:#096bb8;padding:16px;display:flex;flex-direction:column;gap:10px}
+.task-panel.approvals{--tint:#fff1d8;--accent:#8c5306}
+.task-panel.warnings{--tint:#ffebe8;--accent:#a83831}
+.task-header{display:flex;align-items:center;gap:9px}
+.task-header svg{width:32px;height:32px;flex:none;background:var(--tint);color:var(--accent);padding:6px;border-radius:10px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+.task-header h3{font:570 18px/1.16 Fredoka,sans-serif}
+.task-count{margin-left:auto;border-radius:10px;padding:2px 9px;font-size:14px;font-weight:700;color:var(--accent);background:var(--tint)}
+.task-panel:not(:has(.task-row)) .task-count{background:#edf3f7;color:var(--muted)}
+.task-rows{overflow:auto;max-height:202px;scrollbar-width:thin}
+.task-rows p{font-size:14px;padding:8px 2px}
+.task-row{width:100%;padding:9px 3px;border:none;background:transparent;justify-content:space-between;text-align:left;border-radius:6px}
+.task-row+.task-row{border-top:1px solid var(--line)}
+.task-row:focus-visible{outline-offset:-3px}
+.task-row>span{min-width:0}
+.task-row strong,.task-row small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-row small{font-size:13px;font-weight:400}
+.task-row b,.task-panel>.link{color:var(--blue);font-size:13px;font-weight:600}
+.task-panel>.link{margin-top:auto;align-self:flex-start;padding:5px 2px}
+.overview-lists .row>div{min-width:0;max-width:100%}
+.overview-lists .row>.tools{flex-wrap:wrap}
+@media(max-width:1120px){
+ .task-grid{gap:10px}
+ .task-panel{padding:13px}
+ .task-header h3{font-size:16px}
+ .overview-lists{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:950px){
+ .task-grid{grid-template-columns:minmax(0,1fr)}
+ .task-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 10px}
+ .task-rows{grid-column:1/-1;grid-row:2}
+ .task-panel>.link{align-self:center;margin:0}
+ .task-count{margin-left:0}
+ .overview-clock{flex-direction:column;align-items:flex-start}
+ .overview-clock span{padding:0;border:none;font-size:14px}
+}
+@media(max-width:560px){
+ .overview-today{padding:16px;background-size:auto 100%;background-position:30% center}
+ .overview-today button{padding:8px 10px;font-size:13px}
+ .task-panel{grid-template-columns:minmax(0,1fr)}
+ .task-panel>.link{justify-self:start}
+ .task-count{margin-left:auto}
+}
 @media(max-width:900px){
  .portal-counts,.traffic-metrics{gap:8px}
  .portal-count{flex-direction:column;gap:6px;padding:12px 5px;text-align:center;font-size:13px}
@@ -1007,6 +1083,9 @@ dialog.signed-view{width:min(960px,96vw);max-height:94dvh;padding:0;background:#
  main .home-link{display:flex}
  nav{margin:0;display:flex;grid-area:2/1/3/3;overflow:auto}
  nav button{font-size:14px;padding:9px 12px;gap:6px;flex:none}
+ .marketing-nav{display:flex;align-items:center;flex:none;border-left:1px solid #ffffff26}
+ .marketing-nav h2{margin:0 5px 0 12px;font-size:14px}
+ .marketing-nav h2::after{display:none}
  .portal nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
  .portal nav button{grid-column:span 2;justify-content:center;padding:9px 2px;gap:5px;font-size:clamp(12px,3.45vw,14px)}
  .portal nav svg{width:16px;height:16px}

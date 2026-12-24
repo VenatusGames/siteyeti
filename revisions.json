@@ -4,8 +4,8 @@
     "subject": "remove dash"
   },
   "dev": {
-    "sha": "f76a7287895dd94e30c487e09b67162c143c3cf6",
-    "subject": "client password changes"
+    "sha": "c952bf3b972f61b4f006e9442e0969c69e84513a",
+    "subject": "dashboard improvements for client and admin"
   },
   "demo": {
     "sha": "8dee51d6d384456568f98c2f852f9f4b8afdba8f",
