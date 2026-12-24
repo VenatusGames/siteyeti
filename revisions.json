@@ -4,8 +4,8 @@
     "subject": "demo stuff"
   },
   "dev": {
-    "sha": "3cc63d03f7d122ff061aa3f4133ebc601be0db03",
-    "subject": "billing stuff"
+    "sha": "e4cebc1aec0d64b574d193c6dff47582ecb97485",
+    "subject": "firebase to prod"
   },
   "demo": {
     "sha": "6f0d866d1a314e6bf7634b6dc4ba5371a5767771",
