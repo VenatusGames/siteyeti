@@ -3,7 +3,7 @@ import {payable} from "./functions/billing-core.js";
 import {clientAvatar} from "./client-picture.js";
 import {amounts} from "./amounts.js";
 import {priceMarkup} from "./price-markup.js";
-import {documentBanner,previewLines} from "./document-cards.js";
+import {documentBanner,previewLines,invoiceProgress} from "./document-cards.js";
 import {signedCards} from "./signed-contracts.js";
 import {selected,needsSignature,needsContract,needsStudio,proposalBadges,proposalStatus} from "./proposals.js";
 
@@ -11,6 +11,25 @@ export const portalSections=["Overview","Sites","Site Portal","Analytics","Docum
 export const adminDocumentTabs=["Proposals","Contracts","Invoices","Signed Documents"];
 export const clientDocumentTabs=["Proposals","Invoices","Signed Documents"];
 export const needsClientReview=p=>needsSignature(p)||needsContract(p);
+// Count each proposal and its attached contract as one document. The client
+// subscriptions are already scoped, but keep the queue scoped during sign-in too.
+export function documentQueue({proposals,invoices},clientId){
+  const client=!!clientId;
+  const waiting=proposals.filter(p=>client
+    ?p.clientId===clientId&&p.active&&needsClientReview(p)
+    :needsStudio(p));
+  let bills=0;
+  for(const r of invoices){
+    if(r.state!=="open"||(client&&r.clientId!==clientId))continue;
+    const status=r.settlement?.status||"open";
+    if(!["open","failed","action"].includes(status))continue;
+    const {canSign,ready}=invoiceProgress(r,client);
+    if(canSign||(client&&ready&&r.amount>0))bills++;
+  }
+  const tab=client?"Proposals":"Contracts";
+  return {waiting,counts:{[tab]:waiting.length,Invoices:bills},total:waiting.length+bills,
+    firstTab:waiting.length?tab:bills?"Invoices":"Proposals"};
+}
 export function clientDestination(path){
   // The original /contracts link opened the archive of completed agreements.
   if(path==="contracts")return "Signed Documents";

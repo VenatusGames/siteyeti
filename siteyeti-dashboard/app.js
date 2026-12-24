@@ -1,12 +1,12 @@
 import {initializeApp} from "firebase/app";
-import {localPayments,productionPayments,watchPaymentPlans} from "./stripe-checkout.js";
+import {checkout,localPayments,productionPayments,watchPaymentPlans,offerAutopay} from "./stripe-checkout.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
 import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
 import {trackUnread,observeThread} from "./unread.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
-import {portalSections,portalPage,clientPortals,clientSections,adminDocumentTabs,clientDocumentTabs,clientDestination,needsClientReview} from "./portal.js";
+import {portalSections,portalPage,clientPortals,clientSections,adminDocumentTabs,clientDocumentTabs,clientDestination,documentQueue} from "./portal.js";
 import {contractLibrary,editTemplate,templates,terms,previewTemplate} from "./contracts.js";
 import {allSigned,signedFor,signedArchive,bindArchive,showContract,contractDocument} from "./signed-contracts.js";
 import {invoiceCards,invoiceProgress,paymentLabel} from "./document-cards.js";
@@ -27,7 +27,7 @@ import {emailPage,resetEmail,recipientFromClient} from "./email.js";
 import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
 import {clientAvatar} from "./client-picture.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
-import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal,needsStudio} from "./proposals.js";
+import {proposalList,proposalPage,proposalAction,watchProposal,convertAccepted,prepareProposal} from "./proposals.js";
 
 const $=s=>document.querySelector(s);
 const listSearch=createListSearch();
@@ -78,7 +78,7 @@ const documentTabs=portal?clientDocumentTabs:adminDocumentTabs;
 function selectSection(target){
   const isTab=documentTabs.includes(target);
   section=isTab?"Documents":target;
-  documentTab=isTab?target:"Proposals";
+  documentTab=isTab?target:target==="Documents"?documentQueue(data,portal).firstTab:"Proposals";
 }
 let proposalId=null,clientId=null,notifications=null;
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
@@ -438,7 +438,7 @@ async function authorize(account){
       if(ready.size===Object.keys(data).length && !(section==="Messages" && roomId && key!=="rooms")){
         render();
         if(!snapshot.metadata.hasPendingWrites)issueReady(context(),billing);
-      }
+      }else if(key==="proposals"||key==="invoices")paintDocumentBadge(documentQueue(data,portal).total);
     },error=>{
       if(key!=="expenses")return blocked(error);
       expenseError=true;
@@ -522,6 +522,14 @@ function visibleContracts(){
   if(!portal&&!invite&&!review&&section==="Documents"&&documentTab==="Signed Documents"&&!proposalId)return allSigned(data);
   return signedFor(data,portal||clientId,!!portal);
 }
+function paintDocumentBadge(count){
+  const badge=$('nav [data-id="Documents"] .unread-count');
+  if(!badge)return;
+  badge.hidden=!count;
+  badge.textContent=count>99?"99+":count?String(count):"";
+  badge.title=count+" document"+(count===1?"":"s")+" awaiting your action";
+  badge.setAttribute("aria-label",badge.title);
+}
 function render(){
   if(!user)return;
   const viewer=$(".signed-view");
@@ -532,12 +540,12 @@ function render(){
     clientPanels=null;
   }
   if(stopPlanning){
-    if(section==="Planning")return;
+    if(section==="Planning")return paintDocumentBadge(documentQueue(data,portal).total);
     stopPlanning();
     stopPlanning=null;
   }
   if(stopDemos){
-    if(!portal&&section==="Demos")return;
+    if(!portal&&section==="Demos")return paintDocumentBadge(documentQueue(data,portal).total);
     stopDemos();
     stopDemos=null;
   }
@@ -555,7 +563,9 @@ function render(){
   }
   const label=name=>portal&&name==="Messages"?"Support":name;
   const badge='<span class="unread-count" hidden></span>';
-  $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"?badge:"")+'</button>').join("");
+  const queue=documentQueue(data,portal);
+  $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"||name==="Documents"?badge:"")+'</button>').join("");
+  paintDocumentBadge(queue.total);
   unread?.paint();
   $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
   $("#title").textContent=label(section);
@@ -567,13 +577,12 @@ function render(){
   const documents=section==="Documents";
   if(documents&&proposalId&&!data.proposals.some(p=>p.id===proposalId))proposalId=null;
   tabs.hidden=!documents||!!proposalId;
-  const waiting=documents?data.proposals.filter(portal?needsClientReview:needsStudio):[];
+  const {waiting,counts}=queue;
   if(!tabs.hidden){
-    const pendingTab=portal?"Proposals":"Contracts";
     tabs.innerHTML=documentTabs.map(name=>
       '<button data-action="contract-tab" data-id="'+name+'" aria-pressed="'+(documentTab===name)+'">'+
       (portal&&name==="Proposals"?"Proposals &amp; Contracts":name)+
-      (name===pendingTab&&waiting.length?' <span class="tag signature-pending" title="Awaiting your signature">'+waiting.length+'</span>':"")+'</button>').join("");
+      (counts[name]?' <span class="tag signature-pending" title="Awaiting your action">'+counts[name]+'</span>':"")+'</button>').join("");
   }
   let html="";
   if(section==="Billing"){
@@ -1012,6 +1021,17 @@ document.addEventListener("click",async e=>{
         render();window.scrollTo(0,0);
       }
       if(action==="edit"&&invoice)edit(invoice);
+      if(action==="portal-autopay"){
+        const plan=data.billPlans.find(p=>p.id===id&&p.clientId===portal);
+        if(offerAutopay(payments,plan))checkout(context(),plan,true);
+      }
+      if(action==="portal-methods"){
+        billing.tab="Payment Methods";
+        billing.currency=id;
+        billing.queries.delete(billing.tab);
+        selectSection("Billing");
+        render();window.scrollTo(0,0);
+      }
       if(action==="portal-nav"&&(portalSections.includes(id)||documentTabs.includes(id))){
         if(id===section&&id==="Site Portal")return;
         selectSection(id);

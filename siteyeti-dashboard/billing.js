@@ -1,5 +1,5 @@
 import {form} from "./clients.js";
-import {checkout} from "./stripe-checkout.js";
+import {checkout,offerAutopay} from "./stripe-checkout.js";
 import {authorizedNext,checkoutAction,eligible} from "./functions/payment-policy.js";
 import {renewalPlans} from "./invoice-work.js";
 import {matchesQuery} from "./list-search.js";
@@ -164,6 +164,16 @@ export async function downloadReceipt(ctx,row){
 function currenciesOf(rows,plans){
   return [...new Set([...rows.map(r=>r.invoice.currency),...plans.map(p=>p.currency)])];
 }
+function autopayPrompt(ctx,plans,currency){
+  const options=plans.filter(p=>offerAutopay(ctx.payments,p));
+  if(!options.length)return "";
+  const single=options.length===1;
+  const label=single?"Autopay for "+ctx.escapeText(options[0].name):"Autopay for recurring services";
+  return '<div class="autopay-offer"><div><strong>'+label+'</strong>'+
+    '<small>Optional for future bills. Pay any current invoices separately.</small></div>'+
+    ctx.btn(single?"Set up autopay":"Choose services",single?"portal-autopay":"portal-methods",single?options[0].id:currency,"primary")+'</div>';
+}
+
 export function billingSummary(ctx,clientId,portal){
   const {data,price,btn}=ctx;
   const rows=data.invoices.filter(r=>r.clientId===clientId&&r.state!=="draft");
@@ -181,7 +191,7 @@ export function billingSummary(ctx,clientId,portal){
     return '<div class="billing-numbers">'+stat("Outstanding · "+currency,money(sum(open,r=>r.amount)))+
       stat(failed?failed+" failed · earliest due":open.length?"Earliest due":pending?"Payment status":"Next scheduled",open.length?dateLabel(open[0].invoice.due):pending?"Processing":active.length?dateLabel(active[0].next):"All clear")+
       (portal?stat("Upcoming charges",String(active.length)):stat("Monthly equivalent",money(stats.monthly))+stat("Lifetime paid",money(lifetime)))+'</div>'+
-      (!portal?'<small>Annualized '+money(stats.annual)+' · '+active.filter(p=>requested(data,p)).length+' autopay requests · '+(active.length?"Next bill "+dateLabel(active[0].next):"No active schedules")+'</small>':"");
+        (!portal?'<small>Annualized '+money(stats.annual)+' · '+active.filter(p=>requested(data,p)).length+' autopay requests · '+(active.length?"Next bill "+dateLabel(active[0].next):"No active schedules")+'</small>':autopayPrompt(ctx,active,currency));
   }).join("");
   return '<section class="panel billing-overview"><div class="split"><h2>Billing</h2>'+btn(portal?"View billing":"Manage",portal?"portal-nav":"billing-client",portal?"Billing":clientId,"link")+'</div>'+content+'</section>';
 }
@@ -237,14 +247,14 @@ export function billingPage(ctx,view,portal,content,actions){
   const count=active.filter(p=>requested(data,p)).length;
   const online=portal&&ctx.payments;
   const live=online?.live;
-  const canEnroll=p=>eligible(p)&&(!live||online.autopay);
+  const canEnroll=p=>live?offerAutopay(online,p):eligible(p);
   const setup=p=>online?.plans?.get(p.id);
   const authorized=p=>authorizedNext(p,setup(p),online?.owner);
   const enrolled=p=>["active","pending"].includes(setup(p)?.status);
   const summary='<section class="panel billing-overview"><div class="split"><h2>'+h(portal?"Your balance":view.client?owner(view.client):"Billing overview")+'</h2>'+flag(currency)+'</div>'+
     '<div class="billing-numbers">'+stat("Outstanding",amounts(open.filter(payable)))+stat("Past due",amounts(overdue))+
     stat("Due this month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay requests",portal?(live&&!online.autopay?"Paused":online?active.filter(authorized).length+" active":"Unavailable"):String(count))+'</div>'+
-    (live?'<small>'+ (online.manual?"Payments processed by Stripe.":"Online payments are paused.")+'</small>':online?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
+    (live?'<small>'+ (online.manual?"Payments processed by Stripe.":"Online payments are paused.")+'</small>'+autopayPrompt(ctx,active,currency):online?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
   const groups=[];
   const entries=[];
   const row=(search,html)=>{

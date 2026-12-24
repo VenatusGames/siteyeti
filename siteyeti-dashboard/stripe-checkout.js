@@ -1,15 +1,33 @@
 import {connectFunctionsEmulator,getFunctions,httpsCallable} from "firebase/functions";
 import {onSnapshot,collection} from "firebase/firestore";
-import {checkoutAction,consentText,methods} from "./functions/payment-policy.js";
+import {checkoutAction,consentText,eligible,methods} from "./functions/payment-policy.js";
 
-import {BILLING_PROJECT,RELEASE} from "./functions/stripe-release.js";
+import {BILLING_PROJECT} from "./functions/stripe-release.js";
+
+// The production portal can check availability while the backend is locked.
+// Only a successful, authenticated config response can expose payment actions.
+export function portalSession(data,call){
+  if(!/^pk_live_[a-zA-Z0-9]+$/.test(data?.key))throw Error();
+  const manual=data.manual===true;
+  return {live:true,manual,autopay:manual&&data.autopay===true,plans:new Map(),call};
+}
 
 export async function productionPayments(app,clientId){
-  if(!RELEASE||EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||app.options.projectId!==BILLING_PROJECT)return;
+  if(EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||app.options.projectId!==BILLING_PROJECT)return;
   const call=httpsCallable(getFunctions(app,"us-central1"),"stripeBilling",{timeout:95000});
   const {data}=await call({op:"config",clientId});
-  if(!/^pk_live_[a-zA-Z0-9]+$/.test(data.key))throw Error();
-  return {live:true,manual:data.manual===true,autopay:data.autopay===true,plans:new Map(),call};
+  return portalSession(data,call);
+}
+
+export function paymentElementOptions(currency,amount){
+  return {mode:"payment",currency:currency.toLowerCase(),amount,allowedPaymentMethodTypes:methods(currency),
+    ...(currency==="USD"?{paymentMethodOptions:{us_bank_account:{verification_method:"instant"}}}:{})};
+}
+
+export function offerAutopay(session,plan){
+  if(!session?.live||!session.manual||!session.autopay||!session.plansReady||!eligible(plan))return false;
+  const entry=session.plans.get(plan.id);
+  return !entry||entry.status==="revoked";
 }
 
 let client;
@@ -29,6 +47,7 @@ export function watchPaymentPlans(ctx,id,subscriptions){
   });
   subscriptions.push(onSnapshot(collection(ctx.db,"clients",id,session.live?"liveAutopay":"testAutopay"),snap=>{
     session.plans=new Map(snap.docs.map(d=>[d.id,d.data()]));
+    session.plansReady=true;
     ctx.render();
   },()=>ctx.toast("Unable to check autopay. Refresh Billing.")));
 }
@@ -165,9 +184,7 @@ export function checkout(ctx,row,setup=false){
       const response=await call({op:"enroll",revision,accept:true,text});
       options={clientSecret:response.clientSecret};
     }else{
-      const currency=row.invoice.currency;
-      options={mode:"payment",currency:currency.toLowerCase(),amount:row.amount,paymentMethodTypes:methods(currency),
-        ...(currency==="USD"?{paymentMethodOptions:{us_bank_account:{verification_method:"instant"}}}:{})};
+      options=paymentElementOptions(row.invoice.currency,row.amount);
     }
     elements=stripe.elements({...options,appearance:{theme:"stripe",variables:{colorPrimary:"#0871c5",borderRadius:"10px"}}});
     element=elements.create("payment",{layout:"tabs"});

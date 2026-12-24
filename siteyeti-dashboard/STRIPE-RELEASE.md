@@ -1,16 +1,18 @@
 # siteYeti billing release checklist
 
-The local build is locked. `functions/stripe-release.js` disables registration of the three production functions and blocks the portal bootstrap. The existing emulator endpoints remain test-only. Publishing the locked files cannot enable payments.
+The production portal checks availability through the authenticated billing callable. It exposes checkout only when the server explicitly enables it. The emulator endpoints remain test-only. The checked-in `functions/stripe-release.js` keeps server registration disabled outside the isolated billing package.
 
-## Production staging
+## Production rollout
 
-The isolated Firebase codebase `billing` exports only `stripeBilling`, `stripeBillingWebhook` and `stripeBillingCycle`. It uses the dedicated `siteyeti-billing` runtime identity in `us-central1`. The staging package registers the server functions with `RELEASE=true` and fixes both collection permissions to false inside `runtime()`. Changing environment variables alone cannot unlock that deployment. The checked-in portal release flag stays off. Keep the separate notifications codebase out of billing deployments.
+The approved rollout enabled manual checkout, scheduled issuance and optional autopay on the production backend. Verify the running configuration before each release. The first empty cycle succeeded. Real payment completion, card authentication, ACH and Stripe-originated webhook delivery still require end-to-end verification. No client is automatically enrolled.
+
+The isolated Firebase codebase `billing` exports only `stripeBilling`, `stripeBillingWebhook` and `stripeBillingCycle`. It uses the dedicated `siteyeti-billing` runtime identity in `us-central1`. Its server package sets `RELEASE=true` and uses `permissions(env)`. The earlier locked build fixed both collection permissions to false inside `runtime()`. Keep the separate notifications codebase out of billing deployments.
 
 Check the actual Cloud Functions revision, service identity and secret bindings. Only the webhook should have the signing secret. Confirm that the scheduled worker is private and Cloud Scheduler uses authenticated invocation. An unsigned POST must return 400 and an unauthenticated callable request must be rejected. Verify delivery from Stripe separately. Confirm any failed deliveries during setup are retried after the receiver is ready.
 
 The recovery sweep needs a collection-scope index on `stripeLiveInvoices` with `__name__` descending. Verify the unfiltered descending query in production as well as the watched-invoice and pending-consent queries. The Firestore emulator can pass without that production index.
 
-## Before activation
+## Checklist for a new deployment
 
 The portal and billing functions target `siteyeti-327f1`. Keep payment collection disabled until the published dashboard, sign-ins, and billing flows have been verified and release is approved.
 
@@ -18,7 +20,7 @@ The portal and billing functions target `siteyeti-327f1`. Keep payment collectio
 2. Review the account used by VGDev LLC and confirm it supports the intended currencies, cards, USD ACH instant verification, mandates and customer notices. Use a siteYeti-specific server key with the least privileges compatible with the account lookup, customers, setup intents, payment intents, charges, refunds and disputes. Leave the other application's keys, settings and webhook destinations alone. See [Stripe key practices](https://docs.stripe.com/keys-best-practices) and [ACH Direct Debit](https://docs.stripe.com/payments/ach-direct-debit).
 3. Use [Firebase secret bindings](https://firebase.google.com/docs/functions/config-env) for SITEYETI_STRIPE_SECRET and SITEYETI_STRIPE_WEBHOOK_SECRET. Bind SITEYETI_STRIPE_CONFIG as a JSON object containing the matching account ID in `account` and the publishable key in `publishable`. The API key must be a restricted live key with Accounts Read for the identity check. Never place private values in Git, Pages or chat. Keep SITEYETI_MANUAL_PAYMENTS and SITEYETI_AUTOPAY unset.
 4. Plan a dedicated [Stripe webhook destination](https://docs.stripe.com/webhooks) for the direct account, using the stripeBillingWebhook HTTPS URL in us-central1 for siteyeti-327f1. Use snapshot events compatible with 2026-12-16.endive. Include payment intent and setup intent status changes, charge failures, refunds including refund updates and failures, and dispute creation, updates and closure. Verify the destination's own signing secret. Keep the destination disabled until the receiver is deployed and verified. Website success messages never settle an invoice.
-5. After review and explicit release approval, enable the release flag, rebuild the portal and register only stripeBilling, stripeBillingWebhook and stripeBillingCycle. The worker reconciles every 15 minutes. With manual checkout enabled it also issues scheduled invoices once per New York day, with a 10-minute lease and transactional invoice IDs. Review existing active schedules before enabling it. Leave the standalone issueBills scheduler, reminder functions and sandbox endpoints out of this deployment.
+5. Verify that the callable returns 200 after client sign-in and the Billing page reflects the server settings. After review and explicit release approval, register only stripeBilling, stripeBillingWebhook and stripeBillingCycle with the approved permissions. The worker reconciles every 15 minutes. With manual checkout enabled it also issues scheduled invoices once per New York day, with a 10-minute lease and transactional invoice IDs. Review existing active schedules before enabling it. Leave the standalone issueBills scheduler, reminder functions and sandbox endpoints out of this deployment.
 
 ## Verification and rollout
 

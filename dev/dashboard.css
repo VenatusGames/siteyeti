@@ -537,6 +537,9 @@ textarea{flex:1;resize:vertical}
 .bill-tabs button{flex:auto}
 .billing-workspace input[type=search]{background:white;padding:13px 16px;border-radius:13px;width:100%}
 .billing-overview>small{display:block;margin-top:16px;line-height:1.5}
+.autopay-offer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;padding:16px;background:#ffffffdc;border:1px solid #cde5f6;border-radius:14px}
+.autopay-offer>div{flex:1 1 220px;min-width:0}
+.autopay-offer small{display:block;line-height:1.45;margin-top:4px;color:#345870}
 .ledger-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(115px,.75fr) minmax(200px,1fr);align-items:center;gap:12px}
 .ledger-row>div{min-width:0}
 .ledger-row small,.ledger-row .tag{margin-top:5px}

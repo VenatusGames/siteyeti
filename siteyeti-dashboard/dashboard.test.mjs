@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
 import {probeSite,siteStatus} from "./site-health.js";
-import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentTabs,clientDocumentTabs} from "./portal.js";
+import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentTabs,clientDocumentTabs,documentQueue} from "./portal.js";
 import {loginError} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
@@ -15,6 +15,57 @@ import {clientAvatar} from "./client-picture.js";
 import {templates,terms,contractLibrary,templateSheet} from "./contracts.js";
 import {needsContract,needsStudio,latestContract} from "./proposals.js";
 import {signedCards,contractDocument,signedFor,allSigned,signedArchive} from "./signed-contracts.js";
+
+test("the Documents badge follows a shared proposal through both signatures",()=>{
+  const proposal={clientId:"one",active:true,state:"sent",contract:{}};
+  const data={proposals:[proposal],invoices:[]};
+  const client=()=>documentQueue(data,"one"),admin=()=>documentQueue(data);
+  assert.deepEqual(client().counts,{Proposals:1,Invoices:0});
+  assert.equal(documentQueue(data,"two").total,0);
+  assert.equal(admin().total,0);
+  Object.assign(proposal,{state:"accepted",clientSignature:{}});
+  assert.equal(client().total,1);
+  assert.equal(admin().total,0);
+  proposal.clientContractSignature={};
+  assert.equal(client().total,0);
+  assert.equal(admin().firstTab,"Contracts");
+  assert.equal(admin().counts.Contracts,1);
+  Object.assign(proposal,{studioContractSignature:{},state:"converted"});
+  assert.equal(admin().total,0);
+  assert.equal(client().total,0);
+  data.proposals=[{...proposal,state:"declined"},{...proposal,state:"draft"},
+    {...proposal,state:"sent",active:false},{...proposal,state:"accepted",studioContractSignature:null,active:false}];
+  assert.equal(admin().total+client().total,0);
+});
+
+test("invoice notifications go to missing signers, then the payer, and clear on settlement",()=>{
+  const bill={state:"open",clientId:"one",amount:900};
+  const data={proposals:[],invoices:[bill]};
+  const client=()=>documentQueue(data,"one"),admin=()=>documentQueue(data);
+  assert.equal(client().firstTab,"Invoices");
+  assert.equal(admin().counts.Invoices,1);
+  bill.clientSignature={};
+  assert.equal(client().total,0);
+  assert.equal(admin().total,1);
+  bill.studioSignature={};
+  assert.equal(admin().total,0);
+  assert.equal(client().total,1);
+  for(const status of ["processing","void","disputed","refunded","returned","lost","failed","action"]){
+    bill.settlement={status};
+    assert.equal(client().total,["failed","action"].includes(status)?1:0);
+    assert.equal(admin().total,0);
+  }
+  bill.state="paid";
+  assert.equal(client().total,0);
+  const scheduled={state:"open",planId:"plan",amount:100,clientId:"one"};
+  data.invoices.push(scheduled,{...scheduled,clientId:"two"},{...scheduled,amount:0},
+    {...scheduled,state:"draft"},{...scheduled,planId:null,contractId:"signed"});
+  data.proposals.push({state:"sent",active:true,clientId:"one"});
+  assert.equal(client().total,3);
+  assert.equal(client().counts.Invoices,2);
+  assert.equal(client().firstTab,"Proposals");
+  assert.equal(admin().total,0);
+});
 
 test("clients have one proposal and contract tab while admins retain the template library",()=>{
   assert.deepEqual(adminDocumentTabs,["Proposals","Contracts","Invoices","Signed Documents"]);
