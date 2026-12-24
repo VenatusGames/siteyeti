@@ -44,6 +44,11 @@ export function scheduledInMonth(p,today){
   }
   return amount;
 }
+export function scheduledItem(p){
+  const item={name:p.name,description:p.description,rate:((p.cents+p.tax)/100).toFixed(2),qty:"1",billing:"once"};
+  if(p.discount)item.discount={type:"fixed",value:(p.discount/100).toFixed(2),label:"Period discount"};
+  return item;
+}
 export function scheduledBill(p,client,today){
   if(!due(p,today))throw Error("Outside the invoice window.");
   const id=invoiceKey(p);
@@ -51,8 +56,7 @@ export function scheduledBill(p,client,today){
     clientId:p.clientId,client:client.name,email:client.email||"",sender:"siteYeti by VGDev LLC",contact:"vgdevmail@gmail.com",
     address:"",billing:"",issue:today,due:p.next,tax:"0",currency:p.currency,signatures:{},
     notes:cadence(p)+" · "+(p.source?"Renewal of previously approved service.":"Scheduled billing.")+(p.tax?" Includes "+p.currency+" "+(p.tax/100).toFixed(2)+" tax.":""),
-    items:[{name:p.name,description:p.description,rate:((p.cents+p.tax)/100).toFixed(2),qty:"1",billing:"once"}]};
-  if(p.discount)invoice.items[0].discount={type:"fixed",value:(p.discount/100).toFixed(2),label:"Period discount"};
+    items:[scheduledItem(p)]};
   return {clientId:p.clientId,planId:p.id,period:p.next,first:!p.source&&!p.count,cycle:p.cycle,step:p.step,taxCents:p.tax,
     snapshot:JSON.stringify(invoice),revision:1,state:"open",paidAt:null};
 }
@@ -68,9 +72,10 @@ export function noticeFor(r,p,date){
   if(!i.due||!r.clientId)return;
   const offset=(Date.parse(date)-Date.parse(i.due))/dayMs;
   if(!(p?.reminders??"-3,0,3,7,14").split(",").includes(String(offset)))return;
-  if(i.issue===date&&offset<0)return;
   const title=offset<0?"Upcoming payment":offset===0?"Payment due today":"Payment overdue";
-  return {title,body:"Invoice "+i.number+" "+(offset>0?"was":"is")+" due "+i.due+". Sign in to view your balance or contact us to arrange payment.",action:"Open billing"};
+  const instruction=offset>0?"Sign in to review your balance and payment options.":
+    "Open Billing to check your total and autopay status. If the bill requires manual payment, you can pay there.";
+  return {title,body:"Invoice "+i.number+" "+(offset>0?"was":"is")+" due "+i.due+". "+instruction,action:"Open billing"};
 }
 export function recurringStats(plans,currency,today){
   let yearly=0,forecast=0,lost=0;

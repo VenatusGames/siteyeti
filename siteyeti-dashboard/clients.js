@@ -1,9 +1,9 @@
 import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setDoc,serverTimestamp} from "firebase/firestore";
 import {amounts} from "./amounts.js";
-import {payable} from "./functions/billing-core.js";
+import {clientBalances} from "./client-balances.js";
 import {changeCredentials} from "./credentials.js";
-import {proposalBadges} from "./proposals.js";
-import {signedCards} from "./signed-contracts.js";
+import {proposalList} from "./proposals.js";
+import {signedCards,signedFor} from "./signed-contracts.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {bindPicture,clientAvatar,pictureFields} from "./client-picture.js";
 
@@ -55,48 +55,94 @@ function identity(c,h,editable=false){
 function access(c){
   return '<span class="tag '+(c.active?"paid":"")+'">'+(c.active?"Portal enabled":"Portal disabled")+'</span>';
 }
-export function directory({data,escapeText:h,btn}){
-  const cards=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
-    const active=data.sites.filter(s=>s.clientId===c.id&&s.active).length;
-    const bills=data.invoices.filter(x=>x.clientId===c.id&&payable(x)).length;
-    return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+bills+'</b> Unpaid</span></div>'+
-      '<div class="split">'+access(c)+btn("View profile","client-open",c.id)+'</div></article>';
-  }).join("");
-  const old=[...new Set(data.invoices.filter(i=>!i.clientId).map(i=>i.invoice.client.trim()).filter(Boolean))];
-  return (cards?'<div class="profiles">'+cards+'</div>':'<div class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>Create your first client</h2><p>Manage portal access, projects, invoices and messages in one profile.</p></div>')+
-    (old.length?'<div class="panel"><h2>Unlinked invoice names</h2><p>Use Link invoice in a profile to assign previous work.</p>'+old.map(h).join(" · ")+'</div>':"");
+function balanceBadge({escapeText:h,price},id,balance){
+  if(!balance?.late.length)return '<span class="balance-clear">No overdue bills</span>';
+  const amounts=[...balance.totals].sort().map(([currency,n])=>price(n,currency)+" "+currency).join(" · ");
+  const days=balance.days;
+  return '<button class="balance-late" data-action="profile-overdue" data-id="'+h(id)+'" title="View overdue invoices">'+
+    '<span><b>'+balance.late.length+' overdue</b> · '+(balance.late.length>1?"Oldest ":"")+days+' day'+(days===1?"":"s")+' late</span>'+
+    '<strong>'+h(amounts)+'</strong></button>';
 }
 
-export function profile(ctx,c){
-  const {data,escapeText:h,btn,invoiceList}=ctx;
+export function directory(ctx){
+  const {data,escapeText:h,btn}=ctx;
+  const balances=clientBalances(data.invoices);
+  const cards=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
+    const active=data.sites.filter(s=>s.clientId===c.id&&s.active).length;
+    const balance=balances.get(c.id);
+    return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+(balance?.unpaid||0)+'</b> Unpaid</span></div>'+
+      balanceBadge(ctx,c.id,balance)+'<div class="split">'+access(c)+btn("View profile","client-open",c.id)+'</div></article>';
+  }).join("");
+  const old=[...new Set(data.invoices.filter(i=>!i.clientId).map(i=>i.invoice.client.trim()).filter(Boolean))];
+  return (cards?'<div class="profiles">'+cards+'</div>':'<div class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>Create Your First Client</h2><p>Manage portal access, projects, invoices and messages in one profile.</p></div>')+
+    (old.length?'<div class="panel"><h2>Unlinked Invoice Names</h2><p>Use Link invoice in a profile to assign previous work.</p>'+old.map(h).join(" · ")+'</div>':"");
+}
+
+const profileTabs=["Overview","Billing","Documents","Sites & Tools","Work","Notes","Messages","Access"];
+export function profile(ctx,c,view="Overview"){
+  const {data,escapeText:h,btn,invoiceList,paths}=ctx;
   const linked=list=>list.filter(r=>r.clientId===c.id);
   const bills=linked(data.invoices);
+  const balance=clientBalances(bills).get(c.id);
+  const late=balance?.late||[];
   const projects=linked(data.sites);
   const proposals=linked(data.proposals);
-  const old=data.rooms.filter(r=>!r.clientId&&r.email===c.email);
-  const actions='<div class="tools">'+btn("Edit profile","client-edit",c.id)+btn("Billing","billing-client",c.id)+btn("View expenses","expense-client",c.id)+
-    (c.email?btn("Email client","email-client",c.id):btn("Add login email","client-add-email",c.id))+
-    btn(c.username?"Manage username":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
-    (c.active?btn("Copy portal link","client-link",c.id):"")+
-    (c.email||c.username?btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):"")+
-    btn("Delete client","client-delete",c.id,"link danger")+'</div>';
+  const current=view==="Overdue"?"Billing":view==="Signed"?"Documents":view;
+  const tab=(id,label,selected)=>'<button data-action="profile-tab" data-id="'+h(id)+'" aria-pressed="'+(id===selected)+'">'+h(label)+
+    (id==="Messages"?'<span data-profile-chat="'+h(c.id)+'" class="unread-count" hidden></span>':"")+'</button>';
   const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2><div class="tools">'+controls+'</div></div>';
-  return '<section class="panel profile"><div class="split">'+identity(c,h,true)+access(c)+'</div>'+actions+'</section>'+
-    ctx.billingSummary(ctx,c.id,false)+
-    '<section class="panel client-work" aria-label="Services, purchases and responsibilities"></section>'+
-    '<section class="panel client-notes" aria-label="Client notes"></section>'+
-    '<section class="panel">'+head("Sites & tools",btn("+ Add site or tool","client-asset",c.id))+
-    (projects.map(s=>'<div class="row"><div><a class="out-link" target="_blank" rel="noopener noreferrer" href="'+h(s.url)+'"><span>'+h(s.label)+'</span>'+ctx.arrowOut+'</a><small>'+h(s.kind)+' · '+h(new URL(s.url).host)+'</small></div><div class="tools"><span class="tag '+(s.active?"paid":"")+'">'+(s.active?"Active":"Inactive")+'</span>'+
-    btn("Edit","asset-edit",s.id)+'</div></div>').join("")||'<p>No sites or tools yet.</p>')+'</section>'+
-    '<section class="panel">'+head("Invoices",btn("Link invoice","client-assign",c.id)+btn("+ New invoice","client-invoice",c.id,"primary"))+
-    (bills.length?invoiceList(bills):'<p>No invoices yet.</p>')+'</section>'+
-    '<section class="panel">'+head("Proposals",btn("+ New proposal","client-offer",c.id))+
-    (proposals.map(p=>'<div class="row"><strong>'+h(JSON.parse(p.snapshot).number)+'</strong><div class="tools">'+proposalBadges(p)+
-      btn("Open","proposal-open",p.id)+'</div></div>').join("")||'<p>No proposals yet.</p>')+'</section>'+
-    '<section class="panel">'+head("Signed contracts")+signedCards(ctx,c.id)+'</section>'+
-    '<section class="panel">'+head("Correspondence")+
-    (old.length?'<div class="tools">'+old.map(r=>btn("Earlier chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+
-    '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
+  const addInvoice=btn("+ New invoice","client-invoice",c.id,"primary");
+  const addProposal=btn("+ New proposal","client-offer",c.id);
+  const header='<section class="panel profile"><div class="split">'+identity(c,h,true)+
+    '<div class="profile-status">'+balanceBadge(ctx,c.id,balance)+access(c)+'</div></div></section>'+
+    '<div class="finance-tabs profile-tabs" role="group" aria-label="Client profile">'+profileTabs.map(id=>tab(id,id,current)).join("")+'</div>';
+  let body;
+  if(current==="Billing"){
+    const overdue=view==="Overdue";
+    const rows=overdue?[...late].sort((a,b)=>a.invoice.due.localeCompare(b.invoice.due)):bills;
+    const summary=ctx.billingSummary(ctx,c.id,false);
+    body=summary+'<section class="panel profile-pane">'+head("Invoices",(!summary?btn("Manage billing","billing-client",c.id):"")+
+      btn("View expenses","expense-client",c.id)+btn("Link invoice","client-assign",c.id)+addInvoice)+
+      '<div class="finance-tabs profile-filters">'+tab("Billing","All ("+bills.length+")",view)+tab("Overdue","Overdue ("+late.length+")",view)+'</div>'+
+      (rows.length?invoiceList(rows):'<p>'+(overdue?"No overdue invoices.":"No invoices yet.")+'</p>')+'</section>';
+  }else if(current==="Documents"){
+    body='<section class="panel profile-pane"><div class="split"><div class="finance-tabs profile-filters">'+
+      tab("Documents","Proposals & Contracts",view)+tab("Signed","Signed Documents",view)+'</div><div class="tools">'+
+      btn("Invoices","profile-tab","Billing")+addProposal+'</div></div>'+
+      (view==="Signed"?signedCards(ctx,c.id):proposalList(ctx,proposals,true))+'</section>';
+  }else if(current==="Sites & Tools"){
+    body='<section class="panel profile-pane">'+head("Sites & Tools",btn("+ Add site or tool","client-asset",c.id))+
+      (projects.length?ctx.sites(projects,true):'<p>No sites or tools yet.</p>')+'</section>';
+  }else if(current==="Work"){
+    body='<section class="panel client-work" aria-label="Services, purchases and responsibilities"></section>';
+  }else if(current==="Notes"){
+    body='<section class="panel client-notes" aria-label="Client notes"></section>';
+  }else if(current==="Messages"){
+    const old=data.rooms.filter(r=>c.email&&!r.clientId&&r.email===c.email);
+    body='<section class="panel">'+head("Correspondence",c.email?btn("Email client","email-client",c.id):"")+
+      (old.length?'<div class="tools">'+old.map(r=>btn("Earlier chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+
+      '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
+  }else if(current==="Access"){
+    body='<section class="panel profile-pane">'+head("Portal Access",btn("Edit profile","client-edit",c.id))+
+      '<div class="tools">'+(!c.email?btn("Add login email","client-add-email",c.id):"")+
+      btn(c.username?"Manage username":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
+      (c.active?btn("Copy portal link","client-link",c.id):"")+
+      (c.email||c.username?btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):"")+'</div>'+
+      '<div class="row">'+btn("Delete client","client-delete",c.id,"link danger")+'</div></section>';
+  }else{
+    const widget=(key,icon,title,detail)=>'<button class="panel profile-widget" data-action="profile-tab" data-id="'+h(key)+'">'+
+      '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[icon]+'"/></svg><strong>'+h(title)+'</strong><small>'+h(detail)+'</small></button>';
+    const active=linked(data.billPlans).filter(p=>p.state==="active").length;
+    body='<div class="split"><h2>At a Glance</h2><div class="tools">'+btn("Edit profile","client-edit",c.id)+
+      (c.email?btn("Email client","email-client",c.id):"")+addProposal+addInvoice+'</div></div><div class="profile-widgets">'+
+      widget("Billing","Billing","Billing",(balance?.unpaid||0)+" unpaid · "+active+" active schedule"+(active===1?"":"s"))+
+      widget("Documents","Documents","Documents",proposals.length+(proposals.length===1?" proposal":" proposals")+" · "+signedFor(data,c.id,false).length+" signed")+
+      widget("Sites & Tools","Sites","Sites & Tools",projects.filter(p=>p.active).length+" active · "+projects.length+" total")+
+      widget("Work","Products","Client Work","Services, purchases & responsibilities")+
+      widget("Notes","Planning","Client Notes","Private notes for your team")+
+      widget("Messages","Messages","Messages","View conversation & reply")+'</div>';
+  }
+  return header+body;
 }
 
 export function form(title,html,save){
@@ -146,7 +192,7 @@ async function saveClient(ctx,c,fields){
 }
 function clientForm(ctx,c,focus="name"){
   const h=ctx.escapeText;
-  const box=form(c?"Edit client profile":"New client",
+  const box=form(c?"Edit Client Profile":"New Client",
     pictureFields+'<label>Company or client name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
     '<label>Contact name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
     '<label>Google login email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
@@ -166,7 +212,7 @@ function clientForm(ctx,c,focus="name"){
 }
 function credentialForm(ctx,c){
   const h=ctx.escapeText;
-  const box=form(c.username?"Manage client login":"Set client login",
+  const box=form(c.username?"Manage Client Login":"Set Client Login",
     '<p>Set a login for '+h(c.name)+'. Share the credentials privately. Passwords cannot be viewed after saving.</p>'+
     '<label>Username<input name="username" required minlength="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+h(c.username)+'"></label>'+
     '<label>New password<input name="password" type="password" required minlength="12" maxlength="128" placeholder="At least 12 characters" autocomplete="new-password"></label>'+
@@ -191,7 +237,7 @@ function credentialForm(ctx,c){
 function assetForm(ctx,c,site){
   const {data,db,uid,escapeText:h}=ctx;
   const id=c?.id||site?.clientId;
-  const box=form(site?"Edit site or tool":"New site or tool",
+  const box=form(site?"Edit Site or Tool":"New Site or Tool",
     '<label>Client<select name="clientId"><option value="">Unassigned</option>'+data.clients.map(user=>'<option value="'+h(user.id)+'" '+(user.id===id?"selected":"")+'>'+h(user.name)+'</option>').join("")+'</select></label>'+
     '<label>Type<select name="kind"><option>Site</option><option '+(site?.kind==="Tool"?"selected":"")+'>Tool</option></select></label>'+
     '<label>Name<input name="label" maxlength="120" value="'+h(site?.label)+'" placeholder="Defaults to the domain"></label>'+
@@ -267,7 +313,7 @@ export async function clientAction(ctx,action,id){
   if(action==="client-picture"&&c)clientForm(ctx,c,"photo");
   if(action==="client-credentials")credentialForm(ctx,c);
   if(action==="client-toggle"&&confirm((c.active?"Disable":"Enable")+" portal access for "+c.name+"?")){
-    const controls=document.querySelectorAll(".profile button");
+    const controls=document.querySelectorAll(".profile button,.profile-pane button");
     controls.forEach(b=>b.disabled=true);
     try{await saveClient(ctx,c,{...c,active:!c.active});}
     finally{controls.forEach(b=>b.disabled=false);}
@@ -281,7 +327,7 @@ export async function clientAction(ctx,action,id){
   if(action==="client-assign"){
     const options=data.invoices.filter(i=>!i.clientId);
     if(!options.length)return toast("All existing invoices are already linked.");
-    form("Link invoice",'<label>Invoice<select name="invoice">'+options.map(x=>'<option value="'+h(x.id)+'">'+h(x.invoice.number+" · "+x.invoice.client+" · "+x.state)+'</option>').join("")+'</select></label>'+
+    form("Link Invoice",'<label>Invoice<select name="invoice">'+options.map(x=>'<option value="'+h(x.id)+'">'+h(x.invoice.number+" · "+x.invoice.client+" · "+x.state)+'</option>').join("")+'</select></label>'+
       '<p>When portal access is enabled, the client can see issued and paid invoices, including billing details and signatures.</p>',async values=>{
         const invoice=options.find(i=>i.id===values.invoice);
         if(!confirm("Link "+invoice.invoice.number+" to "+c.name+"?"))throw Error("Link cancelled.");

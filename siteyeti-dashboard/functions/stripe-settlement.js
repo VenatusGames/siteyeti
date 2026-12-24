@@ -1,5 +1,5 @@
 import {businessDate} from "./billing-core.js";
-import {paidItems,renewalPlans} from "./invoice-items.js";
+import {profileItemsForBill,renewalPlans} from "./invoice-items.js";
 import {invoiceTerms} from "./payment-policy.js";
 import {isDeepStrictEqual} from "node:util";
 import {outcome} from "./stripe-outcomes.js";
@@ -23,15 +23,10 @@ export function verifyBill(row,p,db){
 // Reuse the exact line allocation and renewal tax rounding used for external
 // payments. Initial purchases, schedules, ledger and receipt commit together.
 function activate(tx,db,id,row,day){
-  if(row.planId&&!row.first)return;
   const invoice=JSON.parse(row.snapshot);
   const writes=[];
-  paidItems(id,invoice,day).forEach((item,i)=>{
+  profileItemsForBill(id,row,invoice,day).forEach((item,i)=>{
     if(!item)return;
-    if(row.planId){
-      item.billing=row.cycle;
-      if(row.step>1)item.details=("Billed every "+row.step+(row.cycle==="weekly"?" weeks. ":" months. ")+item.details).slice(0,4000);
-    }
     writes.push([db.doc("clients/"+row.clientId+"/work/invoice_"+id+"_"+i),{...item,revision:1}]);
   });
   if(!row.planId){

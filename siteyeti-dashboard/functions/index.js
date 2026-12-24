@@ -43,7 +43,8 @@ export const notifySite = watch("sites");
 
 const daily={region:"us-central1",timeZone:"America/New_York",maxInstances:1,timeoutSeconds:540,retryCount:2};
 export const issueBills=onSchedule({...daily,schedule:"10 6 * * *"},()=>runBilling(db));
-export const remindBills=onSchedule({...daily,schedule:"0 10 * * *",secrets:[key]},()=>{
+export const remindBills=onSchedule({...daily,schedule:"0 10 * * *",secrets:[key],
+  serviceAccount:"siteyeti-billing@siteyeti-327f1.iam.gserviceaccount.com"},()=>{
   if(process.env.FUNCTIONS_EMULATOR==="true"||process.env.FIRESTORE_EMULATOR_HOST)return;
   return runReminders(db,(email,id)=>sendEmail(email,id,key.value()));
 });

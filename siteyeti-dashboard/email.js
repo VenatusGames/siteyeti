@@ -48,7 +48,7 @@ function confirmEmail(ctx,form,message){
   const h=ctx.escapeText;
   box.id="mailConfirm";
   box.setAttribute("aria-label","Review email");
-  box.innerHTML='<h2>Send this email?</h2><p>From <b>'+sender+'</b></p><p>To <b>'+h(message.to)+'</b></p><p>'+h(message.subject)+'</p>'+
+  box.innerHTML='<h2>Send This Email?</h2><p>From <b>'+sender+'</b></p><p>To <b>'+h(message.to)+'</b></p><p>'+h(message.subject)+'</p>'+
     '<p>Choose '+sender+' in the Google window. Granting permission sends this message immediately.</p>'+
     '<footer><button class="cancel">Cancel</button><button class="primary">Authorize &amp; send</button></footer>';
   box.onclose=()=>box.remove();
@@ -163,7 +163,7 @@ export function emailPage(ctx,content,actions){
         </fieldset>
         <p role="status" class="mail-status"></p>
       </form>
-      <section class="mail-preview"><h2>Live preview</h2><p></p><div class="mail-body"></div></section>
+      <section class="mail-preview"><h2>Live Preview</h2><p></p><div class="mail-body"></div></section>
     </div>`;
   const form=content.querySelector("#mailForm");
   const field=k=>form.elements.namedItem(k);

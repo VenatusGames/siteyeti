@@ -1,6 +1,8 @@
 import {connectFunctionsEmulator,getFunctions,httpsCallable} from "firebase/functions";
 import {onSnapshot,collection} from "firebase/firestore";
-import {checkoutAction,consentText,eligible,methods} from "./functions/payment-policy.js";
+import {checkoutAction,enrollmentText,eligible,methods} from "./functions/payment-policy.js";
+import {charge} from "./functions/billing-core.js";
+import {billGroups} from "./functions/group-billing.js";
 
 import {BILLING_PROJECT} from "./functions/stripe-release.js";
 
@@ -68,7 +70,7 @@ async function stripeFor(call,live){
   return window.Stripe(key);
 }
 
-export function checkout(ctx,row,setup=false){
+export function checkout(ctx,row,setup=false,others=[]){
   const {escapeText:h,price,payments:session}=ctx;
   const {clientId,id,revision}=row;
   if(!session||!setup&&!checkoutAction(session,row))return ctx.toast("Check Billing before trying again.");
@@ -76,15 +78,21 @@ export function checkout(ctx,row,setup=false){
   const entry=setup&&session.plans.get(id);
   const manage=entry&&["active","pending"].includes(entry.status);
   const resume=!setup&&["action","processing"].includes(row.settlement?.status);
-  const text=setup&&!manage?consentText(row,live):"";
+  const plans=[row,...others];
+  if(others.length&&(!setup||manage||plans.length>100||
+    plans.some(p=>p.currency!==row.currency||p.clientId!==clientId||!offerAutopay(session,p))))
+    return ctx.toast("Check the service list and try again.");
+  const text=setup&&!manage?enrollmentText(plans,live):"";
   const total=setup?"":price(row.amount,row.invoice.currency);
-  const name=setup?row.name:row.invoice.number;
+  const name=others.length?plans.length+" services · One payment method":setup?row.name:row.invoice.number;
+  const dates=others.length?billGroups(plans).map(group=>'<div class="autopay-date"><span>'+h(group[0].next)+'</span><strong>'+
+    h(price(group.reduce((n,p)=>n+charge(p),0),row.currency))+'</strong></div>').join(""):"";
   const dialog=document.createElement("dialog");
   dialog.className="product-dialog billing-dialog stripe-dialog";
-  dialog.innerHTML='<div class="split"><h2>'+h(manage?"Manage autopay":setup?"Set up autopay":"Pay invoice")+'</h2><span class="tag">'+(live?"Stripe":"Test only")+'</span></div>'+
-    '<div class="billing-hint"><strong>'+h(name)+'</strong> '+h(total)+'</div>'+
+  dialog.innerHTML='<div class="split"><h2>'+h(manage?"Manage Autopay":setup?"Set Up Autopay":"Pay Invoice")+'</h2><span class="tag">'+(live?"Stripe":"Test only")+'</span></div>'+
+    '<div class="billing-hint"><strong>'+h(name)+'</strong> '+h(total)+dates+'</div>'+
     (manage?'<p>'+h(entry.label||"Setup pending")+' · Turning off autopay stops future attempts. A payment already underway can still finish.</p>':
-      setup?'<label class="bill-check"><input type="checkbox">'+h(text)+'</label>':
+      setup?'<label class="bill-check"><input type="checkbox"><span>'+h(text)+'</span></label>':
       live?'<p>This is a real payment. Paying this invoice does not enable autopay.</p>':
       '<p>Only use Stripe test details. No real money moves. A manual payment does not enroll you in autopay.</p>')+
     '<div class="stripe-element"></div><p role="status" aria-live="polite"></p>'+
@@ -150,7 +158,23 @@ export function checkout(ctx,row,setup=false){
       result=await call({op:"refresh"});
       if(response.error||result.status==="action")return finish("Check Billing to finish authentication.");
     }
-    finish(({paid:live?"Payment received":"Test payment received",failed:"Payment failed. Review the invoice to retry.",refunded:"Payment refunded"})[result.status]||
+    if(live&&session.autopay&&result.status==="paid"&&!row.planId&&
+      row.invoice.items.some(i=>!i.free&&["monthly","quarterly","annual"].includes(i.billing))){
+      element?.destroy();element=null;
+      dialog.querySelector("h2").textContent="Payment Received";
+      dialog.querySelector(".stripe-element").replaceChildren();
+      dialog.querySelector(".tools button:not(.primary):not(.close)")?.remove();
+      dialog.querySelector(".close").textContent="Maybe later";
+      dialog.querySelector(".billing-hint + p").textContent="Set up one payment method for future renewals. Review your services and approve the schedule before autopay starts.";
+      message.textContent="";
+      return action("Set up autopay",()=>{
+        dialog.close();
+        const plans=ctx.data.billPlans.filter(p=>p.source===id&&p.clientId===clientId&&offerAutopay(session,p));
+        if(plans.length&&plans.length<=100)return checkout(ctx,plans[0],true,plans.slice(1));
+        ctx.openBilling(row.invoice.currency);
+      });
+    }
+    finish(({paid:live?"Payment Received":"Test payment received",failed:"Payment failed. Review the invoice to retry.",refunded:"Payment refunded"})[result.status]||
       "Payment submitted. Billing will update after verification.");
   }
   async function submit(){
@@ -181,7 +205,8 @@ export function checkout(ctx,row,setup=false){
     if(setup){
       if(!box.checked)return;
       box.disabled=true;
-      const response=await call({op:"enroll",revision,accept:true,text});
+      const response=await call({op:"enroll",revision,accept:true,text,
+        ...(others.length?{additional:others.map(p=>({id:p.id,revision:p.revision}))}:{})});
       options={clientSecret:response.clientSecret};
     }else{
       options=paymentElementOptions(row.invoice.currency,row.amount);

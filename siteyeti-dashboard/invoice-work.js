@@ -1,5 +1,5 @@
 import {doc,serverTimestamp} from "firebase/firestore";
-import {renewalPlans,paidItems} from "./functions/invoice-items.js";
+import {renewalPlans,profileItemsForBill} from "./functions/invoice-items.js";
 export {renewalPlans,paidItems,paidLineAmounts} from "./functions/invoice-items.js";
 
 // The signed snapshot and the rows derived from it are committed together.
@@ -8,7 +8,7 @@ export async function syncInvoiceItems(tx,{db,id,uid,today,start},previous,chang
   const paid=previous?.state==="paid";
   const adding=changes?.state==="paid"||(!previous?.clientId&&paid&&changes?.clientId);
   const removing=paid&&(!changes||changes.state==="open");
-  if(!adding&&!removing||previous?.planId&&!previous.first)return;
+  if(!adding&&!removing)return;
   const clientId=changes?.clientId||previous.clientId;
   if(!clientId)return;
   const client=doc(db,"clients",clientId);
@@ -34,13 +34,9 @@ export async function syncInvoiceItems(tx,{db,id,uid,today,start},previous,chang
     return;
   }
   plans.forEach(({id,plan})=>tx.set(doc(db,"billPlans",id),{...plan,by:uid,updated:serverTimestamp()}));
-  const items=paidItems(id,invoice,started);
+  const items=profileItemsForBill(id,previous,invoice,started);
   items.forEach((item,i)=>{
     if(!item)return;
-    if(previous.planId){
-      item.billing=previous.cycle;
-      if(previous.step>1)item.details=("Billed every "+previous.step+(previous.cycle==="weekly"?" weeks. ":" months. ")+item.details).slice(0,4000);
-    }
     if(saved[i].exists())throw Error("A client item is already linked to this invoice line. Refresh the profile before paying.");
     tx.set(refs[i],{...item,by:uid,revision:1,updated:serverTimestamp()});
   });

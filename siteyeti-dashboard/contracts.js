@@ -13,7 +13,13 @@ All payments to VGDev LLC are final and non-refundable under any circumstances u
 The initial invoice is due within 14 days of issue unless the approved proposal says otherwise. Work may be scheduled after payment. Recurring services renew at the approved price and interval until cancelled by written notice before the next renewal. Cancellation stops future renewals. This agreement does not authorize automatic withdrawals. Applicable taxes and third-party costs require disclosure and approval. The client should promptly identify disputed charges and pay undisputed amounts when due.
 
 4. Suspension and termination
-Either party, including VGDev LLC, may end the engagement for convenience on 14 days’ written notice, or for material breach left uncured for 10 days after written notice. VGDev LLC may suspend work for overdue undisputed payments after notice, or immediately to address unlawful use or an urgent security risk. On termination, the client owes any remaining balance for work performed through the end date and approved noncancelable costs after crediting payments already made. The non-refundable payment policy in Section 3 applies regardless of which party ends the engagement. VGDev LLC will provide paid deliverables and return client-owned materials. The parties will coordinate a reasonable handoff before ending hosting.
+If any undisputed amount remains unpaid after its due date, VGDev LLC may, by written notice under Section 9, immediately suspend or terminate any or all services under this agreement, including by taking a hosted website offline or disabling access to hosted tools. VGDev LLC need not suspend service before terminating it. Any notice or opportunity to cure required by applicable law still applies.
+
+Suspension does not cancel a service or pause its billing cycle. During suspension for nonpayment, VGDev LLC may continue to invoice the client for monthly and other recurring fees at the rates and intervals in the approved proposal. The client remains responsible for those fees and may cancel under Section 3. No new recurring fees accrue for a service after its cancellation or termination takes effect.
+
+Either party may end the engagement for convenience on 14 days’ written notice or for any other material breach that remains uncured 10 days after written notice. Those notice periods do not apply to overdue payments. VGDev LLC may also suspend services immediately to address unlawful use or an urgent security risk.
+
+On termination, the client remains liable for all unpaid fees accrued through the effective date, including fees for work performed and recurring fees billed during suspension. The client also owes any approved noncancelable costs. VGDev LLC will credit all payments already made. The non-refundable payment policy in Section 3 applies regardless of which party ends the engagement. VGDev LLC will provide paid deliverables and return client-owned materials. The parties will coordinate a reasonable hosting handoff. VGDev LLC need not keep a suspended or terminated service online during the handoff.
 
 5. Ownership and third parties
 The client retains its content and grants VGDev LLC permission to use it for this project. The client confirms it has the necessary rights. After full payment, VGDev LLC assigns its copyright in final custom deliverables created specifically for the client, excluding pre-existing tools, reusable code, methods and third-party materials. VGDev LLC grants the client a perpetual, nonexclusive license to use and maintain included VGDev LLC tools as part of those deliverables. Third-party services and assets remain subject to their providers’ terms.
@@ -57,7 +63,7 @@ export function contractLibrary({data,btn,escapeText:h}){
       '<div class="invoice-actions">'+btn("Preview","contract-preview",t.id,"primary")+btn("Edit","contract-edit",t.id)+
       btn("Duplicate","contract-copy",t.id)+'</div></article>';
   }).join("");
-  return '<section class="offer-group contract-library"><h2>Contract templates</h2><div class="offer-grid">'+cards+'</div></section>';
+  return '<section class="offer-group contract-library"><h2>Contract Templates</h2><div class="offer-grid">'+cards+'</div></section>';
 }
 export function templateSheet(h,template,offer){
   return agreementSheet(h,{title:template.title.trim()||"Untitled agreement",body:template.body.trim()||"Your contract terms will appear here."},{
@@ -92,7 +98,7 @@ export function editTemplate(ctx,action,id){
   const dialog=document.createElement("dialog");
   dialog.className="contract-dialog template-editor";
   dialog.setAttribute("aria-labelledby","template-heading");
-  dialog.innerHTML='<form>'+documentBanner("Template","VGDev LLC",ctx.escapeText)+'<h2 id="template-heading">'+(editing?"Edit template":"New template")+'</h2>'+
+  dialog.innerHTML='<form>'+documentBanner("Template","VGDev LLC",ctx.escapeText)+'<h2 id="template-heading">'+(editing?"Edit Template":"New Template")+'</h2>'+
     '<label>Contract title<input name="title" required maxlength="120" placeholder="Maintenance agreement"></label>'+
     '<label>Contract terms<textarea name="body" required maxlength="30000" placeholder="Enter the terms for this agreement"></textarea></label>'+
     '<small>Start each section with a numbered heading, then put its text on the next line. Leave a blank line between sections.</small>'+

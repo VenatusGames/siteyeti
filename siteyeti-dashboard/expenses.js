@@ -77,7 +77,7 @@ export function expensePage(ctx,container,filters){
     const months=[...keys].sort().reverse().map(key=>option(key,
       new Date(key+"-01T12:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"}),historyMonth,h)).join("");
     const entries=paid.filter(x=>x.date.startsWith(historyMonth));
-    return '<section class="panel" id="expense-history"><div class="split"><h2>Payment history</h2>'+
+    return '<section class="panel" id="expense-history"><div class="split"><h2>Payment History</h2>'+
       '<select id="expense-history-month" aria-label="Payment history month"><option value="">All months</option>'+months+'</select></div>'+
       '<small role="status">'+entries.length+(entries.length===1?" payment":" payments")+" · "+price(sum(entries))+'</small>'+
       (entries.map(row).join("")||'<p>'+(historyMonth?"No payments for this month.":"No payments recorded yet.")+'</p>')+'</section>';
@@ -90,15 +90,15 @@ export function expensePage(ctx,container,filters){
     find("#expense-reset").disabled=!filtered&&!historyMonth;
     find("#expense-history-link").hidden=!rows.length;
     find("#expense-results").innerHTML='<div class="stats">'+
-      metric("Spent this month",price(thisMonth),"Payments recorded")+
-      metric("Total spent",price(spent),"All recorded payments")+
-      metric("Monthly estimate",price(Math.round(annual/12)),recurring+" recurring cost"+(recurring===1?"":"s"))+
-      metric("Annual estimate",price(annual),"Recurring costs only")+'</div>'+
+      metric("Spent This Month",price(thisMonth),"Payments recorded")+
+      metric("Total Spent",price(spent),"All recorded payments")+
+      metric("Monthly Estimate",price(Math.round(annual/12)),recurring+" recurring cost"+(recurring===1?"":"s"))+
+      metric("Annual Estimate",price(annual),"Recurring costs only")+'</div>'+
       (rows.length?
-        '<section class="panel"><div class="split"><h2>Scheduled expenses</h2><strong class="'+(dueNow?"danger":"")+'">'+price(dueNow)+' due now</strong></div>'+
+        '<section class="panel"><div class="split"><h2>Scheduled Expenses</h2><strong class="'+(dueNow?"danger":"")+'">'+price(dueNow)+' due now</strong></div>'+
         (due.map(row).join("")||'<p>No scheduled payments.</p>')+'</section>'+
         history(paid):
-        '<section class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>'+(filtered?"No matching expenses":"No expenses in "+money+" yet")+'</h2><p>'+
+        '<section class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>'+(filtered?"No Matching Expenses":"No Expenses in "+money+" Yet")+'</h2><p>'+
         (filtered?"Try another search or clear the filters.":"Add a domain, subscription or one-time cost to get started.")+'</p></section>');
     const month=find("#expense-history-month");
     if(month)month.onchange=()=>{
@@ -148,7 +148,7 @@ function removeExpense(ctx,entry){
   const client=entry.clientId?data.clients.find(c=>c.id===entry.clientId)?.name||"Deleted client":"siteYeti overhead";
   const amount=price(entry.cents,entry.currency);
   const next=entry.paid?"":nextCharge(entry);
-  const title=entry.paid?"Remove payment entry?":next?"Remove recurring expense?":"Remove scheduled expense?";
+  const title=entry.paid?"Remove Payment Entry?":next?"Remove Recurring Expense?":"Remove Scheduled Expense?";
   const details='<div class="expense-confirm"><div class="split"><strong>'+h(entry.name)+'</strong><strong>'+amount+' '+h(entry.currency)+'</strong></div>'+
     '<small>'+h([client,entry.vendor,intervals[entry.billing]].filter(Boolean).join(" · "))+'</small>'+
     '<div>'+(entry.paid?"Paid ":"Due ")+dateLabel(entry.date)+'</div></div>';
@@ -186,7 +186,7 @@ export async function expenseAction(ctx,action,id){
   const date=paying?today():old?.date||today();
   const amount='<label>Amount per payment ('+currency+')<input type="number" inputmode="decimal" name="amount" required min="0.01" max="99999999.99" step="0.01" value="'+(old?(old.cents/100).toFixed(2):"")+'"></label>';
   const dateField='<label><span class="date-label">Payment date</span><input type="date" required name="date" min="1900-01-01" max="9999-12-31" value="'+h(date)+'"></label>';
-  const title=paying?"Record payment":old?old.paid?"Edit payment":"Edit scheduled expense":"Add expense";
+  const title=paying?"Record Payment":old?old.paid?"Edit Payment":"Edit Scheduled Expense":"Add Expense";
   const fields=paying?'<p>'+h(old.name)+' · '+price(old.cents,currency)+' due '+dateLabel(old.date)+'</p><div class="expense-fields">'+amount+dateField+'</div>'+
     (reassign?'<p>The original client was deleted. This payment keeps its original assignment.</p><label>Assign future renewals to<select name="renewalOwner">'+owners+'</select></label>':""):
     '<label>Expense name<input required maxlength="160" name="name" placeholder="example.com renewal" value="'+h(old?.name)+'"></label>'+

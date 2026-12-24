@@ -48,10 +48,10 @@ function reviewRefresh(ctx,p,offer){
   dialog.className="contract-dialog template-view refresh-dialog";
   dialog.setAttribute("aria-label","Update contract");
   dialog.innerHTML='<div class="signed-actions"><button autofocus>Cancel</button><button class="primary">Use latest template</button></div>'+
-    '<div class="refresh-details"><h2>Update contract</h2><p>This replaces any custom terms on this proposal. Pricing stays the same.'+
+    '<div class="refresh-details"><h2>Update Contract</h2><p>This replaces any custom terms on this proposal. Pricing stays the same.'+
     (p.state==="sent"?" The existing client link stays active.":"")+'</p>'+
-    (p.contract?'<details><summary>Current terms</summary><h3>'+ctx.escapeText(p.contract.title)+'</h3><p class="description">'+ctx.escapeText(p.contract.body)+'</p></details>':"")+
-    '<p class="danger" role="alert"></p><h3>Latest template</h3></div>'+templateSheet(ctx.escapeText,next,offer);
+    (p.contract?'<details><summary>Current Terms</summary><h3>'+ctx.escapeText(p.contract.title)+'</h3><p class="description">'+ctx.escapeText(p.contract.body)+'</p></details>':"")+
+    '<p class="danger" role="alert"></p><h3>Latest Template</h3></div>'+templateSheet(ctx.escapeText,next,offer);
   const cancel=dialog.querySelector("button"),apply=dialog.querySelector(".primary");
   cancel.onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(cancel.disabled)e.preventDefault();};
@@ -194,7 +194,7 @@ function preview(ctx,p,offer,lines,chosen){
       ${shareable?'<details><summary>Private review link for '+h(recipient.email||recipient.username)+'</summary><input class="review-url" aria-label="Private review link" readonly value="'+h(shareUrl(p.id))+'"></details>':""}
       ${p.state==="sent"&&!recipient?'<p>Client access is disabled.</p>':""}
       ${p.state==="draft"&&!ownDraft?'<p>Only the creator can sign and share this draft. Use Reuse to create your own copy.</p>':""}
-      ${ownDraft?'<p>'+(saved?"Your saved signature will be added when you share.":"Save a proposal signature in My account before sharing.")+'</p>':""}
+      ${ownDraft?'<p>'+(saved?"Your saved signature will be added when you share.":"Save a proposal signature in My Account before sharing.")+'</p>':""}
       ${issue?'<p class="danger" role="status">'+h(issue)+'</p>':""}
     </div>`;
   return `<div class="proposal-preview">${tools}
@@ -204,12 +204,12 @@ function preview(ctx,p,offer,lines,chosen){
         <div class="sheet-parties">
           ${party("Prepared for",offer.client||"—",offer.email,offer.billing)}
           ${party("Prepared by",offer.sender,offer.contact,offer.address)}
-          <div><h3>Issue date</h3><strong>${h(issued)}</strong><p>${h(offer.currency)}</p></div>
+          <div><h3>Issue Date</h3><strong>${h(issued)}</strong><p>${h(offer.currency)}</p></div>
         </div>
-        <div class="sheet-labels"><h3>Scope of work</h3><h3>Amount</h3></div>
+        <div class="sheet-labels"><h3>Scope of Work</h3><h3>Amount</h3></div>
         ${lines}
         <div class="sheet-summary">
-          <div class="sheet-terms">${offer.notes?"<h3>Notes &amp; terms</h3><p>"+h(offer.notes)+"</p>":""}</div>
+          <div class="sheet-terms">${offer.notes?"<h3>Notes &amp; Terms</h3><p>"+h(offer.notes)+"</p>":""}</div>
           ${totals}
         </div>
         ${creatorRecord(p,h)}${signatureRecord(p,h)}
@@ -234,7 +234,7 @@ export function proposalPage(ctx,p){
     if(choosing&&!item.required)action='<div class="decision" role="group" aria-label="'+h(item.name)+'"><button data-slot="'+index+'" data-choice="A" aria-pressed="false">Approve</button><button data-slot="'+index+'" data-choice="D" aria-pressed="false">Decline</button></div>';
     else if(final(p)||p.state==="declined")action='<span class="tag '+(included?"paid":"bad")+'">'+(included?p.clientSignature?"Approved":"Selected":"Declined")+'</span>';
     else if(review&&item.required)action='<small>Included</small>';
-    return '<div class="row service"><div class="service-copy"><h3>'+h(item.name||"Untitled item")+' <span class="tag '+(item.required?"open":"")+'">'+(item.required?"Required":"Optional")+'</span></h3>'+
+    return '<div class="row service"><div class="service-copy"><h3>'+h(item.name||"Untitled Item")+' <span class="tag '+(item.required?"open":"")+'">'+(item.required?"Required":"Optional")+'</span></h3>'+
       '<p class="description">'+h(item.description)+'</p><small>'+frequencyLabel(item.billing)+' · Qty '+h(item.qty)+(item.free?" · No charge":" × "+money(Math.round(Number(item.rate)*100)))+
       (line.saved?" · "+h(item.discount.label||"Discount")+" −"+money(line.saved):"")+'</small></div>'+
       '<div class="service-price"><strong>'+linePriceMarkup(money,line,item.free)+'</strong>'+action+'</div></div>';
@@ -348,9 +348,9 @@ export function watchProposal(ctx,openContract=false){
   let clientId,reviewedRevision;
   const unavailable=()=>{
     if(!clientId)return blocked();
-    content.innerHTML='<section class="panel"><h2>Proposal no longer available</h2><a href="#client/'+encodeURIComponent(clientId)+'">Back to Client Portal</a></section>';
+    content.innerHTML='<section class="panel"><h2>Proposal No Longer Available</h2><a href="#client/'+encodeURIComponent(clientId)+'">Back to Client Portal</a></section>';
   };
-  document.querySelector("#title").textContent="Your proposal";
+  document.querySelector("#title").textContent="Your Proposal";
   return onSnapshot(ref,snap=>{
     if(snap.metadata.hasPendingWrites)return;
     const p=snap.data();
@@ -359,7 +359,7 @@ export function watchProposal(ctx,openContract=false){
       toast("Contract updated. Review the new terms and confirm your choices again.");
     reviewedRevision=p.revision;
     clientId=p.clientId;
-    document.querySelector("#title").textContent=p.contract?"Proposal & contract":"Your proposal";
+    document.querySelector("#title").textContent=p.contract?"Proposal & Contract":"Your Proposal";
     const back=p.studioContractSignature?"signed-documents":"proposals";
     content.innerHTML=proposalPage(ctx,{...p,id:review})+
       '<a class="out-link" href="#client/'+encodeURIComponent(p.clientId)+'/documents/'+back+'">Back to Client Portal</a>';

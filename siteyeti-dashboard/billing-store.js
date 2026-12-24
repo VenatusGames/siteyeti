@@ -1,5 +1,6 @@
-import {collection,doc,runTransaction,serverTimestamp,getDocFromServer} from "firebase/firestore";
-import {advance,businessDate,due,scheduledBill,invoiceKey,charge,paymentState,payable} from "./functions/billing-core.js";
+import {collection,doc,runTransaction,serverTimestamp,getDocFromServer,getDocsFromServer,query,where} from "firebase/firestore";
+import {advance,businessDate,due,invoiceKey,charge,paymentState,payable} from "./functions/billing-core.js";
+import {buildIssue,sameBill} from "./functions/group-billing.js";
 
 export function audit(tx,ctx,target,action,clientId,currency,amount,reference="",fee=0){
   tx.set(doc(collection(ctx.db,"billingLog")),{target,action,clientId:clientId||"",currency,amount,reference,fee,updated:serverTimestamp(),by:ctx.uid});
@@ -25,24 +26,31 @@ export async function writePlan(ctx,existing,action,values={}){
 
 export async function issuePlan(ctx,plan,today=businessDate()){
   const {db,uid}=ctx;
-  const ref=doc(db,"billPlans",plan.id);
+  // The web SDK cannot query in a transaction. Discover candidates from
+  // the server, then re-read every member before advancing any schedule.
+  const members=plan.cycle==="once"?[plan]:(await getDocsFromServer(query(collection(db,"billPlans"),where("clientId","==",plan.clientId))))
+    .docs.map(d=>({...d.data(),id:d.id})).filter(q=>sameBill(plan,q));
+  const key=invoiceKey([...members].sort((a,b)=>a.id<b.id?-1:1)[0]||plan);
   return runTransaction(db,async tx=>{
-    const p=(await tx.get(ref)).data();
-    if(!p||p.revision!==plan.revision||!due(p,today))return false;
+    const current=await Promise.all(members.map(q=>tx.get(doc(db,"billPlans",q.id))));
+    const plans=current.map(s=>({...s.data(),id:s.id}));
+    const p=plans.find(q=>q.id===plan.id);
+    if(!p||p.revision!==plan.revision||!due(p,today)||plans.some(q=>!sameBill(p,q)))return false;
     const profile=(await tx.get(doc(db,"clients",p.clientId))).data();
     if(!profile)return false;
-    const key=invoiceKey(plan),invoice=doc(db,"invoices",key);
-    if((await tx.get(invoice)).exists())return false;
+    const issue=buildIssue(plans,profile,today);
+    const existing=await Promise.all(plans.map(q=>tx.get(doc(db,"invoices",invoiceKey(q)))));
+    if(existing.some(s=>s.exists()))return false;
     const stamp={by:uid,updated:serverTimestamp()};
-    tx.set(invoice,{...scheduledBill({...p,id:ref.id},profile,today),...stamp});
-    tx.update(ref,{...advance(p,true),...stamp});
-    audit(tx,ctx,key,"issued",p.clientId,p.currency,charge(p),p.name+" · "+p.next);
+    tx.set(doc(db,"invoices",issue.id),{...issue.row,...stamp});
+    for(const u of issue.updates)tx.update(doc(db,"billPlans",u.id),{...u.changes,...stamp});
+    audit(tx,ctx,issue.id,"issued",p.clientId,p.currency,issue.amount,issue.reference);
     return true;
   }).catch(async error=>{
     // A competing commit can advance the period before rules evaluate the stale write.
     if(error.code==="permission-denied"){
-      const other=await getDocFromServer(doc(db,"invoices",invoiceKey(plan)));
-      if(other.data()?.planId===plan.id&&other.data()?.period===plan.next)return false;
+      const other=await getDocFromServer(doc(db,"invoices",key));
+      if(other.data()?.clientId===plan.clientId&&other.data()?.period===plan.next)return false;
     }
     throw error;
   });

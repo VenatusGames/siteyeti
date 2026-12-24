@@ -43,7 +43,7 @@ h1{font:600 51px/1.08 var(--round);letter-spacing:-1.6px;color:var(--navy)}
 .content{padding:18px 5.3% 42px}
 .details{display:grid;grid-template-columns:1fr 1.18fr 220px;gap:5%;margin-bottom:30px}
 .details>div{min-width:0}
-h2,.headings{font-size:12px;font-weight:700;line-height:1.5;color:#46657d;text-transform:uppercase;letter-spacing:1.05px}
+h2,.headings{font-size:12px;font-weight:700;line-height:1.5;color:#46657d;letter-spacing:1.05px}
 h2{margin-bottom:9px}
 .details textarea,.row textarea,.notes textarea{margin-left:-5px;padding:2px 5px;color:var(--muted);line-height:1.45;font-size:14px}
 textarea.name{font-size:16px;color:var(--navy);font-weight:600}
@@ -104,6 +104,9 @@ input[type=number]{appearance:textfield}
 .item-flags{gap:12px;margin:5px 12px 0 0}
 .item-flags input.free{width:16px;height:16px;margin:0;accent-color:var(--blue)}
 .item-flags select{border:1px solid var(--line);padding:4px;color:var(--ink)}
+.template .details{grid-template-columns:1fr}
+#templateInfo{border-bottom:1px solid var(--line);margin-bottom:14px}
+#templateInfo input{flex:1 1 220px}
 #contractPicker{margin:0 0 20px;padding:16px 20px;background:white;border:1px solid var(--line);border-radius:14px}
 #contractPicker label{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600}
 .contract-options{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}

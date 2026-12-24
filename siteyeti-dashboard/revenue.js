@@ -52,7 +52,7 @@ export function revenueReport(data,money,today,range){
     if(status==="disputed")disputed+=x.stripeDisputed??x.amount;
     const date=x.paidAt.toDate(),key=monthKey(date);
     if(key+"-"+String(date.getDate()).padStart(2,"0")>today)continue;
-    const tax=x.taxCents??amounts(x.invoice).tax;
+    const tax=x.planId&&Array.isArray(x.invoice.schedules)?x.invoice.schedules.reduce((n,s)=>n+s.tax,0):x.taxCents??amounts(x.invoice).tax;
     const refund=x.stripeRefunded??(status==="refunded"?x.amount:0);
     const adjustments=x.stripeAdjustments??(refund?[{kind:"refund",amount:refund}]:[]);
     // Apply the existing proportional tax split cumulatively to avoid
@@ -124,7 +124,7 @@ function monthlyChart({price,escapeText:h},report,view){
   }).join("");
   const compact=n=>(n/100).toLocaleString("en-US",{notation:"compact",maximumFractionDigits:1});
   const toggle=(key,name)=>'<button data-action="report-chart" data-id="'+key+'" aria-pressed="'+(key===view.chart)+'">'+name+'</button>';
-  return '<section class="panel month-report"><div class="split"><h2>Monthly trends</h2><div class="finance-tabs chart-tabs">'+toggle("compare","Compare")+toggle("net","Profit / loss")+'</div></div>'+
+  return '<section class="panel month-report"><div class="split"><h2>Monthly Trends</h2><div class="finance-tabs chart-tabs">'+toggle("compare","Compare")+toggle("net","Profit / loss")+'</div></div>'+
     '<div class="tools chart-key">'+(net?'<span class="income-key gain-key">Profit</span><span class="spend-key loss-key">Loss</span>':
       '<span class="income-key">Revenue</span><span class="spend-key">Expenses</span>')+
       (view.range==="all"?'<small>Last 12 months</small>':"")+'</div>'+
@@ -161,20 +161,20 @@ function categoriesChart({price,escapeText:h},report){
     return colors[i]+" "+start+"% "+stop+"%";
   });
   const ring='<div class="cost-ring" aria-hidden="true" style="background:'+(slices.length?'conic-gradient('+slices.join(",")+')':'var(--line)')+'"><div><small>Expenses</small><strong>'+price(report.cost)+'</strong></div></div>';
-  return '<section class="panel category-report"><h2>Spending by category</h2>'+ring+
+  return '<section class="panel category-report"><h2>Spending by Category</h2>'+ring+
     (report.categories.map(([name,cents],i)=>'<div class="cost-key"><i style="background:'+colors[i]+'"></i><span>'+h(name)+'</span><small>'+percentage(cents/report.cost)+'</small><b>'+price(cents)+'</b></div>').join("")||
       '<p>No recorded expenses in this period.</p>')+'</section>';
 }
 
 function financialMetrics({price,metric,expenseError},report,overview){
   const {revenue,cost,net,payments,expenseCount,invoices}=report;
-  const result=overview?"Net revenue · All time":net<0?"Net loss":net>0?"Net profit":"Net result";
+  const result=overview?"Net Revenue · All Time":net<0?"Net Loss":net>0?"Net Profit":"Net Result";
   const netCard=expenseError?metric(result,"—","Expenses unavailable"):netMetric(net,price,result);
   const spending=expenseError?metric("Expenses","—","Reload to retry"):
     metric("Expenses",price(cost),expenseCount+" recorded payment"+(expenseCount===1?"":"s"));
   const last=overview?metric("Outstanding",price(invoices.outstanding),
     invoices.open+" open · "+price(invoices.pastDue)+" overdue"):
-    metric("Net margin",revenue&&!expenseError?percentage(net/revenue):"—",expenseError?"Expenses unavailable":revenue?"Net as a share of revenue":"No paid revenue");
+    metric("Net Margin",revenue&&!expenseError?percentage(net/revenue):"—",expenseError?"Expenses unavailable":revenue?"Net as a share of revenue":"No paid revenue");
   return '<div class="stats profit-stats">'+netCard+
     metric("Revenue",price(revenue),payments.length+" paid invoice"+(payments.length===1?"":"s")+" · Excl. tax")+
     spending+last+'</div>';
@@ -189,7 +189,7 @@ function invoiceAnalytics({price},report,view){
   const billed=i.paid+i.outstanding;
   const row=(label,value)=>'<div class="row">'+label+'<strong>'+value+'</strong></div>';
   const period=ranges.find(([id])=>id===view.range)[1];
-  return '<div class="invoice-analytics"><section class="panel"><div class="split"><h2>Billing analytics</h2><small>'+period+'</small></div>'+
+  return '<div class="invoice-analytics"><section class="panel"><div class="split"><h2>Billing Analytics</h2><small>'+period+'</small></div>'+
     row("Gross receipts incl. tax",price(collected))+
     row("Average payment",payments.length?price(collected/payments.length):"—")+
     row("Tax collected",price(report.taxCollected))+
@@ -198,7 +198,7 @@ function invoiceAnalytics({price},report,view){
     row("Bank returns and lost disputes",price(report.reversals))+
     row("Net receipts incl. tax",price(collected-report.refunds-report.reversals))+
     row("Paid invoices",payments.length)+'</section>'+
-    '<section class="panel"><div class="split"><h2>Invoice status</h2><small>All time</small></div>'+
+    '<section class="panel"><div class="split"><h2>Invoice Status</h2><small>All time</small></div>'+
     row("Paid share of billed amount",billed?percentage(i.paid/billed):"—")+
     row("Outstanding ("+i.open+")",price(i.outstanding))+
     row("Past due ("+i.overdue+")",price(i.pastDue))+
@@ -212,12 +212,12 @@ export function revenuePage(ctx,report,view){
   return financialMetrics(ctx,report,false)+
     (expenseError?"":'<div class="report-grid">'+monthlyChart(ctx,report,view)+categoriesChart(ctx,report)+'</div>')+
     invoiceAnalytics(ctx,report,view)+
-    (expenseError?"":'<section class="panel client-report"><h2>Net by client</h2>'+
+    (expenseError?"":'<section class="panel client-report"><h2>Net by Client</h2>'+
     (clients.length?'<div class="client-numbers column-labels"><span>Client</span><span>Revenue</span><span>Expenses</span><span>Net</span></div>'+
       clients.map(row=>'<div class="client-numbers">'+(row.id==="unlinked"?'<strong>'+h(row.name)+'</strong>':btn(row.name,"expense-client",row.id,"link"))+
       '<span>'+price(row.revenue)+'</span><span>'+price(row.cost)+'</span><strong class="'+tone(row.net)+'">'+price(row.net)+'</strong></div>').join("")+
       '<small>Shared overhead appears separately. Select a client to see their expenses.</small>':"<p>No payments in this period.</p>")+'</section>')+
-    '<section class="panel"><h2>Invoice payments</h2>'+
+    '<section class="panel"><h2>Invoice Payments</h2>'+
     (payments.map(x=>'<div class="row"><div>'+h(x.invoice.client)+' · '+h(x.invoice.number)+'<small>'+when(x.paidAt)+'</small></div><strong>'+price(x.amount)+'</strong></div>').join("")||
       '<p>No invoice payments in this period.</p>')+'</section>';
 }

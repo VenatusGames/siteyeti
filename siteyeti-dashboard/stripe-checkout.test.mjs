@@ -61,6 +61,8 @@ test("the portal highlights a single service or links to a choice without enroll
   assert.match(summary(),/Set up autopay\/portal-autopay\/one/);
   data.billPlans.push({...first,name:"Maintenance",id:"two"});
   assert.match(summary(),/Choose services\/portal-methods\/USD/);
+  assert.match(summary(),/Set up autopay\/portal-autopay-all\/USD/);
+  assert.match(summary(),/Upcoming Bills.*>1</);
   assert.equal(payments.plans.size,0);
   payments.plans.set("one",{status:"active"});
   assert.match(summary(),/Set up autopay\/portal-autopay\/two/);

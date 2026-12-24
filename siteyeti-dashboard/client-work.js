@@ -79,7 +79,7 @@ function importProducts(ctx,items){
   const products=data.products;
   const previous=new Map(items.filter(s=>s.productId).map(s=>[s.productId,itemStatus(s)]));
   const chosen=new Set();
-  const box=form("Import products",
+  const box=form("Import Products",
     '<p>For <strong>'+h(client.name)+'</strong>, recurring items go to Services and one-time items go to Purchases. No invoices or charges will be created.</p>'+
     '<input class="product-search" type="search" placeholder="Search products…" aria-label="Search products">'+
     '<div class="product-list"></div>',async()=>{
@@ -136,7 +136,7 @@ function editWork(ctx,old,kind,items){
       <label>Owner (optional)<input name="owner" maxlength="120" value="${h(item.owner)}" placeholder="Team member"></label>
       <label>Due date (optional)<input type="date" name="due" min="1900-01-01" max="9999-12-31" value="${h(item.due)}"></label>
     </div>`;
-  const box=form((old?"Edit ":"Add ")+noun,
+  const box=form((old?"Edit ":"Add ")+noun[0].toUpperCase()+noun.slice(1),
     '<p>'+h(client.name)+' · Admins only</p>'+
     '<label>'+(priced?"Item name":"Responsibility")+'<input name="name" required maxlength="160" value="'+h(item.name)+'" placeholder="'+(priced?(isPurchase(item)?"Logo design":"Managed hosting"):"Review monthly backups")+'"></label>'+
     extra+'<label>Details (optional)<textarea rows="3" name="details" maxlength="4000">'+h(item.details)+'</textarea></label>'+
@@ -170,7 +170,7 @@ function editWork(ctx,old,kind,items){
         box.querySelector(".work-destination").textContent="Quantity, price and frequency come from the paid invoice.";
         return;
       }
-      box.querySelector("h2").textContent=(old?"Edit ":"Add ")+(once?"purchase":"service");
+      box.querySelector("h2").textContent=(old?"Edit ":"Add ")+(once?"Purchase":"Service");
       box.querySelector(".work-date").textContent=once?"Purchase date":"Start date";
       box.querySelector(".work-destination").textContent="Saves to "+(once?"Purchases":"Services")+". No invoice or payment will be created.";
     };
@@ -236,7 +236,7 @@ export function mountClientWork(context,client,panel){
     panel.innerHTML='<div class="split">'+tabs+'<div class="tools">'+button("import","Import products")+add+'</div></div>'+
       (summary?'<div class="work-totals" aria-label="'+(purchases?"Purchase totals":"Active service totals")+'">'+summary+'</div>':"")+
       (active.map(itemRow).join("")||(purchases?"<p>No purchases yet. Import a one-time product or add a purchase.</p>":"<p>No active services. Import a recurring product or add a service.</p>"))+
-      archive(tab,purchases?"Archived purchases":"Paused and ended",past,itemRow)+
+      archive(tab,purchases?"Archived Purchases":"Paused and Ended",past,itemRow)+
       '<div class="work-tasks">'+heading("Responsibilities",button("responsibility","+ Add responsibility"))+
       (open.map(taskRow).join("")||"<p>No open responsibilities.</p>")+
       archive("done","Completed",tasks.filter(t=>t.done),taskRow)+'</div>';

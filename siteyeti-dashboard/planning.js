@@ -24,7 +24,7 @@ async function writeNote({db,uid,editor,notes},original,values){
 function editNote(ctx,note){
   const h=ctx.escapeText;
   const client=ctx.client;
-  const box=form(client?(note?"Edit client note":"Add client note"):(note?"Edit note":"New note"),
+  const box=form(client?(note?"Edit Client Note":"Add Client Note"):(note?"Edit Note":"New Note"),
     (client?'<p><strong>'+h(client.name)+'</strong> · Admins only</p>':"")+
     '<label>Title'+(client?" (optional)":"")+'<input name="title" '+(client?"":"required")+' maxlength="120" placeholder="'+(client?"e.g. Launch preferences":"What are we planning?")+'" value="'+h(note?.title)+'"></label>'+
     '<label>Note<textarea name="body" required maxlength="20000" rows="'+(client?6:10)+'" placeholder="'+(client?"Share context, decisions or follow-ups with the team…":"Add ideas, decisions or next steps…")+'">'+h(note?.body)+'</textarea></label>'+
@@ -57,14 +57,14 @@ function editNote(ctx,note){
 
 export function mountPlanning(ctx,container,actions){
   actions.innerHTML='<button class="primary" id="note-new" disabled>+ New note</button>';
-  container.innerHTML='<div class="split planning-tools"><div><h2>Team notes</h2><p>Shared with siteYeti admins only</p></div>'+
+  container.innerHTML='<div class="split planning-tools"><div><h2>Team Notes</h2><p>Shared with siteYeti admins only</p></div>'+
     '<input type="search" id="note-search" aria-label="Search planning notes" placeholder="Search notes or editors…"></div>'+
     '<div class="note-grid">Loading notes…</div>';
   return watchNotes({...ctx,notes:collection(ctx.db,"planning")},container,actions.querySelector("button"));
 }
 
 export function mountClientNotes(ctx,client,container){
-  container.innerHTML='<div class="split"><div class="tools"><h2>Client notes</h2><span class="tag">Admins only</span></div>'+
+  container.innerHTML='<div class="split"><div class="tools"><h2>Client Notes</h2><span class="tag">Admins only</span></div>'+
     '<button class="primary" id="note-new" disabled>+ Add note</button></div>'+
     '<input hidden type="search" id="note-search" aria-label="Search client notes" placeholder="Search notes or editors…">'+
     '<div class="note-grid">Loading notes…</div>';
@@ -92,8 +92,8 @@ function watchNotes(ctx,container,create){
         '<span class="note-edit">Edit '+ctx.arrowOut+'</span></span>'+
         (note.title?'<strong>'+h(note.title)+'</strong>':"")+'<span class="note-body">'+h(note.body)+'</span>'+
         '<span class="note-credit"><b>'+(client&&note.revision>1?"Edited by ":"")+h(note.editor)+'</b><small>'+(date||"Saving…")+'</small></span></button>';
-    }).join("")||'<div class="panel empty">'+(notes.length?'<h3>No matching notes</h3><p>Try a different title, phrase or editor.</p>':
-      '<img src="assets/yeti-face.svg" alt=""><h3>No team notes yet</h3><p>Create a note to share plans and ideas with the team.</p>')+'</div>';
+    }).join("")||'<div class="panel empty">'+(notes.length?'<h3>No Matching Notes</h3><p>Try a different title, phrase or editor.</p>':
+      '<img src="assets/yeti-face.svg" alt=""><h3>No Team Notes Yet</h3><p>Create a note to share plans and ideas with the team.</p>')+'</div>';
   }
   grid.onclick=e=>{
     const card=e.target.closest("[data-note]");

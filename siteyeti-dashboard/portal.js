@@ -3,12 +3,12 @@ import {payable} from "./functions/billing-core.js";
 import {clientAvatar} from "./client-picture.js";
 import {amounts} from "./amounts.js";
 import {priceMarkup} from "./price-markup.js";
-import {documentBanner,previewLines,invoiceProgress} from "./document-cards.js";
+import {documentBanner,previewLines,invoiceProgress,attachedContract} from "./document-cards.js";
 import {signedCards} from "./signed-contracts.js";
 import {selected,needsSignature,needsContract,needsStudio,proposalBadges,proposalStatus} from "./proposals.js";
 
 export const portalSections=["Overview","Sites","Site Portal","Analytics","Documents","Billing","Messages","Settings"];
-export const adminDocumentTabs=["Proposals","Contracts","Invoices","Signed Documents"];
+export const adminDocumentTabs=["Proposals","Invoices","Signed Documents","Templates"];
 export const clientDocumentTabs=["Proposals","Invoices","Signed Documents"];
 export const needsClientReview=p=>needsSignature(p)||needsContract(p);
 // Count each proposal and its attached contract as one document. The client
@@ -26,9 +26,8 @@ export function documentQueue({proposals,invoices},clientId){
     const {canSign,ready}=invoiceProgress(r,client);
     if(canSign||(client&&ready&&r.amount>0))bills++;
   }
-  const tab=client?"Proposals":"Contracts";
-  return {waiting,counts:{[tab]:waiting.length,Invoices:bills},total:waiting.length+bills,
-    firstTab:waiting.length?tab:bills?"Invoices":"Proposals"};
+  return {waiting,counts:{Proposals:waiting.length,Invoices:bills},total:waiting.length+bills,
+    firstTab:!waiting.length&&bills?"Invoices":"Proposals"};
 }
 export function clientDestination(path){
   // The original /contracts link opened the archive of completed agreements.
@@ -61,7 +60,7 @@ function proposals({escapeText:h,arrowOut,price},list){
     const limit=p.contract?2:3;
     const preview=previewLines(offer,lines,money,h,limit);
     const extra=offer.items.length-limit;
-    const agreement=p.contract?'<div class="attached-contract"><span title="'+h(p.contract.title)+'">Contract · '+h(p.contract.title)+'</span></div>':"";
+    const agreement=attachedContract(p.contract,h);
     const summary=p.state==="declined"?"<small>No invoice created</small>":
       '<div><small>'+(approved?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong>'+priceMarkup(money,total,originalTotal)+'</strong></div>';
     return `<a class="offer-tile ${p.state}" data-record="${h(p.id)}" href="#proposal/${encodeURIComponent(p.id)}" aria-label="${action} proposal ${h(offer.number)}${p.contract?" · "+h(p.contract.title):""} · ${proposalStatus(p)}">
@@ -87,11 +86,11 @@ function analytics({data,escapeText:h,arrowOut},id){
   }
   return (data.sites.length>1?'<div class="tools site-selector">'+selector+'</div>':"")+
     (site?'<section class="panel site-summary">'+summary+'</section>':"")+
-    '<section class="panel traffic"><div class="split"><h2>Website traffic</h2><small>Last 30 days</small></div>'+
-    '<div class="traffic-metrics">'+["Visitors","Page views","Avg. visit"].map(label=>'<div><small>'+label+'</small><strong>—</strong></div>').join("")+'</div>'+
-    '<div class="traffic-chart"><div><h3>Analytics coming soon</h3><p>Visitor trends will appear here once tracking is connected.</p></div></div></section>'+
-    '<div class="wide"><section class="panel"><h2>Top pages</h2><p>No page data yet.</p></section>'+
-    '<section class="panel"><h2>Traffic sources</h2><p>No referral data yet.</p></section></div>';
+    '<section class="panel traffic"><div class="split"><h2>Website Traffic</h2><small>Last 30 days</small></div>'+
+    '<div class="traffic-metrics">'+["Visitors","Page Views","Avg. Visit"].map(label=>'<div><small>'+label+'</small><strong>—</strong></div>').join("")+'</div>'+
+    '<div class="traffic-chart"><div><h3>Analytics Coming Soon</h3><p>Visitor trends will appear here once tracking is connected.</p></div></div></section>'+
+    '<div class="wide"><section class="panel"><h2>Top Pages</h2><p>No page data yet.</p></section>'+
+    '<section class="panel"><h2>Traffic Sources</h2><p>No referral data yet.</p></section></div>';
 }
 
 export function portalPage(ctx,section,selectedSite){
@@ -107,20 +106,20 @@ export function portalPage(ctx,section,selectedSite){
     const address=client.email?"Email on file · <strong>"+h(client.email)+"</strong>.":"No email address is linked. Contact siteYeti to add one.";
     return `<section class="panel notification-settings">
       <div class="notification-row">
-        <h2 id="email-title">Email notifications</h2>
+        <h2 id="email-title">Email Notifications</h2>
         <button type="button" role="switch" aria-labelledby="email-title" aria-describedby="email-info"
           aria-checked="${!!state?.enabled}" data-action="toggle-notifications" ${!state||state.error||state.pending?"disabled":""}>
           <span aria-hidden="true"></span>${state?.error?"Unavailable":status}
         </button>
       </div>
-      <p id="email-info">Save your preference for emails about support replies, invoices, proposals and changes to your sites and tools. Email delivery is pending setup.</p>
+      <p id="email-info">Manage reminders for upcoming, due and overdue bills and other portal updates. Delivery requires a linked email address and an active email service.</p>
       <p>${address} You can always find updates in your portal.</p>
       ${state?.error?'<p role="alert">'+status+'</p>':""}
     </section>`;
   }
-  if(section==="Sites")return data.sites.length?projects(data.sites):panel("Sites & tools",projects([]));
+  if(section==="Sites")return data.sites.length?projects(data.sites):panel("Sites & Tools",projects([]));
   if(section==="Analytics")return analytics(ctx,selectedSite);
-  if(section==="Signed Documents")return '<section class="offer-group"><h2>Signed proposals &amp; contracts</h2>'+signedCards(ctx,client.id,true)+'</section>';
+  if(section==="Signed Documents")return '<section class="offer-group"><h2>Signed Proposals &amp; Contracts</h2>'+signedCards(ctx,client.id,true)+'</section>';
   if(section==="Messages")return '<section class="panel support"><h2>Message siteYeti</h2><p>Chat directly with the team managing your sites.</p>'+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
   const pending=data.proposals.filter(needsClientReview);
@@ -131,19 +130,19 @@ export function portalPage(ctx,section,selectedSite){
   if(section==="Proposals"){
     const waiting=data.proposals.filter(needsStudio);
     const past=data.proposals.filter(p=>!needsClientReview(p)&&!needsStudio(p));
-    return (pending.length||!data.proposals.length?group("Ready for review",pending):"")+
-      (waiting.length?group("Awaiting VGDev LLC signature",waiting):"")+
-      (past.length?group("Past proposals",past):"");
+    return (pending.length||!data.proposals.length?group("Ready for Review",pending):"")+
+      (waiting.length?group("Awaiting VGDev LLC Signature",waiting):"")+
+      (past.length?group("Past Proposals",past):"");
   }
-  if(section==="Invoices")return data.invoices.length?bills(data.invoices):panel("Your invoices",bills([]));
+  if(section==="Invoices")return data.invoices.length?bills(data.invoices):panel("Your Invoices",bills([]));
   const metrics=[["Active sites & tools",data.sites.length,"Sites"],["Proposals to review",pending.length,"Proposals"],["Unpaid invoices",open.length,"Invoices"]];
   return '<section class="portal-hero"><div><small>'+h(client.name)+'</small><h2>Welcome'+(client.contact?", "+h(client.contact):"")+'!</h2>'+
     go('Message siteYeti<span class="unread-count" hidden></span>',"Messages","primary")+'</div>'+
     (client.photo?clientAvatar(client,h):'<img src="assets/yeti-face.svg" alt="">')+'</section>'+
     (ctx.billingSummary?.(ctx,client.id,true)||"")+
     '<div class="portal-counts">'+metrics.map(([label,count,target])=>go('<strong>'+count+'</strong>'+label,target,"portal-count")).join("")+'</div>'+
-    panel("Sites & tools",projects(data.sites.slice(0,3)),"Sites")+
-    '<div class="'+(pending.length>1||data.invoices.length>1?"offer-stack":"wide")+'">'+group("Ready for review",pending.slice(0,3),true)+
-    (data.invoices.length?'<section class="offer-group"><div class="split"><h2>Recent invoices</h2>'+go("View all","Invoices")+'</div>'+bills(data.invoices.slice(0,3))+'</section>':
-      panel("Recent invoices",bills([]),"Invoices"))+'</div>';
+    panel("Sites & Tools",projects(data.sites.slice(0,3)),"Sites")+
+    '<div class="'+(pending.length>1||data.invoices.length>1?"offer-stack":"wide")+'">'+group("Ready for Review",pending.slice(0,3),true)+
+    (data.invoices.length?'<section class="offer-group"><div class="split"><h2>Recent Invoices</h2>'+go("View all","Invoices")+'</div>'+bills(data.invoices.slice(0,3))+'</section>':
+      panel("Recent Invoices",bills([]),"Invoices"))+'</div>';
 }

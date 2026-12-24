@@ -6,10 +6,10 @@ import {signaturePad} from "./signature-pad.js";
 export function editAdminAccount(ref,{uid,escapeText:h,toast,proposalSignature:saved},replyName,setup=false){
   const preview=saved?.image?'<img alt="Saved proposal signature" src="'+h(saved.image)+'">':
     saved?'<strong>'+h(saved.name)+'</strong>':"";
-  const box=form("My account",
+  const box=form("My Account",
     '<label>Reply name<input name="reply" required maxlength="60" value="'+h(replyName)+'" placeholder="Your name"></label>'+
     '<small>Shown on chat replies and alongside your proposal signature.</small>'+
-    '<section class="account-mark"><h3>Proposal signature</h3>'+
+    '<section class="account-mark"><h3>Proposal Signature</h3>'+
     '<p>Added when you share a proposal. Contracts and invoices are signed separately.</p>'+
     '<div class="saved-mark">'+preview+'</div><div class="tools">'+
     '<button class="edit-mark" type="button">'+(saved?"Replace signature":"Add signature")+'</button>'+

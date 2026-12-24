@@ -21,13 +21,13 @@ export function mountDemos({db,escapeText:h,toast},panel,actions){
   const refresh=actions.querySelector("#refresh-demos");
   function draw(){
     const active=items.filter(d=>d.active).length;
-    panel.innerHTML='<section class="panel"><div class="split"><h2>Website demos</h2><span class="tag open">'+active+' active</span></div>'+
+    panel.innerHTML='<section class="panel"><div class="split"><h2>Website Demos</h2><span class="tag open">'+active+' active</span></div>'+
       '<p>Set a password to list a demo. Share its link and password separately.</p>'+
       (items.map(d=>'<div class="row demo-row" data-number="'+d.number+'"><div><strong>Demo #'+d.number+'</strong> <span class="tag '+(d.active?"paid":"")+'">'+(d.active?"Active":"Awaiting password")+'</span><small>'+h(d.title)+'</small></div>'+
         '<div class="tools">'+(d.active?'<button class="link" data-demo="copy">Copy link</button><button data-demo="lock">Lock</button>':'')+
         '<button class="primary" data-demo="password">'+(d.active?"Change password":"Set password")+'</button></div></div>').join("")||
         '<p>No demos have been published yet.</p>')+'</section>'+
-      '<section class="panel"><h2>Add a demo</h2><p>Put your static site in a numbered folder such as <code>demos/003/</code> on the demo branch. Run <b>Prepare demo.cmd</b>, then commit and push the encrypted preview. Refresh this page to set its password.</p></section>';
+      '<section class="panel"><h2>Add a Demo</h2><p>Put your static site in a numbered folder such as <code>demos/003/</code> on the demo branch. Run <b>Prepare demo.cmd</b>, then commit and push the encrypted preview. Refresh this page to set its password.</p></section>';
   }
   function sync(){
     for(const d of items){

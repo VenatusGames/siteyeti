@@ -30,7 +30,7 @@ export async function dispatch(ctx,request,approved){
       return await pay(ctx,{id,revision,token:data.token})||{status:"processing"};
     case "enroll":
       requireThat(ctx.autopay);
-      return enroll(ctx,{id,revision,accept:data.accept,text:data.text});
+      return enroll(ctx,{id,revision,accept:data.accept,text:data.text,additional:data.additional});
     case "refreshSetup":{
       const a=(await db.doc("stripeLiveConsents/"+id).get()).data();
       requireThat(a?.clientId===clientId&&a.actor.uid===actor.uid);

@@ -53,7 +53,7 @@ export function openSiteAccess(ctx,site,page=null){
   if(!page)box.className="product-dialog site-access";
   box.setAttribute("aria-labelledby","site-access-title");
   const code=[db.app.options.projectId,site.id,site.portalId,db.app.options.apiKey].join(":");
-  const controls=page?"":`<details class="portal-setup"><summary>Connect this site</summary>
+  const controls=page?"":`<details class="portal-setup"><summary>Connect This Site</summary>
     <p>Install the connector on this site’s server and use this site’s connection code. Turning on Site Portal alone won’t change the site’s login.</p>
     <label>Connection code<input readonly value="${h(code)}"></label>
     <div class="tools"><button type="button" class="copy">Copy code</button>
@@ -67,7 +67,7 @@ export function openSiteAccess(ctx,site,page=null){
       <strong class="portal-site">${h(site.label)}</strong>`;
   box.innerHTML=`${heading}
     <p>Users can sign in to this website’s portal only. They won’t have access to your siteYeti dashboard.</p>${controls}
-    <section class="portal-directory"><div class="split"><h3>People with access</h3><button class="primary add" disabled>+ Add user</button></div>
+    <section class="portal-directory"><div class="split"><h3>People with Access</h3><button class="primary add" disabled>+ Add user</button></div>
       <div class="people" aria-live="polite"><p>Loading logins…</p></div></section>
     <form hidden autocomplete="off">
       <h3></h3>
@@ -102,7 +102,7 @@ export function openSiteAccess(ctx,site,page=null){
     const fields=form.elements;
     fields.email.value=person?.email||"";
     fields.email.readOnly=!!person;
-    $("form h3").textContent=person?"Reset password":"Add user";
+    $("form h3").textContent=person?"Reset Password":"Add User";
     $(".save").textContent=person?"Reset password":"Create user";
     (person?fields.password:fields.email).focus();
   }

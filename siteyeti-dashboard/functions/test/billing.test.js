@@ -48,6 +48,31 @@ test("live worker is inert when locked and issues once per day without an admin 
     }finally{await deleteApp(app);}
   });
 
+test("concurrent backend issuance creates one combined invoice and one reminder",
+  {skip:!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||"")},async()=>{
+    const app=initializeApp({projectId:"demo-siteyeti"},"combined-billing");
+    const db=getFirestore(app);
+    try{
+      const client=db.collection("clients").doc(),date="2028-01-31";
+      await client.set({active:true,name:"Sample",email:"synthetic@example.org"});
+      const plan={...scheduleDefaults(client.id,date),name:"Hosting",description:"",currency:"USD",cents:2100};
+      for(const [id,patch] of [["a",{}],["b",{cycle:"annual",reminders:"-1,0"}],["c",{currency:"CAD"}],
+        ["d",{next:"2028-02-02"}],["e",{state:"paused"}],["f",{cycle:"once"}]]){
+        await db.doc("billPlans/combined-"+id).set({...plan,...patch});
+      }
+      const results=await Promise.all(["a","b","a"].map(k=>generate(db,"combined-"+k,"2028-01-24")));
+      assert.equal(results.filter(Boolean).length,1);
+      const ref=db.doc("invoices/combined-a_"+date);
+      assert.equal(JSON.parse((await ref.get()).data().snapshot).items.length,2);
+      assert.equal((await db.doc("invoices/combined-b_"+date).get()).exists,false);
+      for(const k of ["a","b","c","d","e","f"])
+        assert.equal((await db.doc("billPlans/combined-"+k).get()).data().count,["a","b"].includes(k)?1:0);
+      const deliveries=[];
+      for(const day of ["2028-01-28","2028-01-30","2028-01-30"])await remind(db,ref,day,email=>deliveries.push(email));
+      assert.equal(deliveries.length,2);
+    }finally{await deleteApp(app);}
+  });
+
 test("scheduled issuance is idempotent and notices respect client preferences and payment state",
   {skip:!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||"")},async()=>{
     const app=initializeApp({projectId:"demo-siteyeti"},"billing-test");

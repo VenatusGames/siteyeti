@@ -20,7 +20,7 @@ import {mountClientWork} from "./client-work.js";
 import {syncInvoiceItems} from "./invoice-work.js";
 import {billingState,billingPage,billingSummary,recordPayment,reviewPayment,issueReady,downloadReceipt,forecastPanel} from "./billing.js";
 import {audit} from "./billing-store.js";
-import {paymentState} from "./functions/billing-core.js";
+import {businessDate,paymentState} from "./functions/billing-core.js";
 import {createListSearch} from "./list-search.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
@@ -86,10 +86,19 @@ function selectSection(target){
   documentTab=isTab?target:target==="Documents"?documentQueue(data,portal).firstTab:"Proposals";
 }
 let proposalId=null,clientId=null,notifications=null;
-function showClient(id){section="Clients";clientId=id;roomId=id;render();}
+let clientTab="Overview",clientDraft="";
+function showClient(id,tab="Overview"){
+  if(clientId!==id)clientDraft="";
+  section="Clients";clientId=id;roomId=id;clientTab=tab;
+  render();
+  window.scrollTo(0,0);
+}
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
 const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,payments,proposalSignature,editAccount,reviewer:replyName||user.email,invoiceList,showClient,changeInvoice,render,editorQuery,billingSummary,open:id=>{
   documentTab="Proposals";section="Documents";proposalId=id;render();window.scrollTo(0,0);
+},openBilling:currency=>{
+  billing.tab="Overview";billing.currency=currency;
+  selectSection("Billing");render();window.scrollTo(0,0);
 }});
 const subscriptions=[];
 const siteChecks=new Map();
@@ -205,6 +214,7 @@ function setupDrawer(){
   };
 }
 function reset(){
+  clientTab="Overview";clientDraft="";
   archiveOpen=false;
   payments=undefined;
   clientPanels?.stop();
@@ -275,11 +285,11 @@ async function start(){
   }
   if(review){
     document.body.classList.add("client-review");
-    $(".welcome h1").textContent="Review proposal";
+    $(".welcome h1").textContent="Review Proposal";
     $(".welcome small").textContent="Private client link";
   }
   if(invite){
-    $(".welcome h1").textContent="Client messages";
+    $(".welcome h1").textContent="Client Messages";
     $(".welcome small").textContent="Private conversation";
   }
   const config=EMULATOR_TEST?{projectId:"demo-siteyeti",apiKey:"demo-key",authDomain:"demo-siteyeti.firebaseapp.com",appId:"demo-app"}:window.siteYetiFirebase;
@@ -416,14 +426,18 @@ async function authorize(account){
   subscriptions.push(onSnapshot(profileRef,snap=>{
     replyName=snap.data()?.name||"";
     proposalSignature=snap.data()?.proposalSignature;
-    $("#admin-name").textContent=replyName||"My account";
+    $("#admin-name").textContent=replyName||"My Account";
     if(section==="Documents"&&proposalId)render();
   },()=>{replyName="";proposalSignature=undefined;}));
   editAccount=setup=>editAdminAccount(profileRef,context(),replyName,setup);
   $("#admin-name").onclick=()=>editAccount(false);
   const ready=new Set();
+  let day=businessDate();
   const timer=setInterval(()=>{
     if(user&&ready.size===Object.keys(data).length)issueReady(context(),billing);
+    const next=businessDate();
+    if(day!==next&&section==="Clients"&&ready.size===Object.keys(data).length)render();
+    day=next;
   },60000);
   subscriptions.push(()=>clearInterval(timer));
   for(const key of Object.keys(data)){
@@ -456,7 +470,7 @@ async function authorize(account){
 start().catch(blocked);
 
 function invoiceList(list){
-  if(!list.length)return empty("No invoices yet","Create an invoice to start tracking payments.");
+  if(!list.length)return empty("No Invoices Yet","Create an invoice to start tracking payments.");
   return invoiceCards({escapeText,price,btn,today,payments},list,!!portal);
 }
 function finance(){
@@ -465,9 +479,8 @@ function finance(){
   const ctx={...context(),metric,when,expenseError};
   return overview?overviewMetrics(ctx,report):revenuePage(ctx,report,reportView);
 }
-function sites(list){
-  if(!list.length)return empty("No sites yet","Add a site to check its latest response.");
-  const cards=section==="Sites";
+function sites(list,cards=section==="Sites"){
+  if(!list.length)return empty("No Sites Yet","Add a site to check its latest response.");
   const names=new Map(data.clients.map(c=>[c.id,c.name]));
   const items=list.map(s=>{
     const kind=s.kind||"Site";
@@ -500,7 +513,7 @@ function sites(list){
 // Keep live preview frames mounted when Firestore updates a status or another record.
 function renderContent(html){
   const grid=$(".site-grid");
-  if(section!=="Sites"||!grid||!data.sites.length){
+  if(section!=="Sites"||grid?.parentElement!==$("#content")||!data.sites.length){
     $("#content").innerHTML=html;
     return;
   }
@@ -540,7 +553,8 @@ function render(){
   const viewer=$(".signed-view");
   if(viewer&&!visibleContracts().some(p=>p.id===viewer.dataset.record))viewer.close();
   const activeClient=!portal&&section==="Clients"&&data.clients.find(c=>c.id===clientId);
-  if(clientPanels&&(!activeClient||clientPanels.id!==activeClient.id||clientPanels.name!==activeClient.name)){
+  if(!activeClient){clientTab="Overview";clientDraft="";}
+  if(clientPanels&&(!activeClient||clientPanels.id!==activeClient.id||clientPanels.name!==activeClient.name||clientPanels.tab!==clientTab)){
     clientPanels.stop();
     clientPanels=null;
   }
@@ -557,6 +571,7 @@ function render(){
   $(".document-editor")?.refreshInvoice?.();
   const draft=$("#compose textarea")?.value;
   const sameRoom=$("#compose")?.dataset.room===roomId;
+  if(activeClient&&sameRoom)clientDraft=draft||"";
   stopChat?.();
   const portals=portal?clientPortals(data):[];
   const sections=portal?clientSections(portals):adminSections;
@@ -639,8 +654,8 @@ function render(){
       html='<div class="split">'+tabs+range+'</div>'+warning+(financeTab==="Revenue"?finance():"");
       if(financeTab==="Revenue")html+=forecastPanel(context(),money);
     }else html=finance();
-    if(section==="Overview")html+='<section class="panel"><div class="split"><h2>Recent proposals</h2>'+btn("View all","nav","Proposals","link")+'</div>'+proposalList(context(),data.proposals.slice(0,3))+'</section>';
-    if(section==="Overview")html+='<div class="'+(data.invoices.length>1?"offer-stack":"wide")+'"><section class="offer-group"><div class="split"><h2>Recent invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
+    if(section==="Overview")html+='<section class="panel"><div class="split"><h2>Recent Proposals</h2>'+btn("View all","nav","Proposals","link")+'</div>'+proposalList(context(),data.proposals.slice(0,3))+'</section>';
+    if(section==="Overview")html+='<div class="'+(data.invoices.length>1?"offer-stack":"wide")+'"><section class="offer-group"><div class="split"><h2>Recent Invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site Health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
   }else if(section==="Demos"){
     stopDemos=mountDemos(context(),$("#content"),$("#actions"));
     return;
@@ -649,7 +664,7 @@ function render(){
     return;
   }else if(documents){
     const selected=data.proposals.find(p=>p.id===proposalId);
-    if(selected)$("#title").textContent=selected.contract?"Proposal & contract":"Proposal preview";
+    if(selected)$("#title").textContent=selected.contract?"Proposal & Contract":"Proposal Preview";
     $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):
       documentTab==="Invoices"?create:documentTab==="Templates"?
         btn("+ Proposal template","template-new","","primary")+btn("+ Contract template","contract-new"):
@@ -668,8 +683,8 @@ function render(){
     else if(waiting.length){
       const pending=new Set(waiting);
       const others=data.proposals.filter(p=>!pending.has(p));
-      html='<section class="offer-group"><h2>Awaiting your signature</h2>'+proposalList(context(),waiting,true)+'</section>';
-      if(others.length)html+='<section class="offer-group"><h2>Other proposals &amp; contracts</h2>'+proposalList(context(),others,true)+'</section>';
+      html='<section class="offer-group"><h2>Awaiting Your Signature</h2>'+proposalList(context(),waiting,true)+'</section>';
+      if(others.length)html+='<section class="offer-group"><h2>Other Proposals &amp; Contracts</h2>'+proposalList(context(),others,true)+'</section>';
     }else html=proposalList(context(),data.proposals,true);
   }else if(section==="Products"){
     $("#actions").innerHTML=btn("+ New product","product-new","","primary");
@@ -677,9 +692,9 @@ function render(){
     return;
   }else if(section==="Clients"){
     const client=activeClient;
-    $("#title").textContent=client?"Client profile":"Clients";
-    $("#actions").innerHTML=client?btn("All clients","nav","Clients"):btn("+ New client","client-new","","primary");
-    html=client?profile(context(),client):directory(context());
+    $("#title").textContent=client?"Client Profile":"Clients";
+    $("#actions").innerHTML=client?btn("All clients","nav","Clients"):'<button id="clients-overdue" aria-pressed="false" hidden>Overdue</button>'+btn("+ New client","client-new","","primary");
+    html=client?profile({...context(),paths,sites},client,clientTab):directory(context());
   }else if(section==="Sites"){
     $("#actions").innerHTML=btn("+ Add site or tool","client-asset","","primary");
     html=sites(data.sites)+(data.sites.length?'<p>Checks refresh every five minutes while this page is open. Reachable means the server responded but hid its HTTP status. If a preview is blocked, open the site directly.</p>':"");
@@ -691,15 +706,13 @@ function render(){
     html=messages();
   }
   renderContent(html);
-  if(activeClient){
-    const notes=$(".client-notes"),work=$(".client-work");
-    if(clientPanels){
-      notes.replaceWith(clientPanels.notes);
-      work.replaceWith(clientPanels.work);
-    }else{
-      const stopNotes=mountClientNotes({...context(),editor:()=>replyName||user.email},activeClient,notes);
-      const stopWork=mountClientWork({...context(),money},activeClient,work);
-      clientPanels={id:activeClient.id,name:activeClient.name,notes,work,stop(){stopNotes();stopWork();}};
+  const panel=activeClient&&$(".client-notes,.client-work");
+  if(panel){
+    if(clientPanels)panel.replaceWith(clientPanels.panel);
+    else{
+      const stop=clientTab==="Notes"?mountClientNotes({...context(),editor:()=>replyName||user.email},activeClient,panel):
+        mountClientWork({...context(),money},activeClient,panel);
+      clientPanels={id:activeClient.id,name:activeClient.name,tab:clientTab,panel,stop};
     }
   }
   if(searchable)listSearch.bind(list,data,!!portal);
@@ -710,7 +723,8 @@ function render(){
   refreshSites();
   if($("#compose")){
     $("#compose").dataset.room=roomId;
-    if(sameRoom&&draft)$("#compose textarea").value=draft;
+    if(activeClient)$("#compose textarea").value=clientDraft;
+    else if(sameRoom&&draft)$("#compose textarea").value=draft;
   }
   if($(".thread")&&roomId)watchChat();
 }
@@ -732,8 +746,8 @@ function messages(){
     $("#actions").insertAdjacentHTML("afterbegin",tabs);
     const visible=data.rooms.filter(r=>archived.has(r.id)===archiveOpen);
     if(!visible.length)return '<section class="panel">'+(archiveOpen?
-      empty("No archived chats","Archive a former client’s chat to keep it here."):
-      empty("No conversations",archived.size?"Open Archived to see past conversations.":"Create a client profile to start a private chat."))+'</section>';
+      empty("No Archived Chats","Archive a former client’s chat to keep it here."):
+      empty("No Conversations",archived.size?"Open Archived to see past conversations.":"Create a client profile to start a private chat."))+'</section>';
     const clients=new Map(data.clients.map(c=>[c.id,c]));
     return '<section class="widget-grid inbox-grid" aria-label="Conversations">'+visible.map(r=>{
       const c=clients.get(r.clientId);
@@ -752,7 +766,7 @@ function messages(){
     }).join("")+'</section>';
   }
   const past=!invite&&former.has(room.id);
-  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti support":data.clients.find(c=>c.id===room.clientId)?.name||room.archivedName||room.email||"Former client")+'</h2>'+
+  return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti Support":data.clients.find(c=>c.id===room.clientId)?.name||room.archivedName||room.email||"Former client")+'</h2>'+
     (invite?"":'<div class="tools">'+(past?archiveButton(room,archived.has(room.id)):"")+btn(archiveOpen?"Archived chats":"All chats","room")+'</div>')+
     '</div><div class="thread" aria-live="polite"></div>'+(!past&&room.active&&room.clientId?'<form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form>':'<p>This conversation is closed.</p>')+'</section>';
 }
@@ -802,6 +816,11 @@ function watchChat(){
     try{
       const staff=!invite&&!portal;
       await addDoc(ref,{body,staff,...(staff&&replyName?{senderName:replyName}:{}),...stamp()});
+      if(section==="Clients"&&clientId===room&&clientDraft.trim()===body){
+        clientDraft="";
+        const current=$("#compose textarea");
+        if(current?.value.trim()===body)current.value="";
+      }
       input.value="";
     }catch{toast("Message could not be sent.");}
     finally{input.disabled=false;form.querySelector("button").disabled=false;input.focus();}
@@ -876,7 +895,7 @@ function newRoom(){
   const options=data.clients.filter(c=>c.active).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>
     '<option value="'+escapeText(c.id)+'">'+escapeText(c.name+" · "+(c.username?"@"+c.username:c.email))+'</option>');
   if(!options.length)return toast("Enable portal access on a client profile to start a chat.");
-  promptForm("Start client chat",'<label>Client<select required><option value="">Choose a client</option>'+options.join("")+'</select></label><p>Open this client’s existing portal conversation.</p>',async id=>{
+  promptForm("Start Client Chat",'<label>Client<select required><option value="">Choose a client</option>'+options.join("")+'</select></label><p>Open this client’s existing portal conversation.</p>',async id=>{
     if(!data.clients.some(c=>c.id===id&&c.active))throw Error("Portal access is disabled.");
     roomId=id;
     if(archiveOpen){archiveOpen=false;syncInbox();}
@@ -1058,6 +1077,11 @@ document.addEventListener("click",async e=>{
         render();window.scrollTo(0,0);
       }
       if(action==="edit"&&invoice)edit(invoice);
+      if(action==="portal-autopay-all"){
+        const options=data.billPlans.filter(p=>p.clientId===portal&&p.currency===id&&offerAutopay(payments,p))
+          .sort((a,b)=>a.next.localeCompare(b.next)||a.id.localeCompare(b.id));
+        if(options.length)checkout(context(),options[0],true,options.slice(1));
+      }
       if(action==="portal-autopay"){
         const plan=data.billPlans.find(p=>p.id===id&&p.clientId===portal);
         if(offerAutopay(payments,plan))checkout(context(),plan,true);
@@ -1087,6 +1111,12 @@ document.addEventListener("click",async e=>{
     }
     if(action.startsWith("template-"))return await templateAction(context(),action,id);
     if(["contract-new","contract-preview","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
+    if(action==="profile-overdue"&&section==="Clients"&&data.clients.some(c=>c.id===id))return showClient(id,"Overdue");
+    if(action==="profile-tab"&&section==="Clients"&&clientId){
+      clientTab=id;
+      render();
+      return;
+    }
     if(action==="billing-client"){
       section="Billing";
       billing.client=id;

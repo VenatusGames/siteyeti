@@ -42,6 +42,8 @@ export function trackUnread(db,uid,clientView,preview,toast){
       for(const [id,state] of rooms)if(!archived.has(id))total+=state.count;
       badge(document.querySelector('nav [data-id="Messages"] .unread-count'),total);
       if(clientView)badge(document.querySelector(".portal-hero .unread-count"),total);
+      const profile=document.querySelector("[data-profile-chat]");
+      if(profile)badge(profile,rooms.get(profile.dataset.profileChat)?.count||0);
       for(const card of document.querySelectorAll("[data-chat]")){
         const state=rooms.get(card.dataset.chat);
         if(!state)continue;

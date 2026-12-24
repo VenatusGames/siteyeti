@@ -1,5 +1,6 @@
 import {amounts,frequencies} from "./amounts.js";
-import {paymentState,payable} from "./functions/billing-core.js";
+import {isOverdue} from "./client-balances.js";
+import {businessDate,paymentState,payable} from "./functions/billing-core.js";
 import {checkoutAction} from "./functions/payment-policy.js";
 import {priceMarkup,linePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 
@@ -30,6 +31,10 @@ export function documentBanner(title,number,h){
     '</span></div><img src="assets/siteyeti.svg" alt=""></div>';
 }
 
+export function attachedContract(contract,h){
+  return contract?'<div class="attached-contract"><span title="'+h(contract.title)+'">Contract · '+h(contract.title)+'</span></div>':"";
+}
+
 export function previewLines(doc,lines,money,h,limit){
   return doc.items.slice(0,limit).map((item,i)=>{
     const unit=frequencies.find(f=>f.key===item.billing)?.unit;
@@ -55,13 +60,13 @@ export const paymentLabel=r=>paymentState(r)==="paid"&&r.stripeRefunded?"Partial
   ({processing:"Processing",action:"Authentication needed",failed:"Failed",refunded:"Refunded",disputed:"Disputed",
     returned:"Bank return",lost:"Dispute lost",void:"Waived"}[paymentState(r)]);
 
-export function invoiceCards({escapeText:h,price,btn,today,payments},list,clientView){
+export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),payments},list,clientView){
   const visible=clientView?list.filter(r=>r.state==="open"||r.state==="paid"):list;
   const cards=visible.map(record=>{
     const {invoice:i,state,id,paidAt}=record;
     const {label,canSign,ready}=invoiceProgress(record,clientView);
     const paid=state==="paid",draft=state==="draft";
-    const late=state==="open"&&i.due&&i.due<today()&&!["void","processing"].includes(paymentState(record));
+    const late=isOverdue(record,billingDay);
     const status=paymentLabel(record)||(draft?"Draft":paid?"Paid":"Unpaid");
     const date=paid?paidAt?.toDate():i.due?new Date(i.due+"T12:00:00"):null;
     const dateText=date?(paid?"Paid ":late?"Overdue · ":"Due ")+shortDate(date):"";

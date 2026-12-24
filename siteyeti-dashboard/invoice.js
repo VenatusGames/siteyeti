@@ -6,7 +6,7 @@ import {priceMarkup,linePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 const $ = (s, el = document) => el.querySelector(s);
 const all = (s, el = document) => [...el.querySelectorAll(s)];
 const icon = name => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
-const {initial, invoices, save, closeEditor, proposal} = window.editor;
+const {initial, invoices, save, closeEditor, proposal, template} = window.editor;
 const {clients,clientId,payment}=window.editor;
 if(!proposal)$("#payment").textContent=payment;
 if(!proposal && payment==="paid")$(".total label").firstChild.textContent="Total paid ";
@@ -20,7 +20,19 @@ if(proposal){
   $(".dates label:last-child").hidden=true;
   $(".signatures").hidden=true;
   $("#library").setAttribute("aria-label","Close proposal");
-  $("#invoiceDiscount").title="Proposal discount";
+  $("#invoiceDiscount").title="Proposal Discount";
+  if(template){
+    document.body.classList.add("template");
+    $(".app-title").textContent="Proposal Templates";
+    $("h1").textContent="Template";
+    for(const el of all(".number,.details>div:nth-child(2),.dates,#print"))el.hidden=true;
+    $("#templateInfo").hidden=false;
+    $("#templateName").value=template.title;
+    $("#templateName").oninput=persist;
+    $("#create").classList.add("primary");
+    $("#create").textContent="Save template";
+    $("#library").setAttribute("aria-label","Close template");
+  }
 }
 const blankItem = () => ({name:"", description:"", qty:"1", rate:""});
 let current, edits = 0, saved = 0;
@@ -37,7 +49,7 @@ if(proposal){
     body.value=c.body;
   }
   choose(savedTerms||contracts[0]);
-  $("#previewContract").onclick=()=>window.editor.previewContract(contract,current);
+  $("#previewContract").onclick=()=>window.editor.previewContract(contract,template?null:current);
   select.onchange=()=>{
     choose(select.value==="saved"?savedTerms:contracts.find(c=>c.templateId===select.value));
     persist();
@@ -85,7 +97,7 @@ function discountButton(button, discount, saved) {
     button.title = invoice ? "Discount the subtotal before tax" : "Discount this line item";
     return;
   }
-  const label = discount.label || (invoice ? (proposal?"Proposal discount":"Invoice discount") : "Discount");
+  const label = discount.label || (invoice ? (proposal?"Proposal Discount":"Invoice Discount") : "Discount");
   const percent = discount.type === "percent" ? " (" + discount.value + "%)" : "";
   button.textContent = label + percent + (invoice ? "" : " −" + format(saved));
   button.title = "Edit or remove discount";
@@ -151,7 +163,7 @@ function editDiscount(target) {
   const invoice = target === current;
   const totals = amounts(current);
   discountBase = invoice ? totals.subtotal : totals.lines[current.items.indexOf(target)].gross;
-  $("#discountTitle").textContent = invoice ? (proposal?"Proposal discount":"Invoice discount") : "Item discount";
+  $("#discountTitle").textContent = invoice ? (proposal?"Proposal Discount":"Invoice Discount") : "Item Discount";
   $("#discountHelp").textContent = invoice ? "Applies after item discounts and before tax." : "Applies to the full line amount, including quantity.";
   discountType.options[1].textContent = "Fixed (" + current.currency + ")";
   discountType.value = target.discount?.type || "percent";
@@ -397,7 +409,7 @@ $("#create").onclick = async () => {
   $("#create").disabled = true;
   $("#status").textContent = "Saving…";
   try {
-    await save(structuredClone(current),contract);
+    await save(structuredClone(current),contract,template?$("#templateName").value:"");
     saved = revision;
     $("#status").textContent = saved === edits ? "Saved" : "Unsaved changes";
   } catch (error) {
@@ -550,7 +562,6 @@ window.addEventListener("afterprint",() => {
 });
 $("#print").onclick = () => { if (valid()) window.print(); };
 if(window.editor.reuse){
-  const {sender,contact,address,currency,items,discount,tax}=window.editor.reuse;
-  openInvoice({...nextInvoice(),sender,contact,address,currency,items,discount,tax});
-  persist();
+  openInvoice({...nextInvoice(),...window.editor.reuse});
+  if(!template?.existing)persist();
 }else openInvoice(initial || nextInvoice());

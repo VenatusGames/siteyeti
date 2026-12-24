@@ -1,4 +1,5 @@
 // Shared invoice, consent and collection policy. Values are integer minor units.
+import {billServices} from "./group-billing.js";
 import {amounts} from "./amounts.js";
 import {paidItems} from "./invoice-items.js";
 import {cadence,charge,following,outstanding,payable,paymentState} from "./billing-core.js";
@@ -54,6 +55,16 @@ export function consentText(p,live=false){
     ". Already issued bills are excluded. Paying early skips the automatic charge. I can turn this off in Billing → Payment Methods before a payment starts.";
 }
 
+export function enrollmentText(plans,live=false){
+  if(plans.length===1)return consentText(plans[0],live);
+  const money=n=>plans[0].currency+" "+(n/100).toFixed(2);
+  const lines=plans.map(p=>p.name+" · "+cadence(p)+" from "+p.next+" at "+money(charge(p))+
+    (p.discount?", then "+money(p.cents+p.tax):"")+(p.end?" through "+p.end:" until canceled"));
+  return (live?"":"Test only. ")+
+    "I authorize VGDev LLC (siteYeti) to save this payment method and automatically pay these services on their due dates (New York time). Services due together will be charged once for their combined total.\n"+
+    lines.join("\n")+"\nAlready issued invoices are excluded. Paying early skips autopay. I can turn it off before a payment starts in Billing → Payment Methods.";
+}
+
 export function terms(p){
   const {clientId,name,cycle,step,currency,anchor,cents,tax,next,discount,end,source}=p;
   return {clientId,name,cycle,step,currency,anchor,cents,tax,next,discount,end,source};
@@ -75,13 +86,24 @@ export function authorizedNext(p,a,owner){
     agreedCharge(a.terms,p.next)===charge(p);
 }
 
-// Never collect arrears, pre-existing bills, changed terms or an unapproved interval.
-export function canCollect(r,p,a,today){
-  if(!r||!p||a?.status!=="active"||!p.allowAuto||!sameAgreement(p,a.terms)||
-    !["active","ended"].includes(p.state)||!payable(r)||r.settlement||r.stripeTest||r.stripeLive||
-    !r.planId||r.period!==today||r.clientId!==p.clientId||r.cycle!==p.cycle||r.step!==p.step||
-    r.period<a.terms.next||r.period>p.last||!r.updated||!a.accepted||r.updated.toMillis()<a.accepted.toMillis())return false;
-  const bill=invoiceTerms(r);
-  const expected=agreedCharge(a.terms,today);
-  return bill.due===today&&bill.currency===p.currency.toLowerCase()&&bill.amount===expected;
+// One decision for the entire invoice. Verify each approved amount, not only
+// their sum. Legacy single-plan bills keep their original consent semantics.
+export function canCollectAll(r,plans,approvals,today){
+  if(!r?.planId||r.period!==today||!payable(r)||r.settlement||r.stripeTest||r.stripeLive||!r.updated)return false;
+  const services=billServices(r);
+  if(plans.length!==services.length||approvals.length!==services.length)return false;
+  const bill=invoiceTerms(r),invoice=JSON.parse(r.snapshot);
+  const {lines}=amounts(invoice);
+  if(bill.due!==today||lines.length!==services.length||bill.amount!==lines.reduce((n,l)=>n+l.net,0))return false;
+  return services.every((s,i)=>{
+    const p=plans[i],a=approvals[i];
+    if(!p||a?.status!=="active"||!a.terms||!p.allowAuto||!sameAgreement(p,a.terms)||
+      !["active","ended"].includes(p.state)||r.clientId!==p.clientId||s.cycle!==p.cycle||s.step!==p.step||
+      bill.currency!==p.currency.toLowerCase()||today<a.terms.next||!p.last||today>p.last||
+      !a.accepted||r.updated.toMillis()<a.accepted.toMillis())return false;
+    if(services.length>1&&(!a.bundle||a.bundle!==approvals[0].bundle||s.tax!==p.tax||
+      invoice.items[i].name!==p.name||!a.activated||r.updated.toMillis()<a.activated.toMillis()))return false;
+    return lines[i].net===agreedCharge(a.terms,today);
+  });
 }
+export const canCollect=(r,p,a,today)=>canCollectAll(r,[p],[a],today);

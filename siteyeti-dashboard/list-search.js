@@ -54,6 +54,7 @@ export function createListSearch(){
   const clear=bar.querySelector("button"),count=bar.querySelector("small");
   const empty=document.querySelector("#list-empty"),content=document.querySelector("#content");
   const queries=new Map();
+  let overdueOnly=false;
   function hide(){
     bar.hidden=empty.hidden=true;
     input.oninput=null;
@@ -61,6 +62,7 @@ export function createListSearch(){
   function reset(){
     hide();
     queries.clear();
+    overdueOnly=false;
     input.value=count.textContent="";
   }
   clear.onclick=()=>{input.value="";input.oninput();input.focus();};
@@ -72,25 +74,35 @@ export function createListSearch(){
       el,text:index.get(el.dataset.record??el.dataset.site??el.dataset.chat??el.dataset.index)||""
     }));
     bar.hidden=false;
-    input.placeholder=portal&&section==="Proposals"?"Search proposals or contracts":placeholder;
+    const overdue=section==="Clients"&&document.querySelector("#clients-overdue");
+    if(overdue){
+      const total=rows.filter(row=>row.el.querySelector(".balance-late")).length;
+      if(!total)overdueOnly=false;
+      overdue.hidden=!total;
+      overdue.textContent="Overdue ("+total+")";
+      overdue.onclick=()=>{overdueOnly=!overdueOnly;input.oninput();};
+    }
+    input.placeholder=section==="Proposals"?"Search proposals, contracts, clients or services":placeholder;
     input.setAttribute("aria-label",input.placeholder);
     if(input.value!==(queries.get(section)||""))input.value=queries.get(section)||"";
     input.oninput=()=>{
-      const active=!!input.value.trim();
+      const filtered=overdue&&overdueOnly;
+      if(overdue)overdue.setAttribute("aria-pressed",String(overdueOnly));
+      const active=!!input.value.trim()||filtered;
       queries.set(section,input.value);
       const match=matchesQuery(input.value);
       let visible=0;
       for(const {el,text} of rows){
-        el.hidden=active&&!match(text);
+        el.hidden=!!(filtered&&!el.querySelector(".balance-late"))||active&&!match(text);
         if(!el.hidden)visible++;
       }
-      if(section==="Proposals"&&portal){
+      if(section==="Proposals"){
         for(const group of content.children)group.hidden=active&&!group.querySelector(".offer-tile:not([hidden])");
       }
       if(section==="Clients"){
         for(const panel of content.querySelectorAll(":scope > .panel"))panel.hidden=active;
       }
-      clear.hidden=!active;
+      clear.hidden=!input.value.trim();
       empty.hidden=!active||visible>0;
       count.textContent=active?visible+" of "+rows.length:rows.length+" "+(rows.length===1?"result":"results");
     };

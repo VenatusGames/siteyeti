@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
+import {clientBalances,isOverdue} from "./client-balances.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentTabs,clientDocumentTabs,documentQueue} from "./portal.js";
 import {loginError} from "./credentials.js";
@@ -136,7 +137,7 @@ test("the same client proposal card follows both approvals and the studio counte
   const html=portalPage({data,price:String,escapeText:v=>String(v).replaceAll("&","&amp;"),arrowOut:""},"Proposals");
   assert.equal(html.match(/href="#proposal\//g).length,4);
   assert.equal(html.match(/Contract · Hosting &amp; support/g).length,3);
-  assert.match(html,/#proposal\/first".*Review.*#proposal\/second".*Sign contract.*Awaiting VGDev LLC signature.*#proposal\/third"/s);
+  assert.match(html,/#proposal\/first".*Review.*#proposal\/second".*Sign contract.*Awaiting VGDev LLC Signature.*#proposal\/third"/s);
   assert.doesNotMatch(html,/contract-tile|\/contract"|Edit template|Countersign/);
   const cards=proposalList({btn:String,price:String,escapeText:v=>String(v).replaceAll("&","&amp;")},data.proposals,true);
   assert.equal(cards.match(/Contract · Hosting &amp; support/g).length,3);
@@ -245,6 +246,19 @@ test("only unsigned drafts or shared proposals can refresh from their own templa
   assert.equal(sent.contract.body,"Original");
 });
 
+test("default terms distinguish overdue suspension from termination and preserve signed copies",()=>{
+  const standard=terms(templates({})[0]);
+  assert.match(standard.body,/undisputed amount remains unpaid after its due date.*written notice under Section 9, immediately suspend or terminate/s);
+  assert.match(standard.body,/During suspension for nonpayment, VGDev LLC may continue to invoice .*monthly and other recurring fees/);
+  assert.match(standard.body,/No new recurring fees accrue .*after its cancellation or termination takes effect/);
+  assert.match(standard.body,/client remains liable for all unpaid fees accrued/);
+  assert.match(standard.body,/does not authorize automatic withdrawals/);
+  const previous={state:"sent",contract:{...standard,body:"Previous agreement"}};
+  assert.deepEqual(latestContract(previous,{}),standard);
+  assert.equal(latestContract({...previous,clientSignature:{}},{}),null);
+  assert.equal(previous.contract.body,"Previous agreement");
+});
+
 test("contracts default to VGDev LLC and saved copies remain independent of the library",()=>{
   const starter=templates({})[0];
   assert.equal(starter.id,"default");
@@ -270,7 +284,7 @@ test("contract signatures follow proposal approval and replace duplicate invoice
   Object.assign(p,{state:"accepted",clientSignature:{name:"Client"}});
   assert.equal(needsContract(p),true);
   assert.equal(needsStudio(p),false);
-  assert.match(portalPage(ctx,"Proposals"),/Ready for review.*Sign contract/s);
+  assert.match(portalPage(ctx,"Proposals"),/Ready for Review.*Sign contract/s);
   assert.match(client(),/Client signature.*Client contract signature.*Sign contract/s);
   assert.doesNotMatch(proposalPage(ctx,p),/Countersign contract|Create invoice/);
   p.clientContractSignature={name:"Client"};
@@ -542,7 +556,7 @@ test("overview and merged analytics use the same net and keep invoice status ind
   assert.equal(month.net,-9000);
   assert.deepEqual(month.invoices,{paid:10000,open:1,outstanding:10000,overdue:1,pastDue:10000,drafts:1});
   const html=revenuePage(ctx,month,{range:"month",chart:"compare"});
-  assert.match(html,/Billing analytics.*Average payment<strong>60.*Tax collected<strong>0.*Paid share of billed amount<strong>50%.*Drafts<strong>1/s);
+  assert.match(html,/Billing Analytics.*Average payment<strong>60.*Tax collected<strong>0.*Paid share of billed amount<strong>50%.*Drafts<strong>1/s);
   data.invoices=[];
   assert.match(overviewMetrics(ctx,report("all")),/negative.*-150/);
 });
@@ -589,8 +603,29 @@ test("expense filters and totals separate currencies, overhead, actual payments 
   assert.equal(expenseSummary(find("","1"),"2026-12-21").annual,12000);
 });
 
+test("client warnings count only past-due payable balances per client and currency",()=>{
+  const day="2026-12-21";
+  const bill={state:"open",planId:"plan",clientId:"a",amount:1800,invoice:{currency:"USD",due:"2026-12-19"}};
+  const other={...bill,clientId:"b"};
+  const dueToday={...bill,invoice:{...bill.invoice,due:day}};
+  const bank={...bill,settlement:{status:"processing"}};
+  const failed={...bill,settlement:{status:"failed"}};
+  const action={...bill,invoice:{currency:"CAD",due:"2026-12-17"},settlement:{status:"action"}};
+  const list=[bill,failed,action,other,dueToday,bank,{...bill,planId:null},{...bill,clientId:null},{...bill,amount:0},
+    {...bill,state:"paid"},{...bill,state:"draft"},{...bill,settlement:{status:"void"}},{...bill,settlement:{status:"disputed"}}];
+  const balances=clientBalances(list,day);
+  assert.equal(balances.size,2);
+  assert.equal(balances.get("a").unpaid,4);
+  assert.deepEqual(balances.get("a").late,[bill,failed,action]);
+  assert.equal(balances.get("a").days,4);
+  assert.deepEqual([...balances.get("a").totals],[["USD",3600],["CAD",1800]]);
+  assert.deepEqual(balances.get("b").late,[other]);
+  assert.equal(isOverdue(dueToday,day),false);
+  assert.equal(isOverdue(dueToday,"2026-12-22"),true);
+});
+
 test("invoice previews keep drafts and payment controls private and show the correct total",()=>{
-  const ctx={today:()=>"2026-12-21",price:n=>"$"+n/100,escapeText:v=>String(v).replaceAll("<","&lt;"),
+  const ctx={billingDay:"2026-12-21",price:n=>"$"+n/100,escapeText:v=>String(v).replaceAll("<","&lt;"),
     btn:(text,action)=>'<button data-action="'+action+'">'+text+'</button>'};
   const invoice={client:"Aspen",number:"INV-10",currency:"USD",due:"2026-12-20",tax:10,
     items:[{name:"<Design>",qty:1,rate:200,billing:"quarterly"},{name:"Training",qty:1,free:true},{name:"Setup",qty:1,rate:50}]};
@@ -613,7 +648,9 @@ test("invoice previews keep drafts and payment controls private and show the cor
   assert.equal(invoiceProgress({...signed,clientSignature:null},false).canSign,false);
   const client=invoiceCards(ctx,rows,true);
   assert.equal(client.match(/<article/g).length,2);
-  assert.match(client,/Unpaid.*Overdue · Dec 20, 2026.*3 items.*&lt;Design>.*\$200\/quarter.*Free.*\$275/s);
+  assert.match(client,/Unpaid.*Due Dec 20, 2026.*3 items.*&lt;Design>.*\$200\/quarter.*Free.*\$275/s);
+  assert.doesNotMatch(client,/Overdue/);
+  assert.match(invoiceCards(ctx,[payable],true),/Overdue · Dec 20, 2026/);
   assert.match(client,/Paid Dec 19, 2026/);
   assert.doesNotMatch(client,/Private|Draft|Delete|Mark paid|Mark unpaid|Issue|Edit|<Design>/);
   assert.match(client,/>Sign</);
@@ -642,7 +679,7 @@ test("client dashboard separates review, history and empty analytics by site",()
   assert.deepEqual(clientSections(clientPortals(ctx.data)),["Overview","Sites","Analytics","Documents","Billing","Messages","Settings"]);
   const offers=portalPage(ctx,"Proposals");
   assert.match(offers,/#proposal\/one" aria-label="Review proposal P-1/);
-  assert.match(offers,/Past proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);
+  assert.match(offers,/Past Proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);
   assert.match(offers,/No invoice created/);
   const approved=offers.split('#proposal/three')[1];
   assert.match(offers,/Awaiting signature/);
@@ -655,7 +692,7 @@ test("client dashboard separates review, history and empty analytics by site",()
   const analytics=portalPage(ctx,"Analytics","b");
   assert.match(analytics,/two.example.*Online · 200/);
   assert.doesNotMatch(analytics,/HTTP 404/);
-  assert.match(analytics,/Analytics coming soon/);
+  assert.match(analytics,/Analytics Coming Soon/);
   assert.match(portalPage(ctx,"Messages"),/id="compose"/);
 });
 

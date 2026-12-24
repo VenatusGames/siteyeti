@@ -1,3 +1,4 @@
+import {billServices} from "./group-billing.js";
 import {amounts,frequencies} from "./amounts.js";
 import {scheduleDefaults,following} from "./billing-core.js";
 
@@ -41,6 +42,21 @@ export function paidLineAmounts(invoice){
   shares.sort((a,b)=>Number(b.remainder-a.remainder)||a.index-b.index);
   for(let i=0;i<spare;i++)cents[shares[i].index]++;
   return cents;
+}
+
+// Only a schedule's first standalone payment starts a service. An invoice
+// can include both new subscriptions and renewals of already active work.
+export function profileItemsForBill(id,row,invoice,date){
+  const items=paidItems(id,invoice,date);
+  if(!row.planId)return items;
+  const services=billServices(row);
+  return items.map((item,i)=>{
+    const service=services[i];
+    if(!item||!service?.first)return null;
+    item.billing=service.cycle;
+    if(service.step>1)item.details=("Billed every "+service.step+(service.cycle==="weekly"?" weeks. ":" months. ")+item.details).slice(0,4000);
+    return item;
+  });
 }
 
 export function paidItems(invoiceId,invoice,started){

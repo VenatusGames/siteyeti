@@ -1,31 +1,36 @@
 import {FieldValue} from "firebase-admin/firestore";
-import {advance,businessDate,charge,due,invoiceKey,noticeFor,scheduledBill} from "./billing-core.js";
+import {businessDate,due,invoiceKey,noticeFor} from "./billing-core.js";
+import {sameBill,buildIssue,billGroups,billServices,reminderPolicy} from "./group-billing.js";
 import {makeEmail} from "./notifications.js";
 
 const stamp=()=>({updated:FieldValue.serverTimestamp(),by:"billing-scheduler"});
 // Dashboard and scheduler race safely on the same plan revision and invoice ID.
-export async function generate(db,id,date=businessDate()){
+export async function generate(db,id,date=businessDate(),expected){
   const plan=db.doc("billPlans/"+id);
   return db.runTransaction(async tx=>{
     const row=(await tx.get(plan)).data();
-    if(!row||!due(row,date))return false;
+    if(!row||!due(row,date)||expected&&expected!==row.next)return false;
     const p={...row,id};
-    const ref=db.doc("invoices/"+invoiceKey(p));
-    const [client,existing]=await tx.getAll(db.doc("clients/"+p.clientId),ref);
-    if(!client.exists||existing.exists)return false;
-    tx.create(ref,{...scheduledBill(p,client.data(),date),...stamp()});
-    tx.update(plan,{...advance(p,true),...stamp()});
+    const plans=p.cycle==="once"?[p]:(await tx.get(db.collection("billPlans").where("clientId","==",p.clientId)))
+      .docs.map(d=>({...d.data(),id:d.id})).filter(q=>sameBill(p,q));
+    const [client,...existing]=await tx.getAll(db.doc("clients/"+p.clientId),...plans.map(q=>db.doc("invoices/"+invoiceKey(q))));
+    if(!client.exists||existing.some(s=>s.exists))return false;
+    const issue=buildIssue(plans,client.data(),date);
+    const ref=db.doc("invoices/"+issue.id);
+    tx.create(ref,{...issue.row,...stamp()});
+    for(const u of issue.updates)tx.update(db.doc("billPlans/"+u.id),{...u.changes,...stamp()});
     tx.create(db.collection("billingLog").doc(),{...stamp(),clientId:p.clientId,target:ref.id,
-      action:"issued",currency:p.currency,amount:charge(p),fee:0,reference:p.name+" · "+p.next});
+      action:"issued",currency:p.currency,amount:issue.amount,fee:0,reference:issue.reference});
     return true;
   });
 }
 export async function runBilling(db,date=businessDate()){
   const active=await db.collection("billPlans").where("state","==","active").get();
   const errors=[];
-  for(const d of active.docs){
-    if(!due(d.data(),date))continue;
-    try{await generate(db,d.id,date);}catch{errors.push(d.id);}
+  for(const group of billGroups(active.docs.map(d=>({...d.data(),id:d.id})))){
+    const p=group.find(q=>due(q,date));
+    if(!p)continue;
+    try{await generate(db,p.id,date,p.next);}catch{errors.push(p.id);}
   }
   if(errors.length)throw Error("Billing failed for "+errors.length+" plans");
 }
@@ -33,18 +38,20 @@ export async function runBilling(db,date=businessDate()){
 // A daily delivery key survives function restarts. The provider deduplicates
 // overlapping deliveries if a worker stops between sending and saving confirmation.
 export async function remind(db,ref,date,send){
-  const r=(await ref.get()).data();
-  if(!r?.clientId||r.state!=="open")return;
+  const source=await ref.get(),r=source.data(),rUpdate=source.updateTime;
+  if(!/^[a-zA-Z0-9]{20}$/.test(r?.clientId||"")||r.state!=="open"||r.stripeTest)return;
   const profile=db.doc("clients/"+r.clientId);
   const marker=db.doc("billingDeliveries/"+ref.id+"_"+date);
-  const [client,pref,done,plan]=await db.getAll(profile,profile.collection("preferences").doc("notifications"),marker,
-    ...(r.planId?[db.doc("billPlans/"+r.planId)]:[]));
+  const [client,pref,done,...plans]=await db.getAll(profile,profile.collection("preferences").doc("notifications"),marker,
+    ...billServices(r).map(s=>db.doc("billPlans/"+s.id)));
   const c=client.data();
-  if(done.exists||!c?.active||!c.email||pref.data()?.emailEnabled===false)return;
-  const notice=noticeFor(r,plan?.data(),date);
+  if(done.exists||!c?.active||!c.email||c.email.length>254||!/^[a-z0-9_+.%'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(c.email)||
+    pref.exists&&pref.data().emailEnabled!==true||plans.some(p=>p.data()?.clientId!==r.clientId))return;
+  const notice=noticeFor(r,plans.length?reminderPolicy(plans.map(p=>p.data()||{})):undefined,date);
   if(!notice)return;
   const [latest,recipient,settings]=await db.getAll(ref,profile,profile.collection("preferences").doc("notifications"));
-  if(latest.data()?.revision!==r.revision||recipient.data()?.email!==c.email||!recipient.data().active||settings.data()?.emailEnabled===false)return;
+  if(!latest.exists||!latest.updateTime.isEqual(rUpdate)||recipient.data()?.email!==c.email||!recipient.data().active||
+    settings.exists&&settings.data().emailEnabled!==true)return;
   const sent=await send(makeEmail({kind:"billing",clientId:r.clientId,notice,to:c.email}),"billing/"+marker.id);
   if(sent===false)throw Error("Reminder rejected");
   await marker.set({invoiceId:ref.id,date,...stamp()});

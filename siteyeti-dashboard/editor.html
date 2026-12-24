@@ -36,9 +36,13 @@
  <div id="locked" hidden>Signed invoice · Editing will clear both signatures.<button id="unlock">Edit invoice</button></div>
  <label id="clientPicker" hidden>Client profile <select id="clientSelect"></select></label>
  <section id="contractPicker" hidden>
+   <div id="templateInfo" hidden>
+     <label>Template name<input id="templateName" maxlength="120" placeholder="e.g. Website and hosting"></label>
+     <p>Shared with all admins. Check the items, notes and contract for client details before saving.</p>
+   </div>
    <div class="contract-options"><label>Contract <select id="contractSelect"></select></label><button type="button" id="previewContract">Preview contract</button></div>
-   <details><summary>Review or customize terms</summary>
-     <p>Edits here apply only to this proposal. Manage shared templates in Proposals / Contracts.</p>
+   <details><summary>Review or Customize Terms</summary>
+     <p>This copy stays with the proposal. Manage shared contract templates in Documents / Templates.</p>
      <label>Contract title<input id="contractTitle" maxlength="120"></label>
      <label>Contract terms<textarea id="contractBody" maxlength="30000"></textarea></label>
    </details>
@@ -73,7 +77,7 @@
       </div>
     </section>
     <section aria-label="Line items">
-      <div class="grid headings"><span>Item &amp; description</span><span>Qty</span><span>Rate</span><span>Amount</span></div>
+      <div class="grid headings"><span>Item &amp; Description</span><span>Qty</span><span>Rate</span><span>Amount</span></div>
       <div id="items"></div>
       <div id="order-status" role="status"></div>
       <button class="link" id="add"><svg><use href="#plus"/></svg>Add item</button>
@@ -81,7 +85,7 @@
     </section>
     <section class="summary">
       <div class="notes">
-        <h2>Notes &amp; payment terms</h2>
+        <h2>Notes &amp; Payment Terms</h2>
         <textarea rows="3" data-field="notes" aria-label="Notes and payment terms" placeholder="Add payment instructions or a note for your client…"></textarea>
       </div>
       <div class="totals">
@@ -95,8 +99,8 @@
     </section>
     <p id="contractReference" hidden></p>
     <section class="signatures" aria-label="Signatures">
-      <div><h2>Client signature</h2><button class="sign" data-side="client" aria-label="Client signature"></button><div class="sign-date"></div></div>
-      <div><h2>siteYeti signature</h2><button class="sign" data-side="studio" aria-label="siteYeti signature"></button><div class="sign-date"></div></div>
+      <div><h2>Client Signature</h2><button class="sign" data-side="client" aria-label="Client Signature"></button><div class="sign-date"></div></div>
+      <div><h2>siteYeti Signature</h2><button class="sign" data-side="studio" aria-label="siteYeti Signature"></button><div class="sign-date"></div></div>
     </section>
   </div>
  </article>

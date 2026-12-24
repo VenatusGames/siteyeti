@@ -1,6 +1,7 @@
 import {randomUUID,createHash} from "node:crypto";
 import {businessDate,payable} from "./billing-core.js";
-import {invoiceTerms,canCollect,matchesProfile} from "./payment-policy.js";
+import {invoiceTerms,canCollectAll,matchesProfile} from "./payment-policy.js";
+import {billServices} from "./group-billing.js";
 import {mode} from "./stripe-mode.js";
 import {now,assertOwner,customerFor,requireThat,optionsFor} from "./stripe-consent.js";
 import {checkIntent,paymentRef,stamp,syncPayment,verifyBill} from "./stripe-settlement.js";
@@ -13,10 +14,15 @@ async function authority(tx,ctx,row,version){
     return;
   }
   if(!row.planId)return;
-  const [plan,consent]=await tx.getAll(db.doc("billPlans/"+row.planId),db.doc(mode(db).prefix+"Consents/"+row.planId));
-  const a=consent.data();
-  if(!a||!a.method||a.clientId!==clientId||version&&version!==a.version||!matchesProfile(client,a.actor)||
-    !canCollect(row,plan.data(),a,businessDate()))return;
+  const services=billServices(row);
+  const refs=await tx.getAll(...services.map(s=>db.doc("billPlans/"+s.id)),
+    ...services.map(s=>db.doc(mode(db).prefix+"Consents/"+s.id)));
+  const plans=refs.slice(0,services.length).map(s=>s.data());
+  const approvals=refs.slice(services.length).map(s=>s.data());
+  const a=approvals[0];
+  if(!a?.method||!a.customer||!version||approvals.some(c=>!c||c.clientId!==clientId||c.version!==version||
+    c.actor?.uid!==a.actor?.uid||!matchesProfile(client,c.actor)||c.method!==a.method||c.customer!==a.customer)||
+    !canCollectAll(row,plans,approvals,businessDate()))return;
   return a;
 }
 

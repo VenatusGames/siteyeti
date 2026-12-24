@@ -78,7 +78,7 @@ export function productPage(ctx,content){
       '<div class="record-copy"><h2 title="'+ctx.escapeText(p.name)+'">'+ctx.escapeText(p.name)+'</h2><p>'+ctx.escapeText(p.description)+'</p></div>'+
       '<strong class="record-price">'+productPrice(ctx,p)+'</strong>'+
       '<div class="record-actions">'+ctx.btn("Edit","product-edit",p.id)+ctx.btn("Delete","product-delete",p.id,"link danger")+'</div></article>').join("")||
-      '<div class="empty"><h3>'+(ctx.data.products.length?"No matching products":"Add your first product")+'</h3><p>'+
+      '<div class="empty"><h3>'+(ctx.data.products.length?"No Matching Products":"Add Your First Product")+'</h3><p>'+
       (ctx.data.products.length?"Try a different name or description.":"Create a reusable service here or save an item from an invoice or proposal.")+'</p></div>';
     content.querySelectorAll(".record-copy").forEach(copy=>observer.observe(copy));
   };
@@ -107,7 +107,7 @@ export async function productAction(ctx,action,id){
 }
 
 export function productForm(ctx,item={},existing=null,onSaved){
-  const box=dialog(existing?"Edit product":"New product",`
+  const box=dialog(existing?"Edit Product":"New Product",`
     <form class="product-form">
       <label>Product or service<input name="name" required maxlength="160" placeholder="Website maintenance" autofocus></label>
       <label>Description<textarea name="description" maxlength="4000" rows="3" placeholder="What’s included"></textarea></label>
@@ -169,7 +169,7 @@ export function productForm(ctx,item={},existing=null,onSaved){
 }
 
 export function pickProducts(ctx,currency,add){
-  const box=dialog("Add products",'<p>Select one or more products priced in '+ctx.escapeText(currency)+'. You can edit each line after adding it.</p>'+
+  const box=dialog("Add Products",'<p>Select one or more products priced in '+ctx.escapeText(currency)+'. You can edit each line after adding it.</p>'+
     searchBox+'<div class="product-list"></div><footer><button class="link new">New product</button><button class="cancel">Cancel</button><button class="primary" disabled>Add selected</button></footer>');
   const options=ctx.data.products.filter(p=>p.currency===currency||p.free);
   const chosen=new Set();
