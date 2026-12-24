@@ -96,5 +96,7 @@ export async function deliver(message,logo,account,sendRequest=fetch){
   });
   if(result.status===401||result.status===403)throw Error("Gmail denied the send. Check the Gmail API and Google send permission for "+sender+".");
   if(result.status===429)throw Error("Gmail’s sending limit was reached. Try again later.");
-  if(!result.ok||!(await result.json()).id)throw Error("Gmail did not confirm delivery. Check Sent before trying again.");
+  const id=result.ok&&(await result.json()).id;
+  if(!id)throw Error("Gmail did not confirm delivery. Check Sent before trying again.");
+  return id;
 }

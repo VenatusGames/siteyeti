@@ -109,20 +109,20 @@ export async function productAction(ctx,action,id){
 export function productForm(ctx,item={},existing=null,onSaved){
   const box=dialog(existing?"Edit Product":"New Product",`
     <form class="product-form">
-      <label>Product or service<input name="name" required maxlength="160" placeholder="Website maintenance" autofocus></label>
+      <label>Product or Service<input name="name" required maxlength="160" placeholder="Website maintenance" autofocus></label>
       <label>Description<textarea name="description" maxlength="4000" rows="3" placeholder="What’s included"></textarea></label>
       <div class="product-grid">
-        <label><span class="rate-title">Unit price</span><input name="rate" type="number" step="0.01" min="0.01" max="99999999.99" required placeholder="0.00"></label>
+        <label><span class="rate-title">Unit Price</span><input name="rate" type="number" step="0.01" min="0.01" max="99999999.99" required placeholder="0.00"></label>
         <label>Currency<select name="currency">${currencies.map(c=>'<option>'+c+'</option>').join("")}</select></label>
         <label>Quantity<input name="qty" type="number" step="0.001" min="0.001" max="99999" required></label>
       </div>
-      <label>Billing frequency<select name="billing">${billingOptions}</select></label>
+      <label>Billing Frequency<select name="billing">${billingOptions}</select></label>
       <div class="product-checks">
         <label><input type="checkbox" name="free">Free</label>
       </div>
       <p>These defaults can be changed on each document. Discounts stay on the individual invoice or proposal.</p>
       <p role="alert" class="danger"></p>
-      <footer><button type="button" class="cancel">Cancel</button><button class="primary">Save product</button></footer>
+      <footer><button type="button" class="cancel">Cancel</button><button class="primary">Save Product</button></footer>
     </form>`);
   const form=box.querySelector("form");
   const field=name=>form.elements.namedItem(name);
@@ -138,7 +138,7 @@ export function productForm(ctx,item={},existing=null,onSaved){
     const free=field("free").checked;
     field("rate").required=!free;
     field("rate").min=free?"0":"0.01";
-    form.querySelector(".rate-title").textContent=free?"Original unit price (optional)":"Unit price";
+    form.querySelector(".rate-title").textContent=free?"Original Unit Price (optional)":"Unit Price";
   };
   field("free").onchange();
   form.onsubmit=async event=>{
@@ -170,7 +170,7 @@ export function productForm(ctx,item={},existing=null,onSaved){
 
 export function pickProducts(ctx,currency,add){
   const box=dialog("Add Products",'<p>Select one or more products priced in '+ctx.escapeText(currency)+'. You can edit each line after adding it.</p>'+
-    searchBox+'<div class="product-list"></div><footer><button class="link new">New product</button><button class="cancel">Cancel</button><button class="primary" disabled>Add selected</button></footer>');
+    searchBox+'<div class="product-list"></div><footer><button class="link new">New Product</button><button class="cancel">Cancel</button><button class="primary" disabled>Add Selected</button></footer>');
   const options=ctx.data.products.filter(p=>p.currency===currency||p.free);
   const chosen=new Set();
   const list=box.querySelector(".product-list");
@@ -187,7 +187,7 @@ export function pickProducts(ctx,currency,add){
     if(checkbox.checked)chosen.add(checkbox.value);
     else chosen.delete(checkbox.value);
     submit.disabled=!chosen.size;
-    submit.textContent=chosen.size?"Add selected ("+chosen.size+")":"Add selected";
+    submit.textContent=chosen.size?"Add Selected ("+chosen.size+")":"Add Selected";
   };
   submit.onclick=()=>{
     const items=[...chosen].map(id=>options.find(p=>p.id===id));

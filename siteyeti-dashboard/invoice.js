@@ -9,17 +9,17 @@ const icon = name => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>'
 const {initial, invoices, save, closeEditor, proposal, template} = window.editor;
 const {clients,clientId,payment}=window.editor;
 if(!proposal)$("#payment").textContent=payment;
-if(!proposal && payment==="paid")$(".total label").firstChild.textContent="Total paid ";
+if(!proposal && payment==="paid")$(".total label").firstChild.textContent="Total Paid ";
 if(proposal){
   document.body.classList.add("proposal");
   $("h1").textContent="Proposal";
   $(".app-title").textContent="Proposal Studio";
-  $(".details>div:nth-child(2) h2").textContent="Prepared for";
-  $(".number input").setAttribute("aria-label","Proposal number");
-  $(".total label").firstChild.textContent="All items ";
+  $(".details>div:nth-child(2) h2").textContent="Prepared For";
+  $(".number input").setAttribute("aria-label","Proposal Number");
+  $(".total label").firstChild.textContent="All Items ";
   $(".dates label:last-child").hidden=true;
   $(".signatures").hidden=true;
-  $("#library").setAttribute("aria-label","Close proposal");
+  $("#library").setAttribute("aria-label","Close Proposal");
   $("#invoiceDiscount").title="Proposal Discount";
   if(template){
     document.body.classList.add("template");
@@ -30,8 +30,8 @@ if(proposal){
     $("#templateName").value=template.title;
     $("#templateName").oninput=persist;
     $("#create").classList.add("primary");
-    $("#create").textContent="Save template";
-    $("#library").setAttribute("aria-label","Close template");
+    $("#create").textContent="Save Template";
+    $("#library").setAttribute("aria-label","Close Template");
   }
 }
 const blankItem = () => ({name:"", description:"", qty:"1", rate:""});
@@ -93,14 +93,14 @@ function discountButton(button, discount, saved) {
   button.classList.toggle("applied", !!discount);
   button.classList.toggle("no-saving", !saved);
   if (!discount) {
-    button.innerHTML = icon("plus") + (invoice ? (proposal?"Add proposal discount":"Add invoice discount") : "Add discount");
+    button.innerHTML = icon("plus") + (invoice ? (proposal?"Add Proposal Discount":"Add Invoice Discount") : "Add Discount");
     button.title = invoice ? "Discount the subtotal before tax" : "Discount this line item";
     return;
   }
   const label = discount.label || (invoice ? (proposal?"Proposal Discount":"Invoice Discount") : "Discount");
   const percent = discount.type === "percent" ? " (" + discount.value + "%)" : "";
   button.textContent = label + percent + (invoice ? "" : " −" + format(saved));
-  button.title = "Edit or remove discount";
+  button.title = "Edit or Remove Discount";
   button.insertAdjacentHTML("beforeend",icon("pencil"));
 }
 $("#line").content.querySelector(".billing").innerHTML=billingOptions;
@@ -445,7 +445,7 @@ window.editor.refresh=info=>{
 function showSignatures() {
   if(signing){
     $("#payment").textContent=signing.paymentLabel||(signing.state==="paid"?"Paid":current.due&&current.due<dateAfter()?"Unpaid · overdue":"Unpaid");
-    $(".total label").firstChild.textContent=signing.state==="paid"?"Total paid ":"Total ";
+    $(".total label").firstChild.textContent=signing.state==="paid"?"Total Paid ":"Total ";
     $("#signing").hidden=false;
     $("#step").textContent=signing.label;
     $("#sign-now").hidden=!signing.canSign;
@@ -465,7 +465,7 @@ function showSignatures() {
     button.disabled = !signing?.canSign||signing.side!==key;
     const live=signing?.signatures[key];
     const sig=live||(!signing||signing.state==="paid"?current.signatures[key]:null);
-    button.innerHTML = button.disabled?"":icon("pen") + "<span>Sign here</span>";
+    button.innerHTML = button.disabled?"":icon("pen") + "<span>Sign Here</span>";
     button.nextElementSibling.textContent = !signing?"Available after issue":signing.state==="paid"?"":button.disabled?"Awaiting signature":"Your signature is needed";
     button.title = button.disabled?"":"Draw or type a signature";
     if (sig) {

@@ -55,11 +55,11 @@ export function openSiteAccess(ctx,site,page=null){
   const code=[db.app.options.projectId,site.id,site.portalId,db.app.options.apiKey].join(":");
   const controls=page?"":`<details class="portal-setup"><summary>Connect This Site</summary>
     <p>Install the connector on this site’s server and use this site’s connection code. Turning on Site Portal alone won’t change the site’s login.</p>
-    <label>Connection code<input readonly value="${h(code)}"></label>
-    <div class="tools"><button type="button" class="copy">Copy code</button>
-      <a href="site-portal.mjs" download>Download connector</a></div>
+    <label>Connection Code<input readonly value="${h(code)}"></label>
+    <div class="tools"><button type="button" class="copy">Copy Code</button>
+      <a href="site-portal.mjs" download>Download Connector</a></div>
     <p>Call signIn(email, password) at login and verify(token) before each protected request.</p>
-    <a href="site-portal.md" download>Download integration guide</a></details>`;
+    <a href="site-portal.md" download>Download Integration Guide</a></details>`;
   const heading=page?`<div class="member-site">
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 9h18M7 6.5h1M11 6.5h1"/></svg>
     <div><h2 id="site-access-title">${h(site.label)}</h2><small>${h(new URL(site.url).host)}</small></div></div>`:
@@ -67,15 +67,15 @@ export function openSiteAccess(ctx,site,page=null){
       <strong class="portal-site">${h(site.label)}</strong>`;
   box.innerHTML=`${heading}
     <p>Users can sign in to this website’s portal only. They won’t have access to your siteYeti dashboard.</p>${controls}
-    <section class="portal-directory"><div class="split"><h3>People with Access</h3><button class="primary add" disabled>+ Add user</button></div>
+    <section class="portal-directory"><div class="split"><h3>People with Access</h3><button class="primary add" disabled>+ Add User</button></div>
       <div class="people" aria-live="polite"><p>Loading logins…</p></div></section>
     <form hidden autocomplete="off">
       <h3></h3>
-      <label>Work email<input type="email" name="email" maxlength="254" required autocomplete="off" placeholder="name@example.com"></label>
-      <label>New password<input name="password" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>
+      <label>Work Email<input type="email" name="email" maxlength="254" required autocomplete="off" placeholder="name@example.com"></label>
+      <label>New Password<input name="password" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>
       <small>Use at least 15 characters. Share the login privately. No email will be sent.</small>
-      <label>Confirm password<input name="repeat" type="password" required autocomplete="new-password"></label>
-      <footer><button type="button" class="cancel">Cancel</button><button class="primary save">Create login</button></footer>
+      <label>Confirm Password<input name="repeat" type="password" required autocomplete="new-password"></label>
+      <footer><button type="button" class="cancel">Cancel</button><button class="primary save">Create Login</button></footer>
     </form><p role="alert" class="danger"></p>`;
   const $=s=>box.querySelector(s);
   const form=$("form"),directory=$(".portal-directory"),error=$("[role=alert]");
@@ -103,7 +103,7 @@ export function openSiteAccess(ctx,site,page=null){
     fields.email.value=person?.email||"";
     fields.email.readOnly=!!person;
     $("form h3").textContent=person?"Reset Password":"Add User";
-    $(".save").textContent=person?"Reset password":"Create user";
+    $(".save").textContent=person?"Reset Password":"Create User";
     (person?fields.password:fields.email).focus();
   }
   if(!page)$(".done").onclick=()=>box.close();
@@ -150,7 +150,7 @@ export function openSiteAccess(ctx,site,page=null){
     people=snap.docs.map(d=>d.data()).sort((a,b)=>a.email.localeCompare(b.email));
     $(".add").disabled=busy;
     $(".people").innerHTML=people.map((p,i)=>`<div class="row"><strong>${h(p.email)}</strong><div class="tools">
-      <button data-index="${i}" class="link reset">Reset password</button>
+      <button data-index="${i}" class="link reset">Reset Password</button>
       <button data-index="${i}" class="link danger">Revoke</button></div></div>`).join("")||
       "<p>No users yet. Add a user to give them access to this site.</p>";
   },()=>{

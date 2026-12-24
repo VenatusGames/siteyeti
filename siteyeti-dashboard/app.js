@@ -3,7 +3,7 @@ import {checkout,localPayments,productionPayments,watchPaymentPlans,offerAutopay
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
 import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,updateDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
 import {trackUnread,observeThread,chatFolders} from "./unread.js";
-import {adminOverview,paintSupport,refreshClock} from "./overview.js";
+import {adminOverview,attentionTasks,overviewShortcut,paintSupport,refreshClock} from "./overview.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
@@ -26,7 +26,8 @@ import {createListSearch} from "./list-search.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
-import {clientAction,directory,profile,ownProfile,watchPortal,passwordDialog} from "./clients.js";
+import {clientAction,directory,profile,ownProfile,watchPortal,passwordDialog,isProspect} from "./clients.js";
+import {mountOutreach} from "./outreach.js";
 import {clientAvatar} from "./client-picture.js";
 import {editAdminAccount} from "./admin-account.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
@@ -59,7 +60,7 @@ const paths={
 };
 const workspaceSections=["Overview","Clients","Sites","Documents","Billing","Products","Revenue","Messages"];
 const marketingSections=["Demos","Email"];
-const adminSections=[...workspaceSections,...marketingSections,"Planning"];
+const adminSections=[...workspaceSections,...marketingSections,"Planning","Needs Attention"];
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",unread,selectedSite="",stopPlanning,planningWidget,stopDemos,siteDirectory,clientPanels;
 let proposalSignature,editAccount;
@@ -73,6 +74,7 @@ const reportView={range:"all",chart:"compare",month:""};
 const filters={search:"",client:"",billing:""};
 const expenseContext=()=>({...context(),money,metric,filters});
 data.clients=[];
+data.prospects=[];
 data.emailTemplates=[];
 data.contractTemplates=[];
 data.proposalTemplates=[];
@@ -97,7 +99,7 @@ function showClient(id,tab="Overview"){
   window.scrollTo(0,0);
 }
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
-const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,payments,proposalSignature,editAccount,reviewer:replyName||user.email,invoiceList,showClient,changeInvoice,render,editorQuery,billingSummary,open:id=>{
+const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,adminEmail:user.email,payments,proposalSignature,editAccount,reviewer:replyName||user.email,invoiceList,showClient,changeInvoice,render,editorQuery,billingSummary,open:id=>{
   documentTab="Proposals";section="Documents";proposalId=id;render();window.scrollTo(0,0);
 },openBilling:currency=>{
   billing.tab="Overview";billing.currency=currency;
@@ -108,7 +110,12 @@ const siteChecks=new Map();
 const checkInterval=5*60*1000;
 const btn=(name,action,id="",style="")=>'<button class="'+style+'" data-action="'+action+'" data-id="'+escapeText(id)+'">'+escapeText(name)+'</button>';
 const empty=(title,body)=>'<div class="empty"><img alt="" src="assets/yeti-face.svg"><h3>'+title+'</h3><p>'+body+'</p></div>';
-const metric=(label,value,info)=>'<div class="metric"><small>'+label+'</small><strong>'+escapeText(value)+'</strong><small>'+info+'</small></div>';
+function metric(label,value,info,destination){
+  const body='<small>'+label+'</small><strong>'+escapeText(value)+'</strong><small>'+info+'</small>';
+  if(destination==="Expenses")return '<button class="metric" data-action="expense-client" data-id="">'+body+'</button>';
+  if(destination==="Invoices")return '<button class="metric" data-action="nav" data-id="Invoices">'+body+'</button>';
+  return '<div class="metric">'+body+'</div>';
+}
 const stamp=()=>({by:user.uid,updated:serverTimestamp()});
 const price=(n,c=money)=>(n/100).toLocaleString("en-US",{style:"currency",currency:c});
 const when=t=>t?.toDate().toLocaleString() || "Saving…";
@@ -140,7 +147,7 @@ function setupDrawer(){
     sidebar.hidden=!open;
     sidebar.inert=!open;
     toggle.setAttribute("aria-expanded",String(open));
-    toggle.title=(open?"Close":"Open")+" sidebar";
+    toggle.title=(open?"Close":"Open")+" Sidebar";
     toggle.setAttribute("aria-label",toggle.title);
   }
   settle();
@@ -287,16 +294,16 @@ function blocked(){
 async function start(){
   if(portal){
     $(".welcome h1").textContent="Client Portal";
-    $(".welcome small").textContent="Private client access";
+    $(".welcome small").textContent="Private Client Access";
   }
   if(review){
     document.body.classList.add("client-review");
     $(".welcome h1").textContent="Review Proposal";
-    $(".welcome small").textContent="Private client link";
+    $(".welcome small").textContent="Private Client Link";
   }
   if(invite){
     $(".welcome h1").textContent="Client Messages";
-    $(".welcome small").textContent="Private conversation";
+    $(".welcome small").textContent="Private Conversation";
   }
   const config=EMULATOR_TEST?{projectId:"demo-siteyeti",apiKey:"demo-key",authDomain:"demo-siteyeti.firebaseapp.com",appId:"demo-app"}:window.siteYetiFirebase;
   if(EMULATOR_TEST&&!testCheckout&&!new URLSearchParams(location.search).has("passwordTest")){
@@ -375,7 +382,7 @@ async function authorize(account){
   if(auth && auth.currentUser!==account)return;
   if((invite||review) && (!permit.data()?.active || !permit.data().clientId))return blocked();
   user=account;
-  $("#who").textContent=password?"Client account":user.email;
+  $("#who").textContent=password?"Client Account":user.email;
   $("#logout").onclick=logout;
   setupDrawer();
   $("#gate").hidden=true;
@@ -501,7 +508,7 @@ function sites(list,cards=section==="Sites"){
     const [label,status]=siteStatus(!navigator.onLine?"Browser offline":local?.running?"Checking…":local?.unsaved||s.result);
     const badge='<span class="tag '+status+'" title="Updated '+escapeText(when(s.updated))+'">'+escapeText(label)+'</span>';
     const link='<a class="out-link" href="'+escapeText(s.url)+'" title="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer"><span>'+escapeText(name)+'</span>'+arrowOut+'</a>';
-    const check=portal?'<button data-action="portal-nav" data-id="Analytics" data-site="'+escapeText(s.id)+'">View analytics</button>':btn("Check","check",s.id);
+    const check=portal?'<button data-action="portal-nav" data-id="Analytics" data-site="'+escapeText(s.id)+'">View Analytics</button>':btn("Check","check",s.id);
     const access=s.sitePortal&&s.portalId?btn("Site Portal","site-access",s.id,"portal-open"):"";
     if(!cards){
       const details=[kind,portal?address:client,inactive?"Inactive":"",!portal&&when(s.updated)].filter(Boolean);
@@ -577,7 +584,9 @@ function render(){
   if(viewer&&!visibleContracts().some(p=>p.id===viewer.dataset.record))viewer.close();
   const activeClient=!portal&&section==="Clients"&&data.clients.find(c=>c.id===clientId);
   if(!activeClient){clientTab="Overview";clientDraft="";}
-  if(clientPanels&&(!activeClient||clientPanels.id!==activeClient.id||clientPanels.name!==activeClient.name||clientPanels.tab!==clientTab)){
+  const potential=activeClient&&isProspect(data,activeClient.id);
+  if(clientPanels&&(!activeClient||clientPanels.id!==activeClient.id||clientPanels.name!==activeClient.name||clientPanels.tab!==clientTab||
+    clientPanels.email!==activeClient.email||clientPanels.potential!==potential)){
     clientPanels.stop();
     clientPanels=null;
   }
@@ -611,18 +620,19 @@ function render(){
   const label=name=>portal&&name==="Messages"?"Support":name;
   const badge='<span class="unread-count" hidden></span>';
   const queue=documentQueue(data,portal);
-  const selected=section==="Planning"?"Overview":section;
+  const selected=section==="Planning"||section==="Needs Attention"?"Overview":section;
   const navigation=names=>names.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(selected===name?"active":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"||name==="Documents"?badge:"")+'</button>').join("");
-  $("nav").innerHTML=invite?"":portal?navigation(clientSections(portals)):navigation(workspaceSections)+
-    '<div class="marketing-nav" role="group" aria-labelledby="marketing-title"><h2 id="marketing-title">Marketing</h2>'+
-    navigation(marketingSections)+'</div>';
+  const navGroup=(id,title,sections)=>'<div class="nav-group '+id+'-nav" role="group" aria-labelledby="'+id+'-title">'+
+    '<h2 id="'+id+'-title">'+title+'</h2>'+navigation(sections)+'</div>';
+  $("nav").innerHTML=invite?"":portal?navigation(clientSections(portals)):
+    navGroup("dashboard","siteYeti Dashboard",workspaceSections)+navGroup("marketing","Marketing",marketingSections);
   paintDocumentBadge(queue.total);
   unread?.paint();
   $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
   $("#title").textContent=label(section);
   const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
   const currency='<select aria-label="Reporting currency" id="money">'+currencies.map(c=>'<option '+(money===c?"selected":"")+'>'+c+'</option>').join("")+'</select>';
-  const create=btn("+ New invoice","create","","primary");
+  const create=btn("+ New Invoice","create","","primary");
   $("#actions").innerHTML="";
   const tabs=$("#document-tabs");
   const documents=section==="Documents";
@@ -669,9 +679,8 @@ function render(){
     html=portalPage({...context(),sites,notifications,passwordSession},list,selectedSite);
   }else if(section==="Revenue"||section==="Overview"){
     $("#actions").innerHTML=showOverview?
-      '<time class="overview-clock"><strong></strong><span></span></time>'+currency+
-      btn("+ New Client","client-new")+btn("+ New Proposal","proposal-new","","primary"):
-      currency+(expenseError?"":btn("+ Add expense","expense-new","","primary"));
+      '<time class="overview-clock"><strong></strong><span></span></time>'+currency:
+      currency+(expenseError?"":btn("+ Add Expense","expense-new","","primary"));
     $("#money").onchange=e=>{money=e.target.value;render()};
     if(section==="Revenue"){
       const tabs='<div class="finance-tabs" role="group" aria-label="Financial reports">'+["Revenue","Expenses"].map(name=>
@@ -687,6 +696,9 @@ function render(){
       html='<div class="split">'+tabs+range+'</div>'+warning+(financeTab==="Revenue"?finance():"");
       if(financeTab==="Revenue")html+=forecastPanel(context(),money);
     }else html=adminOverview({...context(),paths,sites},queue,finance(),siteChecks,navigator.onLine);
+  }else if(section==="Needs Attention"){
+    $("#actions").innerHTML=btn("Back to Overview","nav","Overview");
+    html=attentionTasks({...context(),paths},queue,siteChecks,navigator.onLine,true);
   }else if(section==="Demos"){
     stopDemos=mountDemos(context(),$("#content"),$("#actions"));
     return;
@@ -696,10 +708,10 @@ function render(){
   }else if(documents){
     const selected=data.proposals.find(p=>p.id===proposalId);
     if(selected)$("#title").textContent=selected.contract?"Proposal & Contract":"Proposal Preview";
-    $("#actions").innerHTML=selected?btn("All proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):
+    $("#actions").innerHTML=selected?btn("All Proposals","nav","Proposals")+btn("Print / PDF","proposal-print",selected.id,"primary"):
       documentTab==="Invoices"?create:documentTab==="Templates"?
-        btn("+ Proposal template","template-new","","primary")+btn("+ Contract template","contract-new"):
-      documentTab==="Proposals"?btn("+ New proposal","proposal-new","","primary"):"";
+        btn("+ Proposal Template","template-new","","primary")+btn("+ Contract Template","contract-new"):
+      documentTab==="Proposals"?btn("+ New Proposal","proposal-new","","primary"):"";
     if(documentTab==="Signed Documents"&&!selected){
       const input=$("#contract-search");
       const previous=input&&{value:input.value,focused:document.activeElement===input,start:input.selectionStart,end:input.selectionEnd};
@@ -718,26 +730,27 @@ function render(){
       if(others.length)html+='<section class="offer-group"><h2>Other Proposals &amp; Contracts</h2>'+proposalList(context(),others,true)+'</section>';
     }else html=proposalList(context(),data.proposals,true);
   }else if(section==="Products"){
-    $("#actions").innerHTML=btn("+ New product","product-new","","primary");
+    $("#actions").innerHTML=btn("+ New Product","product-new","","primary");
     productPage(context(),$("#content"));
     return;
   }else if(section==="Clients"){
     const client=activeClient;
     $("#title").textContent=client?"Client Profile":"Clients";
-    $("#actions").innerHTML=client?btn("All clients","nav","Clients"):'<button id="clients-overdue" aria-pressed="false" hidden>Overdue</button>'+btn("+ New client","client-new","","primary");
+    $("#actions").innerHTML=client?btn("All Clients","nav","Clients"):'<button id="clients-overdue" aria-pressed="false" hidden>Overdue</button>'+btn("+ New Client","client-new","","primary");
     html=client?profile({...context(),paths,sites},client,clientTab):directory(context());
   }else if(section==="Sites"){
-    $("#actions").innerHTML=btn("+ Add site or tool","client-asset","","primary");
+    $("#actions").innerHTML=btn("+ Add Site or Tool","client-asset","","primary");
     html=siteDirectoryPage();
   }else if(section==="Email"){
     emailPage(context(),$("#content"),$("#actions"));
     return;
   }else if(section==="Messages"){
-    if(!invite)$("#actions").innerHTML=btn("+ Start chat","newRoom","","primary");
+    if(!invite)$("#actions").innerHTML=btn("+ Start Chat","newRoom","","primary");
     html=messages();
   }
   renderContent(html);
   if(showOverview){
+    $(".overview-finance .split").append($("#money"));
     refreshClock();
     const panel=$(".planning-widget");
     if(planningWidget)panel.replaceWith(planningWidget.panel);
@@ -747,16 +760,17 @@ function render(){
       planningWidget={panel,stop(){clearInterval(clockTimer);stop();}};
     }
   }
-  const panel=activeClient&&$(".client-notes,.client-work");
+  const panel=activeClient&&$(".client-notes,.client-work,.client-outreach");
   if(panel){
     if(clientPanels){
       panel.replaceWith(clientPanels.panel);
       clientPanels.refresh?.();
     }
     else{
-      const watcher=clientTab==="Notes"?{stop:mountClientNotes({...context(),editor:()=>replyName||user.email},activeClient,panel)}:
+      const watcher=panel.matches(".client-outreach")?{stop:mountOutreach(context(),activeClient,panel,clientTab,potential)}:
+        clientTab==="Notes"?{stop:mountClientNotes({...context(),editor:()=>replyName||user.email},activeClient,panel)}:
         mountClientWork({...context(),money},activeClient,panel);
-      clientPanels={id:activeClient.id,name:activeClient.name,tab:clientTab,panel,...watcher};
+      clientPanels={id:activeClient.id,name:activeClient.name,email:activeClient.email,potential,tab:clientTab,panel,...watcher};
     }
   }
   if(searchable)listSearch.bind(list,data,!!portal);
@@ -805,13 +819,13 @@ function messages(){
         <div class="chat-client"><h2 title="${escapeText(name)}">${escapeText(name)}</h2>
           ${contact?'<small title="'+escapeText(contact)+'">'+escapeText(contact)+'</small>':""}</div>
         <div class="chat-preview"><strong></strong><p class="last-message">No messages yet.</p></div>
-        <div class="chat-footer"><time></time><button class="link" data-action="room" data-id="${escapeText(r.id)}" aria-label="Open chat with ${escapeText(name)}">Open chat ${arrowOut}</button></div>
+        <div class="chat-footer"><time></time><button class="link" data-action="room" data-id="${escapeText(r.id)}" aria-label="Open Chat with ${escapeText(name)}">Open Chat ${arrowOut}</button></div>
       </article>`;
     }).join("")+'</section>';
   }
   const past=!invite&&former.has(room.id);
   return '<section class="panel"><div class="split"><h2>'+escapeText(invite?"siteYeti Support":data.clients.find(c=>c.id===room.clientId)?.name||room.archivedName||room.email||"Former client")+'</h2>'+
-    (invite?"":'<div class="tools">'+(past?archiveButton(room,archived.has(room.id)):"")+btn(archiveOpen?"Archived chats":"All chats","room")+'</div>')+
+    (invite?"":'<div class="tools">'+(past?archiveButton(room,archived.has(room.id)):"")+btn(archiveOpen?"Archived Chats":"All Chats","room")+'</div>')+
     '</div><div class="thread" aria-live="polite"></div>'+(!past&&room.active&&room.clientId?'<form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form>':'<p>This conversation is closed.</p>')+'</section>';
 }
 function showPreview(row,message){
@@ -889,9 +903,10 @@ function promptForm(title,fields,submit,button="Save"){
   };
   modal.showModal();
 }
+const showsSiteHealth=()=>section==="Sites"||section==="Overview"||section==="Needs Attention";
 function refreshSites(){
   if(!user||portal||review||invite||document.hidden||!navigator.onLine)return;
-  const visible=section==="Sites"||section==="Overview"?data.sites:[];
+  const visible=showsSiteHealth()?data.sites:[];
   let available=4-[...siteChecks.values()].filter(x=>x.running).length;
   for(const site of visible){
     const last=siteChecks.get(site.id);
@@ -903,7 +918,7 @@ function refreshSites(){
 setInterval(refreshSites,30000);
 document.addEventListener("visibilitychange",refreshSites);
 function connectivityChanged(){
-  if(user&&!portal&&!review&&!invite&&(section==="Sites"||section==="Overview"))render();
+  if(user&&!portal&&!review&&!invite&&showsSiteHealth())render();
 }
 window.addEventListener("online",connectivityChanged);
 window.addEventListener("offline",connectivityChanged);
@@ -931,7 +946,7 @@ async function checkSite(site){
     if(siteChecks.get(id)===state){
       state.running=false;
       state.time=navigator.onLine?Date.now():0;
-      if(section==="Sites"||section==="Overview")render();
+      if(showsSiteHealth())render();
     }
   }
 }
@@ -939,12 +954,12 @@ function newRoom(){
   const options=data.clients.filter(c=>c.active).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>
     '<option value="'+escapeText(c.id)+'">'+escapeText(c.name+" · "+(c.username?"@"+c.username:c.email))+'</option>');
   if(!options.length)return toast("Enable portal access on a client profile to start a chat.");
-  promptForm("Start Client Chat",'<label>Client<select required><option value="">Choose a client</option>'+options.join("")+'</select></label><p>Open this client’s existing portal conversation.</p>',async id=>{
+  promptForm("Start Client Chat",'<label>Client<select required><option value="">Choose a Client</option>'+options.join("")+'</select></label><p>Open this client’s existing portal conversation.</p>',async id=>{
     if(!data.clients.some(c=>c.id===id&&c.active))throw Error("Portal access is disabled.");
     roomId=id;
     if(archiveOpen){archiveOpen=false;syncInbox();}
     render();
-  },"Open chat");
+  },"Open Chat");
 }
 async function changeInvoice(id,revision,changes,details={}){
   const ref=doc(db,"invoices",id);
@@ -985,7 +1000,7 @@ function signingInfo(record){
 function edit(record,proposal=false,client=null,{source,fromTemplate,contract,template}={}){
   const frame=document.createElement("iframe");
   frame.className="document-editor";
-  frame.title=template?"Proposal template editor":proposal?"Proposal editor":"Invoice editor";
+  frame.title=template?"Proposal Template Editor":proposal?"Proposal Editor":"Invoice Editor";
   const templateId=template&&(template.id||crypto.randomUUID());
   let revision=template?.revision||record?.revision||0;
   const issued=!proposal&&record&&record.state!=="draft";
@@ -1067,7 +1082,7 @@ function edit(record,proposal=false,client=null,{source,fromTemplate,contract,te
   document.body.append(frame);
 }
 document.addEventListener("click",async e=>{
-  const button=e.target.closest("[data-action]");
+  const button=e.target.closest("[data-action]")||((section==="Overview"||section==="Needs Attention")&&overviewShortcut(e.target));
   if(!button || !user || invite || review)return;
   const {action,id}=button.dataset;
   const invoice=data.invoices.find(x=>x.id===id);
@@ -1156,7 +1171,7 @@ document.addEventListener("click",async e=>{
       selectSection(id);
       financeTab="Revenue";
       render();
-      if(id==="Planning"||id==="Overview")window.scrollTo(0,0);
+      if(id==="Planning"||id==="Overview"||id==="Needs Attention"||button.closest(".overview-summary,.overview-lists,.task-page"))window.scrollTo(0,0);
     }
     if(action.startsWith("template-"))return await templateAction(context(),action,id);
     if(["contract-new","contract-preview","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
@@ -1231,7 +1246,7 @@ document.addEventListener("click",async e=>{
       toast(archived?"Chat archived":"Chat restored to inbox");
     }
     if(action==="room"){
-      const fromOverview=section==="Overview";
+      const fromOverview=section==="Overview"||section==="Needs Attention";
       section="Messages";roomId=id;
       if(id)archiveOpen=chatFolders(data).archived.has(id);
       syncInbox();render();

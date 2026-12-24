@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
 import {clientBalances,isOverdue} from "./client-balances.js";
+import {emailClient,demoState} from "./outreach.js";
+import {directory} from "./clients.js";
 import {probeSite,siteStatus} from "./site-health.js";
-import {pendingSupport,siteWarnings} from "./overview.js";
+import {adminOverview,attentionTasks,pendingSupport,siteWarnings} from "./overview.js";
 import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentTabs,clientDocumentTabs,documentQueue} from "./portal.js";
 import {loginError,validateNewPassword,changeOwnPassword} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
@@ -18,6 +20,44 @@ import {templates,terms,contractLibrary,templateSheet} from "./contracts.js";
 import {needsContract,needsStudio,latestContract} from "./proposals.js";
 import {templateRecord,reusableContent,proposalLibrary,templateAction} from "./proposal-templates.js";
 import {signedCards,contractDocument,signedFor,allSigned,signedArchive} from "./signed-contracts.js";
+
+test("Overview keeps creation shortcuts together below the lists and links to a full task view",()=>{
+  const data={clients:[],sites:[],proposals:[],invoices:[]};
+  const ctx={data,paths:{},btn:(label,action,id)=>label+"|"+action+"|"+id,sites:()=>"",invoiceList:()=>"",escapeText:String};
+  const queue={waiting:[],invoiceActions:[]};
+  const html=adminOverview(ctx,queue,"",new Map(),true);
+  assert.match(html,/View All\|nav\|Needs Attention/);
+  assert.match(html,/Site Health.*overview-shortcuts.*New Client\|client-new.*New Proposal\|proposal-new/s);
+  assert.doesNotMatch(html,/New Invoice/);
+  const tasks=attentionTasks(ctx,queue,new Map(),true,true);
+  assert.match(tasks,/task-page.*data-id="Messages".*data-id="Documents".*data-id="Sites"/s);
+  assert.doesNotMatch(tasks,/View All\|nav\|Needs Attention/);
+});
+
+test("prospects are grouped separately, searchable and independent of portal access",()=>{
+  const clients=[{id:"p",name:"Possible",email:"",active:false},{id:"c",name:"Current",active:true}];
+  const data={clients,sites:[],invoices:[],prospects:[{id:"p"}]};
+  const html=directory({data,escapeText:String});
+  assert.match(html,/Clients<\/h2>.*data-record="c".*Portal enabled.*Potential Clients<\/h2>.*data-record="p".*Potential Client<.*Portal disabled/);
+  assert.equal(html.match(/data-record="p"/g).length,1);
+  assert(matchesQuery("potential")(searchIndex("Clients",data).get("p")));
+  data.prospects=[];
+  assert.doesNotMatch(directory({data,escapeText:String}),/Potential Client/);
+  assert.equal(clients[0].active,false);
+});
+test("outreach only associates unambiguous recipients and current published demo versions",()=>{
+  const a={id:"a",email:"one@example.org"},b={id:"b",email:""};
+  assert.equal(emailClient([a,b]," ONE@example.org "),a);
+  assert.equal(emailClient([a,b],"other@example.org","a"),null);
+  assert.equal(emailClient([a,b],a.email,"b"),null);
+  assert.equal(emailClient([a,b],"other@example.org","b"),b);
+  assert.equal(emailClient([a,{...a,id:"c"}],a.email),null);
+  const link={version:"v1"};
+  assert.equal(demoState(link,link,{...link,active:true}),"Active");
+  assert.equal(demoState(link,link,{version:"v2",active:true}),"Locked");
+  assert.equal(demoState(link,{version:"v2"},{...link,active:true}),"Version Changed");
+  assert.equal(demoState(link,null,null),"Unavailable");
+});
 
 test("overview tracks conversations waiting for any staff reply independently of read receipts",()=>{
   const clients=["first","second","third","closed","archived"].map(id=>({id,name:id}));
@@ -80,6 +120,31 @@ test("only former client chats can move between the inbox and archive",()=>{
   rooms[1].archived=false;
   assert.deepEqual([...chatFolders({clients,rooms}).archived],["legacy"]);
   assert.equal(rooms[1].active,false);
+});
+
+test("Needs Attention separates the next signer for each proposal, contract and invoice",()=>{
+  const proposal={id:"offer",clientId:"one",active:true,state:"sent",contract:{},snapshot:'{"number":"P1"}'};
+  const bill={id:"both",clientId:"two",state:"open",amount:900,invoice:{number:"I1"}};
+  const data={clients:[{id:"one",name:"First"},{id:"two",name:"Second"}],sites:[],
+    proposals:[proposal,{...proposal,id:"withdrawn",active:false},{...proposal,id:"deleted",clientId:"gone"}],
+    invoices:[bill,{...bill,id:"paid",state:"paid"},{...bill,id:"pending",settlement:{status:"processing"}},
+      {...bill,id:"recurring",planId:"plan"},{...bill,id:"contract",contractId:"signed"}]};
+  const render=full=>attentionTasks({data,paths:{},escapeText:String,btn:()=>""},documentQueue(data),new Map(),true,full);
+  for(const full of [false,true]){
+    const html=render(full);
+    assert.match(html,/Admin to Sign<span class="task-count">1<.*data-id="both".*Client to Sign<span class="task-count">2</);
+    assert.match(html,/data-action="proposal-open" data-id="offer".*First.*Proposal · P1.*data-action="edit" data-id="both".*Second.*Invoice · I1/);
+    assert.doesNotMatch(html,/data-id="(withdrawn|deleted|paid|pending|recurring|contract)"/);
+  }
+  Object.assign(proposal,{state:"accepted",clientSignature:{}});
+  bill.studioSignature={};
+  assert.match(render(),/No admin signatures needed.*Client to Sign.*Contract · P1.*Invoice · I1/);
+  proposal.clientContractSignature={};
+  assert.match(render(),/Admin to Sign.*Contract · P1.*data-id="Invoices".*Client to Sign.*Invoice · I1/);
+  proposal.studioContractSignature={};
+  bill.clientSignature={};
+  assert.match(render(),/No admin signatures needed.*No client signatures needed/);
+  assert.equal(documentQueue(data,"two").invoiceActions.includes(bill),true);
 });
 
 test("the Documents badge follows a shared proposal through both signatures",()=>{
@@ -187,8 +252,8 @@ test("the same client proposal card follows both approvals and the studio counte
   const html=portalPage({data,price:String,escapeText:v=>String(v).replaceAll("&","&amp;"),arrowOut:""},"Proposals");
   assert.equal(html.match(/href="#proposal\//g).length,4);
   assert.equal(html.match(/Contract · Hosting &amp; support/g).length,3);
-  assert.match(html,/#proposal\/first".*Review.*#proposal\/second".*Sign contract.*Awaiting VGDev LLC Signature.*#proposal\/third"/s);
-  assert.doesNotMatch(html,/contract-tile|\/contract"|Edit template|Countersign/);
+  assert.match(html,/#proposal\/first".*Review.*#proposal\/second".*Sign Contract.*Awaiting VGDev LLC Signature.*#proposal\/third"/s);
+  assert.doesNotMatch(html,/contract-tile|\/contract"|Edit Template|Countersign/);
   const cards=proposalList({btn:String,price:String,escapeText:v=>String(v).replaceAll("&","&amp;")},data.proposals,true);
   assert.equal(cards.match(/Contract · Hosting &amp; support/g).length,3);
   assert.equal(cards.match(/proposal-card/g).length,4);
@@ -202,8 +267,8 @@ test("template cards and unsaved previews use the branded agreement layout",()=>
   assert.equal(library.match(/template-tile/g).length,2);
   assert.match(library,/Default.*Custom.*2 sections.*Hosting &lt;draft>.*PreviewEditDuplicate/s);
   const preview=templateSheet(h,template,{client:"Aspen",number:"P-10"});
-  assert.match(preview,/alpine.svg.*P-10.*siteyeti.svg.*Hosting &lt;draft>.*Aspen.*<h3>1. Scope<\/h3>.*&lt;sample> copy.*Client signature.*VGDev LLC signature/s);
-  assert.doesNotMatch(preview,/<sample>|Fully signed|Sign contract/);
+  assert.match(preview,/alpine.svg.*P-10.*siteyeti.svg.*Hosting &lt;draft>.*Aspen.*<h3>1. Scope<\/h3>.*&lt;sample> copy.*Client Signature.*VGDev LLC Signature/s);
+  assert.doesNotMatch(preview,/<sample>|Fully signed|Sign Contract/);
 });
 
 test("admin archive includes all completed agreements and finds current and signed client identities",()=>{
@@ -252,31 +317,31 @@ test("signed contract cards isolate clients and use the agreed proposal and both
     for(const mark of [{name:"Alex Sample"},{image:"data:image/png;base64,iVBORw0KGgoAAA=="}]){
       const signed={...record,creatorUid:"creator",creatorSignature:{...mark,uid:"creator",signedAt,signer:"Alex"}};
       const pdf=contractDocument(signed,ctx.price);
-      assert.equal(pdf.creator.label,"siteYeti proposal signature · Alex");
+      assert.equal(pdf.creator.label,"siteYeti Proposal Signature · Alex");
       assert.equal(pdf.creator.name||pdf.creator.image,mark.name||mark.image);
       assert.deepEqual(pdf.approval,file.approval);
       assert.deepEqual(pdf.signatures,file.signatures);
       assert.equal(pdf.creator.uid,undefined);
       for(const mode of [{review:true},{signedCopy:true},{}]){
         const html=proposalPage({...ctx,...mode},signed);
-        assert.match(html,/siteYeti proposal signature · Alex.*Client signature.*Client contract signature.*VGDev LLC signature/s);
+        assert.match(html,/siteYeti Proposal Signature · Alex.*Client Signature.*Client Contract Signature.*VGDev LLC Signature/s);
         assert(html.includes(mark.name||mark.image));
       }
     }
   assert.deepEqual(file.items.map(item=>item.name),["Setup","Hosting"]);
   assert.deepEqual(file.decisions.map(item=>[item.name,item.approved]),[["Setup",true],["Hosting",true],["Skipped",false]]);
   const packet=proposalPage({...ctx,signedCopy:true},record);
-  assert.match(packet,/Setup.*Approved.*Skipped.*Declined.*Client signature.*Original terms.*Client contract signature.*VGDev LLC signature/s);
-  assert.doesNotMatch(packet,/sheet-tools|Revoke link|Reuse|View invoice|Update contract|Delete/);
+  assert.match(packet,/Setup.*Approved.*Skipped.*Declined.*Client Signature.*Original terms.*Client Contract Signature.*VGDev LLC Signature/s);
+  assert.doesNotMatch(packet,/sheet-tools|Revoke Link|Reuse|View Invoice|Update Contract|Delete/);
   assert.match(proposalList(ctx,[record],true),/offer-banner.*Proposal.*siteyeti.svg.*Taylor.*2 items.*Contract · Support agreement.*Setup.*OpenReuseDelete/s);
-  assert.deepEqual(file.totals.slice(-2),[["First bill","$108",true],["Monthly thereafter","$20"]]);
+  assert.deepEqual(file.totals.slice(-2),[["First Bill","$108",true],["Monthly thereafter","$20"]]);
   assert.equal(file.paragraphs[0].body,"Original terms");
   assert.equal(file.originalTotal,"$120");
   assert.equal(file.signatures[0].image,record.clientContractSignature.image);
   assert.equal(file.signatures[1].name,"Team");
   for(const review of [true,false]){
     const page=proposalPage({...ctx,review},record);
-    assert.match(page,/Client signature.*agreement proposal-sheet.*Contract.*Original terms.*Client contract signature.*VGDev LLC signature/s);
+    assert.match(page,/Client Signature.*agreement proposal-sheet.*Contract.*Original terms.*Client Contract Signature.*VGDev LLC Signature/s);
     assert.equal(page.match(/agreement proposal-sheet/g).length,1);
   }
 });
@@ -353,7 +418,7 @@ test("contract reuse is limited to a drawing from the same proposal and client a
   const ctx={uid:"client",review:"proposal-id",escapeText:String,price:String,btn:String,data:{}};
   const image="data:image/png;base64,iVBORw0KGgoAAA==";
   const view=clientSignature=>proposalPage(ctx,{...p,clientSignature});
-  assert.match(view({uid:"client",image}),/Use my proposal signature.*previous-mark.*proposal-consent.*Sign contract/s);
+  assert.match(view({uid:"client",image}),/Use my proposal signature.*previous-mark.*proposal-consent.*Sign Contract/s);
   for(const mark of [{uid:"other",image},{image},{uid:"client",name:"Client"}]){
     assert.doesNotMatch(view(mark),/reuse-mark|previous-mark/);
   }
@@ -364,22 +429,22 @@ test("contract signatures follow proposal approval and replace duplicate invoice
   const p={id:"p",state:"sent",active:true,contract:terms(templates({})[0]),choices:"",snapshot,optional:0,count:1};
   const ctx={escapeText:String,price:String,btn:name=>name,arrowOut:"",data:{clients:[],sites:[],invoices:[],proposals:[p]}};
   const client=()=>proposalPage({...ctx,review:true},p);
-  assert.match(client(),/Sign and approve.*agreement proposal-sheet.*Web services agreement/s);
+  assert.match(client(),/Sign and Approve.*agreement proposal-sheet.*Web Services Agreement/s);
   assert.doesNotMatch(client(),/class="contract-sign"/);
   Object.assign(p,{state:"accepted",clientSignature:{name:"Client"}});
   assert.equal(needsContract(p),true);
   assert.equal(needsStudio(p),false);
-  assert.match(portalPage(ctx,"Proposals"),/Ready for Review.*Sign contract/s);
-  assert.match(client(),/Client signature.*Client contract signature.*Sign contract/s);
+  assert.match(portalPage(ctx,"Proposals"),/Ready for Review.*Sign Contract/s);
+  assert.match(client(),/Client Signature.*Client Contract Signature.*Sign Contract/s);
   assertDrawFirst(client());
-  assert.doesNotMatch(proposalPage(ctx,p),/Countersign contract|Create invoice/);
+  assert.doesNotMatch(proposalPage(ctx,p),/Countersign Contract|Create Invoice/);
   p.clientContractSignature={name:"Client"};
   assert.equal(needsStudio(p),true);
   assert.equal(needsContract(p),false);
-  assert.match(proposalPage(ctx,p),/Countersign contract/);
-  assert.doesNotMatch(client(),/Countersign contract|class="contract-sign"/);
+  assert.match(proposalPage(ctx,p),/Countersign Contract/);
+  assert.doesNotMatch(client(),/Countersign Contract|class="contract-sign"/);
   Object.assign(p,{state:"converted",studioContractSignature:{name:"Team"}});
-  assert.match(client(),/Fully signed.*Client contract signature.*VGDev LLC signature.*Team/s);
+  assert.match(client(),/Fully signed.*Client Contract Signature.*VGDev LLC Signature.*Team/s);
   for(const portal of [true,false]){
     const bill={contractId:p.id,state:"open"};
     assert.equal(invoiceProgress(bill,portal).canSign,false);
@@ -579,18 +644,18 @@ test("proposal signatures gate approval and legacy conversion, with separate bad
     const p={...legacy,state};
     assert.equal(needsSignature(p),true);
     assert.match(proposalBadges(p),/Awaiting signature/);
-    assert.match(proposalPage({...ctx,review:true},p),/proposal-name.*proposal-consent.*Sign and approve/s);
+    assert.match(proposalPage({...ctx,review:true},p),/proposal-name.*proposal-consent.*Sign and Approve/s);
     assertDrawFirst(proposalPage({...ctx,review:true},p));
     assert.match(proposalPage({...ctx,review:true},p),/proposal-clear/);
   }
   for(const state of ["draft","declined"])assert.doesNotMatch(proposalBadges({state}),/signature|Signed/);
-  assert.doesNotMatch(proposalPage(ctx,legacy),/Create invoice/);
+  assert.doesNotMatch(proposalPage(ctx,legacy),/Create Invoice/);
   convertAccepted(ctx);
-  assert.match(proposalPage(ctx,signed),/Approved.*Signed.*Client signature.*Taylor &amp; Co/s);
+  assert.match(proposalPage(ctx,signed),/Approved.*Signed.*Client Signature.*Taylor &amp; Co/s);
   const drawn={...signed,clientSignature:{image:"data:image/png;base64,iVBORw0KGgoAAA==",signedAt:signed.clientSignature.signedAt}};
   for(const review of [true,false]){
     const page=proposalPage({...ctx,review},drawn);
-    assert.match(page,/Client signature.*<img src="data:image\/png;base64,.*Drawn client signature/s);
+    assert.match(page,/Client Signature.*<img src="data:image\/png;base64,.*Drawn client signature/s);
     assert.doesNotMatch(page,/proposal-ink|proposal-name|proposal-consent/);
   }
   assert.doesNotMatch(proposalPage({...ctx,review:true},signed),/proposal-name|Awaiting signature/);
@@ -651,7 +716,7 @@ test("overview and merged analytics use the same net and keep invoice status ind
   assert.equal(month.net,-9000);
   assert.deepEqual(month.invoices,{paid:10000,open:1,outstanding:10000,overdue:1,pastDue:10000,drafts:1});
   const html=revenuePage(ctx,month,{range:"month",chart:"compare"});
-  assert.match(html,/Billing Analytics.*Average payment<strong>60.*Tax collected<strong>0.*Paid share of billed amount<strong>50%.*Drafts<strong>1/s);
+  assert.match(html,/Billing Analytics.*Average Payment<strong>60.*Tax Collected<strong>0.*Paid Share of Billed Amount<strong>50%.*Drafts<strong>1/s);
   data.invoices=[];
   assert.match(overviewMetrics(ctx,report("all")),/negative.*-150/);
 });
@@ -729,16 +794,16 @@ test("invoice previews keep drafts and payment controls private and show the cor
   const admin=invoiceCards(ctx,rows,false);
   assert.match(admin,/Draft/);
   for(const action of ["issue","withdraw-invoice","reopen","delete"])assert.ok(admin.includes('data-action="'+action+'"'));
-  assert.doesNotMatch(admin,/Mark paid/);
+  assert.doesNotMatch(admin,/Mark Paid/);
   const signed={invoice,state:"open",clientSignature:{},studioSignature:{}};
-  assert.match(invoiceCards(ctx,[signed],false),/Awaiting payment.*Mark paid/s);
-  assert.doesNotMatch(invoiceCards(ctx,[signed],true),/Mark paid|Delete/);
+  assert.match(invoiceCards(ctx,[signed],false),/Awaiting payment.*Mark Paid/s);
+  assert.doesNotMatch(invoiceCards(ctx,[signed],true),/Mark Paid|Delete/);
   const online={...ctx,payments:{live:true,manual:true}};
   const payable={...signed,amount:27500};
-  assert.match(invoiceCards(online,[payable],true),/data-action="bill-review">Pay now/);
-  assert.match(invoiceCards(ctx,[payable],true),/>Payment options</);
-  assert.doesNotMatch(invoiceCards(online,[payable],false),/>Pay now</);
-  assert.match(invoiceCards(online,[{...payable,stripeLive:true,settlement:{status:"processing"}}],true),/>Check payment</);
+  assert.match(invoiceCards(online,[payable],true),/data-action="bill-review">Pay Now/);
+  assert.match(invoiceCards(ctx,[payable],true),/>Payment Options</);
+  assert.doesNotMatch(invoiceCards(online,[payable],false),/>Pay Now</);
+  assert.match(invoiceCards(online,[{...payable,stripeLive:true,settlement:{status:"processing"}}],true),/>Check Payment</);
   assert.equal(invoiceProgress({...signed,clientSignature:null},true).canSign,true);
   assert.equal(invoiceProgress({...signed,clientSignature:null},false).canSign,false);
   const client=invoiceCards(ctx,rows,true);
@@ -747,7 +812,7 @@ test("invoice previews keep drafts and payment controls private and show the cor
   assert.doesNotMatch(client,/Overdue/);
   assert.match(invoiceCards(ctx,[payable],true),/Overdue · Dec 20, 2026/);
   assert.match(client,/Paid Dec 19, 2026/);
-  assert.doesNotMatch(client,/Private|Draft|Delete|Mark paid|Mark unpaid|Issue|Edit|<Design>/);
+  assert.doesNotMatch(client,/Private|Draft|Delete|Mark Paid|Mark Unpaid|Issue|Edit|<Design>/);
   assert.match(client,/>Sign</);
   assert.match(client,/>View</);
 });
@@ -780,9 +845,9 @@ test("client dashboard separates review, history and empty analytics by site",()
   assert.match(offers,/Awaiting signature/);
   assert.match(approved,/Invoiced.*Signed/);
   assert.doesNotMatch(approved,/Hosting/);
-  assert.match(approved,/Design.*Training.*Free.*Approved total.*\$250/s);
+  assert.match(approved,/Design.*Training.*Free.*Approved Total.*\$250/s);
   const overview=portalPage(ctx,"Overview");
-  assert.match(overview,/offer-tile sent.*Hosting.*\$150\/quarter.*All items.*\$400/s);
+  assert.match(overview,/offer-tile sent.*Hosting.*\$150\/quarter.*All Items.*\$400/s);
   assert.doesNotMatch(overview,/#proposal\/(two|three)/);
   const analytics=portalPage(ctx,"Analytics","b");
   assert.match(analytics,/two.example.*Online · 200/);
@@ -847,7 +912,7 @@ test("discount displays compare like-for-like prices after selections and tax",(
   for(const client of [false,true]){
     const html=invoiceCards(ctx,[{invoice,state:"open"}],client);
     const paid=invoiceCards(ctx,[{invoice,state:"paid"}],client);
-    assert.match(paid,/Total paid · USD/);
+    assert.match(paid,/Total Paid · USD/);
     assert.match(paid,/<span class="paid-price">\$357\.50<\/span>/);
     assert.doesNotMatch(paid,/\$385\.00/);
     assert.match(html,/<del [^>]*>\$385\.00<\/del> <ins [^>]*>\$357\.50<\/ins>/);

@@ -58,14 +58,14 @@ test("the portal highlights a single service or links to a choice without enroll
   const payments={live:true,manual:true,autopay:true,plansReady:true,plans:new Map()};
   const ctx={payments,data,btn:(label,action,id)=>[label,action,id].join("/"),escapeText:String,price:String};
   const summary=()=>billingSummary(ctx,"client",true);
-  assert.match(summary(),/Set up autopay\/portal-autopay\/one/);
+  assert.match(summary(),/Set Up Autopay\/portal-autopay\/one/);
   data.billPlans.push({...first,name:"Maintenance",id:"two"});
-  assert.match(summary(),/Choose services\/portal-methods\/USD/);
-  assert.match(summary(),/Set up autopay\/portal-autopay-all\/USD/);
+  assert.match(summary(),/Choose Services\/portal-methods\/USD/);
+  assert.match(summary(),/Set Up Autopay\/portal-autopay-all\/USD/);
   assert.match(summary(),/Upcoming Bills.*>1</);
   assert.equal(payments.plans.size,0);
   payments.plans.set("one",{status:"active"});
-  assert.match(summary(),/Set up autopay\/portal-autopay\/two/);
+  assert.match(summary(),/Set Up Autopay\/portal-autopay\/two/);
   payments.autopay=false;
   assert.doesNotMatch(summary(),/autopay-offer/);
 });

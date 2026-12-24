@@ -14,20 +14,20 @@ export function clientAvatar(client,h){
 export const pictureFields=`<div class="picture-editor">
   <div class="picture-preview"></div>
   <div class="picture-options">
-    <strong>Profile picture</strong>
-    <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile picture" hidden>
+    <strong>Profile Picture</strong>
+    <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile Picture" hidden>
     <div class="tools">
-      <button type="button" class="picture-choose">Upload picture</button>
+      <button type="button" class="picture-choose">Upload Picture</button>
       <button type="button" class="picture-remove link danger">Remove</button>
     </div>
     <small>JPG, PNG or WebP · Up to 10 MB</small>
   </div>
   <div class="picture-crop" hidden>
-    <div class="finance-tabs" role="group" aria-label="Picture sizing">
+    <div class="finance-tabs" role="group" aria-label="Picture Sizing">
       <button type="button" data-size="fit" aria-pressed="true">Fit</button>
       <button type="button" data-size="fill" aria-pressed="false">Fill</button>
     </div>
-    <input type="range" min="0" max="100" value="50" aria-label="Crop position" hidden>
+    <input type="range" min="0" max="100" value="50" aria-label="Crop Position" hidden>
   </div>
   <p class="picture-error danger" role="status"></p>
 </div>`;
@@ -60,7 +60,7 @@ export function bindPicture(box,client,h){
   let photo=client?.photo||"",image=null,fill=false,pending=false;
   function render(){
     preview.innerHTML=clientAvatar({photo,name:name.value||"?"},h);
-    choose.textContent=pending?"Loading…":photo?"Replace picture":"Upload picture";
+    choose.textContent=pending?"Loading…":photo?"Replace Picture":"Upload Picture";
     remove.hidden=!photo;
     crop.hidden=!image||image.width===image.height;
     position.hidden=!fill;

@@ -22,13 +22,21 @@ Clients with an enabled site can open **Site Portal** in the sidebar, choose the
 
 ### Branded email
 
-Open **Email** or **Email client** on a profile. Choose a starter or shared template. Use one recipient address and edit the subject, headline, body, button and signature. The preview substitutes `{{name}}` and `{{company}}`. With empty fields those become “there” and “your business”. The recipient fields stay in memory. Saving a template stores the text you entered, including any literal names you type into the subject or body. Use the placeholders when reusing content.
+Open **Email** or **Email Client** on a profile. Choose a starter or shared template. Use one recipient address and edit the subject, headline, body, button and signature. The preview substitutes `{{name}}` and `{{company}}`. With empty fields those become “there” and “your business”. Saving a template stores the text you entered, including any literal names you type into the subject or body. Use the placeholders when reusing content.
 
 Select **Review & send** to check the address and subject. **Authorize & send** opens Google and sends immediately after approval from `vgdevmail@gmail.com`. The dashboard checks the verified Google identity and sends through that exact Gmail mailbox. An incorrect account cannot send. The separate sign-in is in memory only. Your dashboard session stays signed in. Team access alone does not grant mailbox access. Do not share mailbox passwords or paste credentials into the app.
 
 Before the first live send, confirm that [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=siteyeti-327f1) is enabled for the Firebase project and Google sign-in is active. In [Google Auth Platform](https://console.cloud.google.com/auth/overview?project=siteyeti-327f1), configure app branding and the [Gmail send scope](https://developers.google.com/workspace/gmail/api/auth/scopes). If using the external testing audience, add the sending account as a test user and ensure any required dashboard sign-ins can use the app. No service account key or Gmail app password belongs in GitHub Pages.
 
 Publish the reviewed Firestore rules with the new staff-only emailTemplates collection before using this version. Run `node --test mail.test.mjs` for local tests using a simulated transport. Review the sender and recipient before a real send. Check Gmail’s Sent folder before retrying any ambiguous result. Messages are sent as HTML and plain text with the mascot embedded. Replies return to Gmail and are separate from portal chat.
+
+### Potential Clients and Outreach
+
+Enable **Potential Client** during creation or in the profile header. The directory groups these profiles separately. New potential clients start with portal access off unless you enable it. Changing an existing profile’s category leaves its login, billing and portal access unchanged.
+
+Under **Demos**, select a published demo and choose **Link Demo**. Links stay with the profile after conversion. Sharing a link or password is a separate step. If the package changes, check the new version and unlink and relink it before sharing. Unlinking does not revoke demo access.
+
+Under **Emails**, admins can view the subject, recipient, timestamp and responsible admin. **Review & Send** identifies the profile that will receive the record. A unique matching email or an explicitly selected profile without a login email can be linked. Only successful dashboard Gmail sends are logged automatically. Acceptance does not establish delivery or open status. Check Gmail Sent before retrying an uncertain send. Use **Log Sent Email** for missing, older or external entries. This records metadata only. It sends nothing and never imports inbox contents or automated reminders.
 
 ### Client pictures
 

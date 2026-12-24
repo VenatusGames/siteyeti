@@ -22,7 +22,7 @@ test("Require verified vgdevmail account before transport",async()=>{
 });
 test("Gmail payload uses only the selected recipient and locked sender",async()=>{
   let sent=0;
-  await deliver(message,png,{email:sender,verified:true,token:"mock"},async(url,options)=>{
+  const accepted=await deliver(message,png,{email:sender,verified:true,token:"mock"},async(url,options)=>{
     sent++;
     assert.equal(url,"https://gmail.googleapis.com/gmail/v1/users/vgdevmail%40gmail.com/messages/send");
     const mime=Buffer.from(JSON.parse(options.body).raw,"base64url").toString();
@@ -35,5 +35,7 @@ test("Gmail payload uses only the selected recipient and locked sender",async()=
     return {ok:true,status:200,json:async()=>({id:"mock"})};
   });
   assert.equal(sent,1);
+  assert.equal(accepted,"mock");
+  await assert.rejects(deliver(message,png,{email:sender,verified:true,token:"mock"},async()=>({ok:true,json:async()=>({})})),/did not confirm/);
   await assert.rejects(deliver(message,png,{email:sender,verified:true,token:"mock"},async()=>({status:403,ok:false})),/denied/);
 });

@@ -98,7 +98,7 @@ function importProducts(ctx,items){
   const search=box.querySelector(".product-search"),list=box.querySelector(".product-list"),submit=box.querySelector(".primary");
   function count(){
     submit.disabled=!chosen.size;
-    submit.textContent=chosen.size?"Import selected ("+chosen.size+")":"Import selected";
+    submit.textContent=chosen.size?"Import Selected ("+chosen.size+")":"Import Selected";
   }
   search.oninput=()=>{
     list.innerHTML=matching(products,search.value).map(p=>{
@@ -127,7 +127,7 @@ function editWork(ctx,old,kind,items){
     <p>Invoice ${h(item.invoiceNumber)} · ${frequencyLabel(item.billing)} · Qty ${item.units/1000} · Paid ${servicePrice(ctx,item)}</p>
     <label>Status<select name="status"></select></label>`:priced?`
     <div class="expense-fields">
-      <label>Unit price<input type="number" name="rate" step="0.01" min="0" max="99999999.99" placeholder="0.00" value="${item.rate?(item.rate/100).toFixed(2):""}"></label>
+      <label>Unit Price<input type="number" name="rate" step="0.01" min="0" max="99999999.99" placeholder="0.00" value="${item.rate?(item.rate/100).toFixed(2):""}"></label>
       <label>Quantity<input name="qty" type="number" required step="0.001" min="0.001" max="99999" value="${item.units/1000}"></label>
       <label>Currency<select name="currency">${currencies.map(c=>option(c,c,item.currency,h)).join("")}</select></label>
       <label>Frequency<select name="billing">${frequencies.map(f=>option(f.key,f.label,item.billing,h)).join("")}</select></label>
@@ -135,14 +135,14 @@ function editWork(ctx,old,kind,items){
       <label>Status<select name="status"></select></label>
     </div>
     <label class="inline"><input type="checkbox" name="free" ${item.free?"checked":""}> Free for this client</label>`:`
-    <label>Related service or purchase<select name="serviceId"><option value="">General responsibility</option>${options}</select></label>
+    <label>Related Service or Purchase<select name="serviceId"><option value="">General Responsibility</option>${options}</select></label>
     <div class="expense-fields">
-      <label>Owner (optional)<input name="owner" maxlength="120" value="${h(item.owner)}" placeholder="Team member"></label>
-      <label>Due date (optional)<input type="date" name="due" min="1900-01-01" max="9999-12-31" value="${h(item.due)}"></label>
+      <label>Owner (optional)<input name="owner" maxlength="120" value="${h(item.owner)}" placeholder="Team Member"></label>
+      <label>Due Date (optional)<input type="date" name="due" min="1900-01-01" max="9999-12-31" value="${h(item.due)}"></label>
     </div>`;
   const box=form((old?"Edit ":"Add ")+noun[0].toUpperCase()+noun.slice(1),
     '<p>'+h(client.name)+' · Admins only</p>'+
-    '<label>'+(priced?"Item name":"Responsibility")+'<input name="name" required maxlength="160" value="'+h(item.name)+'" placeholder="'+(priced?(isPurchase(item)?"Logo design":"Managed hosting"):"Review monthly backups")+'"></label>'+
+    '<label>'+(priced?"Item Name":"Responsibility")+'<input name="name" required maxlength="160" value="'+h(item.name)+'" placeholder="'+(priced?(isPurchase(item)?"Logo design":"Managed hosting"):"Review monthly backups")+'"></label>'+
     extra+'<label>Details (optional)<textarea rows="3" name="details" maxlength="4000">'+h(item.details)+'</textarea></label>'+
     (priced?'<small class="work-destination"></small>':""),async v=>{
       const record={kind:priced?"service":"responsibility",name:v.name.trim(),details:v.details.trim()};
@@ -177,7 +177,7 @@ function editWork(ctx,old,kind,items){
         return;
       }
       box.querySelector("h2").textContent=(old?"Edit ":"Add ")+(once?"Purchase":"Service");
-      box.querySelector(".work-date").textContent=once?"Purchase date":"Start date";
+      box.querySelector(".work-date").textContent=once?"Purchase Date":"Start Date";
       box.querySelector(".work-destination").textContent="Saves to "+(once?"Purchases":"Services")+". No invoice or payment will be created.";
     };
     if(frequency)frequency.onchange=updateFields;
@@ -225,7 +225,7 @@ function statusDialog(ctx,item,status,plan,available){
       await changeServiceStatus(ctx,item,status,plan,manual);
       toast(ending&&(canCancel(plan)||manual)?"Service terminated and future billing canceled":status==="active"?"Service resumed":"Service "+statuses[status].toLowerCase());
     });
-  box.querySelector(".primary").textContent=action+" service";
+  box.querySelector(".primary").textContent=action+" Service";
   if(ending)box.querySelector(".primary").classList.add("terminate-service");
 }
 
@@ -264,7 +264,7 @@ export function mountClientWork(context,client,panel){
     const visible=[...active,...past.filter(stillBilled)];
     const open=tasks.filter(t=>!t.done);
     const names=new Map(items.map(s=>[s.id,s.name+(isPurchase(s)?" (purchase)":"")]));
-    const summary=totals.map(g=>'<span><small>'+(purchases?"Purchase total":frequencyLabel(g.billing))+'</small> <b>'+g.currency+" "+price(g.cents,g.currency)+'</b></span>').join("");
+    const summary=totals.map(g=>'<span><small>'+(purchases?"Purchase Total":frequencyLabel(g.billing))+'</small> <b>'+g.currency+" "+price(g.cents,g.currency)+'</b></span>').join("");
     const edit=button("edit","Edit","link");
     const badge=s=>purchases&&s.status==="active"?
       `<select class="tag fulfillment ${s.fulfilled?"paid":"open"}" aria-label="Fulfillment for ${h(s.name)}">
@@ -282,7 +282,7 @@ export function mountClientWork(context,client,panel){
     const controls=s=>{
       if(purchases||links.get(s.id)===undefined)return edit;
       const state=s.status==="ended"?"":s.status==="paused"?button("resume","Resume"):button("suspend","Suspend");
-      const terminate=(state||stillBilled(s))?button("terminate",state?"Terminate":"Stop billing","link danger"):"";
+      const terminate=(state||stillBilled(s))?button("terminate",state?"Terminate":"Stop Billing","link danger"):"";
       return '<div class="tools service-actions">'+edit+state+terminate+'</div>';
     };
     const itemRow=s=>`<div class="row work-row" data-record="${h(s.id)}">
@@ -298,15 +298,15 @@ export function mountClientWork(context,client,panel){
         ${t.due?'<span class="tag '+(!t.done&&t.due<today()?"bad":"")+'">Due '+dateLabel(t.due)+'</span>':""}${edit}</div>`;
     };
     const archive=(type,label,rows,render)=>rows.length?'<details data-history="'+type+'" '+(panel.querySelector('[data-history="'+type+'"][open]')?"open":"")+'><summary>'+label+' ('+rows.length+')</summary>'+rows.map(render).join("")+'</details>':"";
-    const tabs='<div class="finance-tabs" role="group" aria-label="Client products">'+
+    const tabs='<div class="finance-tabs" role="group" aria-label="Client Products">'+
       '<button data-work="services" aria-pressed="'+!purchases+'">Services</button>'+
       '<button data-work="purchases" aria-pressed="'+purchases+'">Purchases</button></div>';
-    const add=purchases?button("purchase","+ Add purchase","primary"):button("service","+ Add service","primary");
-    panel.innerHTML='<div class="split">'+tabs+'<div class="tools">'+button("import","Import products")+add+'</div></div>'+
-      (summary?'<div class="work-totals" aria-label="'+(purchases?"Purchase totals":"Active and suspended service totals")+'">'+summary+'</div>':"")+
+    const add=purchases?button("purchase","+ Add Purchase","primary"):button("service","+ Add Service","primary");
+    panel.innerHTML='<div class="split">'+tabs+'<div class="tools">'+button("import","Import Products")+add+'</div></div>'+
+      (summary?'<div class="work-totals" aria-label="'+(purchases?"Purchase Totals":"Active and Suspended Service Totals")+'">'+summary+'</div>':"")+
       (visible.map(itemRow).join("")||(purchases?"<p>No purchases yet. Import a one-time product or add a purchase.</p>":"<p>No current services. Import a recurring product or add a service.</p>"))+
       archive(tab,purchases?"Archived Purchases":"Terminated Services",past.filter(s=>!stillBilled(s)),itemRow)+
-      '<div class="work-tasks">'+heading("Responsibilities",button("responsibility","+ Add responsibility"))+
+      '<div class="work-tasks">'+heading("Responsibilities",button("responsibility","+ Add Responsibility"))+
       (open.map(taskRow).join("")||"<p>No open responsibilities.</p>")+
       archive("done","Completed",tasks.filter(t=>t.done),taskRow)+'</div>';
   }

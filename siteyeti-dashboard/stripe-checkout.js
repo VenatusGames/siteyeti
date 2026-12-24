@@ -100,7 +100,7 @@ export function checkout(ctx,row,setup=false,others=[]){
   const primary=dialog.querySelector(".primary"),message=dialog.querySelector('[role="status"]');
   if(resume&&row.settlement.status==="action"){
     const cancel=document.createElement("button");
-    cancel.textContent="Cancel pending payment";
+    cancel.textContent="Cancel Pending Payment";
     cancel.onclick=()=>{
       if(busy||!confirm("Cancel this authentication attempt? Check Billing before starting another payment."))return;
       run(async()=>{
@@ -164,10 +164,10 @@ export function checkout(ctx,row,setup=false,others=[]){
       dialog.querySelector("h2").textContent="Payment Received";
       dialog.querySelector(".stripe-element").replaceChildren();
       dialog.querySelector(".tools button:not(.primary):not(.close)")?.remove();
-      dialog.querySelector(".close").textContent="Maybe later";
+      dialog.querySelector(".close").textContent="Maybe Later";
       dialog.querySelector(".billing-hint + p").textContent="Set up one payment method for future renewals. Review your services and approve the schedule before autopay starts.";
       message.textContent="";
-      return action("Set up autopay",()=>{
+      return action("Set Up Autopay",()=>{
         dialog.close();
         const plans=ctx.data.billPlans.filter(p=>p.source===id&&p.clientId===clientId&&offerAutopay(session,p));
         if(plans.length&&plans.length<=100)return checkout(ctx,plans[0],true,plans.slice(1));
@@ -197,7 +197,7 @@ export function checkout(ctx,row,setup=false,others=[]){
       const result=await call({op:"refresh"});
       if(result.status==="action"&&result.clientSecret){
         message.textContent="Continue authentication or cancel the pending attempt.";
-        return action("Continue authentication",()=>check(result));
+        return action("Continue Authentication",()=>check(result));
       }
       return check(result);
     }
@@ -213,24 +213,24 @@ export function checkout(ctx,row,setup=false,others=[]){
     }
     elements=stripe.elements({...options,appearance:{theme:"stripe",variables:{colorPrimary:"#0871c5",borderRadius:"10px"}}});
     element=elements.create("payment",{layout:"tabs"});
-    element.on("ready",()=>{message.textContent="";action(setup?(live?"Authorize autopay":"Confirm test autopay"):"Pay "+total+(live?"":" · Test"),submit);});
+    element.on("ready",()=>{message.textContent="";action(setup?(live?"Authorize Autopay":"Confirm Test Autopay"):"Pay "+total+(live?"":" · Test"),submit);});
     element.on("loaderror",()=>{message.textContent="Could not load the Stripe form.";});
     element.mount(dialog.querySelector(".stripe-element"));
   }
   if(manage){
     if(entry.status==="pending"){
       const refresh=document.createElement("button");
-      refresh.textContent="Check setup";
+      refresh.textContent="Check Setup";
       refresh.onclick=()=>run(async()=>{await call({op:"refreshSetup"});finish("Check Payment Methods for the latest status.");});
       primary.before(refresh);
     }
-    action(entry.status==="active"?"Turn off autopay":"Cancel setup",async()=>{
+    action(entry.status==="active"?"Turn Off Autopay":"Cancel Setup",async()=>{
       await call({op:"revoke"});
       finish(live?"Autopay is off.":"Test autopay is off.");
     });
   }else if(setup){
     box.onchange=()=>{primary.disabled=!box.checked;};
-    action(live?"Continue to payment method":"Continue to test method",mount);
+    action(live?"Continue to Payment Method":"Continue to Test Method",mount);
   }else{
     primary.textContent=resume?"Checking payment…":"Loading payment…";
     run(mount);

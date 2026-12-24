@@ -19,7 +19,7 @@ export function proposalBadges(p){
   const state='<span class="tag '+(p.state==="declined"?"bad":"open")+'">'+status[p.state]+'</span>';
   return final(p)?'<span class="proposal-badges">'+state+'<span class="tag signature-signed">Signed</span></span>':state;
 }
-function signatureRecord(p,h,sig=p.clientSignature,label="Client signature"){
+function signatureRecord(p,h,sig=p.clientSignature,label="Client Signature"){
   if(!sig)return "";
   const date=sig.signedAt?.toDate().toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"});
   const mark=sig.image?'<img src="'+h(sig.image)+'" alt="Drawn '+label.toLowerCase()+'">':'<strong>'+h(sig.name)+'</strong>';
@@ -28,7 +28,7 @@ function signatureRecord(p,h,sig=p.clientSignature,label="Client signature"){
 }
 function creatorRecord(p,h){
   const sig=p.creatorSignature;
-  return sig?signatureRecord(p,h,sig,"siteYeti proposal signature · "+h(sig.signer)):"";
+  return sig?signatureRecord(p,h,sig,"siteYeti Proposal Signature · "+h(sig.signer)):"";
 }
 const reference=(db,id)=>doc(db,"proposals",id);
 const stamp=revision=>({updated:serverTimestamp(),revision:revision+1});
@@ -46,8 +46,8 @@ function reviewRefresh(ctx,p,offer){
   if(!next)return ctx.toast("No contract update available.");
   const dialog=document.createElement("dialog");
   dialog.className="contract-dialog template-view refresh-dialog";
-  dialog.setAttribute("aria-label","Update contract");
-  dialog.innerHTML='<div class="signed-actions"><button autofocus>Cancel</button><button class="primary">Use latest template</button></div>'+
+  dialog.setAttribute("aria-label","Update Contract");
+  dialog.innerHTML='<div class="signed-actions"><button autofocus>Cancel</button><button class="primary">Use Latest Template</button></div>'+
     '<div class="refresh-details"><h2>Update Contract</h2><p>This replaces any custom terms on this proposal. Pricing stays the same.'+
     (p.state==="sent"?" The existing client link stays active.":"")+'</p>'+
     (p.contract?'<details><summary>Current Terms</summary><h3>'+ctx.escapeText(p.contract.title)+'</h3><p class="description">'+ctx.escapeText(p.contract.body)+'</p></details>':"")+
@@ -140,7 +140,7 @@ export function proposalList({btn,escapeText:h,price},list,cards=false){
       const editable=p.state==="draft"||p.state==="sent";
       const client=offer.client||"No client selected";
       const count=chosen.items.length;
-      const label=cycles.length?"First bill":final(p)?p.clientSignature?"Approved total":"Selected total":"All items";
+      const label=cycles.length?"First Bill":final(p)?p.clientSignature?"Approved Total":"Selected Total":"All Items";
       return '<article class="offer-tile proposal-card '+h(p.state)+'" data-record="'+h(p.id)+'">'+
         documentBanner("Proposal",offer.number,h)+
         '<div class="offer-meta proposal-meta">'+proposalBadges(p)+'<small>'+h(offer.issue)+'</small></div>'+
@@ -173,18 +173,18 @@ function preview(ctx,p,offer,lines,chosen){
   const party=(label,name,contact,address)=>'<div><h3>'+label+'</h3><strong>'+h(name)+'</strong>'+
     [contact,address].filter(Boolean).map(value=>'<p>'+h(value)+'</p>').join("")+'</div>';
   const totals=p.state==="declined"?'<strong class="sheet-declined">Proposal declined</strong>':
-    '<div class="sheet-totals">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Proposal total")+'</div>';
+    '<div class="sheet-totals">'+summary(ctx,chosen,p.clientSignature?"Approved Total":"Proposal Total")+'</div>';
   const actions=ctx.signedCopy?"":[
-    ownDraft&&btn(saved?"Sign & share":"Set up signature","proposal-share",p.id,"primary"),
-    shareable&&btn("Copy review link","proposal-copy",p.id,"primary"),
-    needsStudio(p)&&btn("Countersign contract","proposal-sign-contract",p.id,"primary"),
-    !p.contract&&p.state==="accepted"&&p.clientSignature&&data.clients.some(c=>c.id===p.clientId)&&btn("Create invoice","proposal-convert",p.id),
-    p.state==="converted"&&data.invoices.some(i=>i.id===p.id)&&btn("View invoice","edit",p.id),
-    latestContract(p,data)&&btn("Update contract","proposal-refresh",p.id),
+    ownDraft&&btn(saved?"Sign & Share":"Set Up Signature","proposal-share",p.id,"primary"),
+    shareable&&btn("Copy Review Link","proposal-copy",p.id,"primary"),
+    needsStudio(p)&&btn("Countersign Contract","proposal-sign-contract",p.id,"primary"),
+    !p.contract&&p.state==="accepted"&&p.clientSignature&&data.clients.some(c=>c.id===p.clientId)&&btn("Create Invoice","proposal-convert",p.id),
+    p.state==="converted"&&data.invoices.some(i=>i.id===p.id)&&btn("View Invoice","edit",p.id),
+    latestContract(p,data)&&btn("Update Contract","proposal-refresh",p.id),
     (p.state==="draft"||p.state==="sent")&&btn("Edit","proposal-edit",p.id),
     btn("Reuse","proposal-reuse",p.id),
-    btn("Save as template","proposal-template",p.id),
-    p.active&&btn(p.state==="sent"?"Withdraw":"Revoke link","proposal-revoke",p.id,"link danger"),
+    btn("Save as Template","proposal-template",p.id),
+    p.active&&btn(p.state==="sent"?"Withdraw":"Revoke Link","proposal-revoke",p.id,"link danger"),
     btn("Delete","proposal-delete",p.id,"link danger")
   ].filter(Boolean).join("");
   const tools=ctx.signedCopy?"":`
@@ -203,7 +203,7 @@ function preview(ctx,p,offer,lines,chosen){
       ${sheetHero("Proposal",offer.number,h)}
       <div class="sheet-body">
         <div class="sheet-parties">
-          ${party("Prepared for",offer.client||"—",offer.email,offer.billing)}
+          ${party("Prepared For",offer.client||"—",offer.email,offer.billing)}
           ${party("Prepared by",offer.sender,offer.contact,offer.address)}
           <div><h3>Issue Date</h3><strong>${h(issued)}</strong><p>${h(offer.currency)}</p></div>
         </div>
@@ -252,11 +252,11 @@ export function proposalPage(ctx,p){
   if(p.state==="declined")instruction="This proposal was declined. No invoice was created.";
   return '<section class="panel offer">'+(p.contract?sheetHero("Proposal",offer.number,h):"")+
     '<div class="split"><div><h2>'+h(offer.number)+' · '+h(offer.client)+'</h2><small>'+h(offer.sender)+' · '+h(offer.issue)+' · '+h(offer.currency)+'</small></div>'+proposalBadges(p)+'</div>'+
-    '<p class="instruction">'+instruction+(choosing&&p.contract?' <button id="go-agreement" type="button" class="link">Review contract</button>':"")+'</p>'+
+    '<p class="instruction">'+instruction+(choosing&&p.contract?' <button id="go-agreement" type="button" class="link">Review Contract</button>':"")+'</p>'+
     lines+(offer.notes?'<p class="description terms">'+h(offer.notes)+'</p>':"")+
-    (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,p.clientSignature?"Approved total":"Selected total")+'</div>')+
-    creatorRecord(p,h)+(needsSignature(p)?signatureFields("Client signature","I agree to sign electronically and approve the selected items, pricing and terms above.",true)+
-      '<footer>'+(choosing?'<button id="decline" class="danger">Decline proposal</button>':"")+'<button class="primary" id="accept" disabled>Sign and approve</button></footer>':
+    (p.state==="declined"?"":'<div id="proposal-total" aria-live="polite">'+summary(ctx,chosen,p.clientSignature?"Approved Total":"Selected Total")+'</div>')+
+    creatorRecord(p,h)+(needsSignature(p)?signatureFields("Client Signature","I agree to sign electronically and approve the selected items, pricing and terms above.",true)+
+      '<footer>'+(choosing?'<button id="decline" class="danger">Decline Proposal</button>':"")+'<button class="primary" id="accept" disabled>Sign and Approve</button></footer>':
       signatureRecord(p,h))+'</section>'+contractSection(ctx,p,offer);
 }
 export function signatureFields(label,consent,drawFirst=false,previous=""){
@@ -272,11 +272,11 @@ export function signatureFields(label,consent,drawFirst=false,previous=""){
       '</div><label class="sign-consent"><input type="checkbox" id="proposal-consent" required>'+consent+'</label></fieldset>';
 }
 function contractForm(studio,previous=""){
-  const label=studio?"VGDev LLC signature":"Client contract signature";
+  const label=studio?"VGDev LLC Signature":"Client Contract Signature";
   const consent="I am authorized to sign for "+(studio?"VGDev LLC":"the client named above")+". I agree to this contract and the approved proposal, and consent to sign electronically.";
   return '<form class="contract-sign">'+signatureFields(label,consent,!studio,previous)+
     '<p class="danger" role="alert"></p><footer>'+(studio?'<button type="button" class="cancel">Cancel</button>':"")+
-    '<button class="primary" type="submit" disabled>'+(studio?"Countersign and issue invoice":"Sign contract")+'</button></footer></form>';
+    '<button class="primary" type="submit" disabled>'+(studio?"Countersign and Issue Invoice":"Sign Contract")+'</button></footer></form>';
 }
 function reusableDrawing(ctx,p){
   const mark=p.clientSignature;
@@ -287,11 +287,11 @@ function contractSection(ctx,p,offer){
   const agreement=p.contract||(p.state==="draft"&&terms(templates(data)[0]));
   if(!agreement)return "";
   const status=p.studioContractSignature?"Fully signed":needsStudio(p)?"Awaiting VGDev LLC signature":needsContract(p)?"Awaiting client signature":p.state==="declined"?"Declined":"Sign after proposal approval";
-  const signing='<div class="agreement-marks">'+(p.clientContractSignature?signatureRecord(p,h,p.clientContractSignature,"Client contract signature"):"")+
-    (p.studioContractSignature?signatureRecord(p,h,p.studioContractSignature,"VGDev LLC signature"):"")+
-    '</div>'+(review&&p.state==="sent"?'<button id="go-proposal" type="button">Back to proposal</button>':"")+
+  const signing='<div class="agreement-marks">'+(p.clientContractSignature?signatureRecord(p,h,p.clientContractSignature,"Client Contract Signature"):"")+
+    (p.studioContractSignature?signatureRecord(p,h,p.studioContractSignature,"VGDev LLC Signature"):"")+
+    '</div>'+(review&&p.state==="sent"?'<button id="go-proposal" type="button">Back to Proposal</button>':"")+
     (review&&needsContract(p)?contractForm(false,h(reusableDrawing(ctx,p))):"")+
-    (!review&&needsStudio(p)?btn("Countersign contract","proposal-sign-contract",p.id,"primary"):"");
+    (!review&&needsStudio(p)?btn("Countersign Contract","proposal-sign-contract",p.id,"primary"):"");
   return agreementSheet(h,agreement,{number:offer.number,client:offer.client,status,signing,signed:!!p.studioContractSignature,
     tools:review?'<button id="print-contract" class="link" type="button">Print / PDF</button>':""});
 }
@@ -333,7 +333,7 @@ function countersign(ctx,p,offer){
   const dialog=document.createElement("dialog");
   dialog.className="contract-dialog";
   dialog.innerHTML='<h2>Countersign for VGDev LLC</h2><p>'+ctx.escapeText(p.contract.title)+' · '+ctx.escapeText(offer.client)+' · '+ctx.escapeText(offer.number)+'</p>'+
-    summary(ctx,selected(offer,p.choices),"Invoice total")+'<label>Invoice due date<input type="date" required class="due" min="'+ctx.today()+'" value="'+new Date(Date.parse(ctx.today())+14*86400000).toISOString().slice(0,10)+'"></label><p>Signing issues the invoice. Confirm payment after receiving it.</p>'+contractForm(true);
+    summary(ctx,selected(offer,p.choices),"Invoice Total")+'<label>Invoice Due Date<input type="date" required class="due" min="'+ctx.today()+'" value="'+new Date(Date.parse(ctx.today())+14*86400000).toISOString().slice(0,10)+'"></label><p>Signing issues the invoice. Confirm payment after receiving it.</p>'+contractForm(true);
   const form=dialog.querySelector("form");
   form.querySelector(".cancel").onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(form.querySelector("fieldset").disabled)e.preventDefault();};
@@ -354,7 +354,7 @@ function summary({price,escapeText:h},offer,label){
   const row=(key,value,original,style="")=>'<div class="split '+style+'"><span>'+key+'</span><strong>'+priceMarkup(money,value,original)+'</strong></div>';
   return (a.cycles.length?row("One-time",a.once,a.originalOnce)+a.cycles.map(c=>row(c.first,c.net,c.gross)).join(""):"")+
     row("Subtotal",a.subtotal,a.originalSubtotal)+(a.discount?row(h(offer.discount.label||"Discount"),-a.discount):"")+
-    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.cycles.length?"First bill":label,a.total,a.originalTotal,"bill-total")+
+    (Number(offer.tax)?row("Tax ("+h(offer.tax)+"%)",a.tax):"")+row(a.cycles.length?"First Bill":label,a.total,a.originalTotal,"bill-total")+
     (a.cycles.length?a.cycles.map(c=>row(c.label+" thereafter",c.renewal,c.originalRenewal)).join("")+'<small>Item discounts repeat. Proposal discounts apply to the first bill only.</small>':"");
 }
 export function watchProposal(ctx,openContract=false){
@@ -412,11 +412,11 @@ export function watchProposal(ctx,openContract=false){
     const refresh=()=>{
       const items=selected(offer,choices);
       const remaining=choices.filter(c=>!c).length;
-      content.querySelector("#proposal-total").innerHTML=summary(ctx,items,"Selected total");
+      content.querySelector("#proposal-total").innerHTML=summary(ctx,items,"Selected Total");
       fieldset.disabled=!!remaining||!items.items.length;
       const signed=name.hidden?pad.hasInk:/\p{L}/u.test(name.value);
       accept.disabled=fieldset.disabled||!signed||!consent.checked;
-      accept.textContent=remaining?remaining+" left to review":items.items.length?"Sign and approve":"No items selected";
+      accept.textContent=remaining?remaining+" Left to Review":items.items.length?"Sign and Approve":"No Items Selected";
       for(const b of controls)b.setAttribute("aria-pressed",String(choices[b.dataset.slot]===b.dataset.choice));
     };
     for(const b of controls)b.onclick=()=>{
@@ -428,7 +428,7 @@ export function watchProposal(ctx,openContract=false){
     async function respond(yes){
       if(yes&&accept.disabled)return;
       const method=name.hidden?"with your drawn signature":"as "+name.value.trim();
-      if(!confirm(yes?"Sign and approve "+method+"? Your selections will be final.":"Decline the entire proposal? No invoice will be created."))return;
+      if(!confirm(yes?"Sign and Approve "+method+"? Your selections will be final.":"Decline the entire proposal? No invoice will be created."))return;
       for(const b of [accept,decline,fieldset,...controls])if(b)b.disabled=true;
       try{
         const response=stamp(p.revision);

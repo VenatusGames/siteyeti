@@ -1,4 +1,5 @@
-import {proposalList} from "./proposals.js";
+import {needsSignature,proposalList} from "./proposals.js";
+import {clientSignatureQueue} from "./portal.js";
 import {siteStatus} from "./site-health.js";
 
 // A read receipt only says someone looked. Any staff reply clears the
@@ -64,27 +65,50 @@ export function paintSupport(data,inbox,failed,h){
   if(list.innerHTML!==markup)list.innerHTML=markup;
 }
 
-export function adminOverview(ctx,queue,metrics,checks,online){
-  const {data,btn,escapeText:h,sites,invoiceList}=ctx;
+// Extend each section's existing navigation button over its unused space.
+// Leave links, note editors and individual record actions in control.
+export function overviewShortcut(target){
+  if(target.closest("button,a,input,textarea,select,label")||!window.getSelection()?.isCollapsed)return null;
+  const panel=target.closest(".task-panel,.overview-summary>.panel,.planning-widget,.overview-lists>.panel,.portal .invoice-tile,.portal .panel,.portal .offer-group");
+  if(panel?.matches(".invoice-tile"))return panel.querySelector('[data-action="edit"]');
+  return panel?.querySelector(":scope > .task-header, :scope > .split [data-action=nav], :scope > .split [data-action=portal-nav]");
+}
+
+export function attentionTasks(ctx,queue,checks,online,full=false){
+  const {data,btn,escapeText:h}=ctx;
   const names=new Map(data.clients.map(c=>[c.id,c.name]));
-  const approvals=queue.waiting.map(p=>{
+  const signatureRows=({waiting,invoiceActions})=>waiting.map(p=>{
     const offer=JSON.parse(p.snapshot);
-    return task(h,"proposal-open",p.id,names.get(p.clientId)||offer.client,"Contract · "+offer.number,"Review");
-  }).concat(queue.invoiceActions.map(r=>
+    const kind=needsSignature(p)?"Proposal":"Contract";
+    return task(h,"proposal-open",p.id,names.get(p.clientId)||offer.client,kind+" · "+offer.number,"Review");
+  }).concat(invoiceActions.map(r=>
     task(h,"edit",r.id,names.get(r.clientId)||r.invoice.client,"Invoice · "+r.invoice.number,"Review")));
+  const approvals=signatureRows(queue);
+  const clientQueue=clientSignatureQueue(data,names);
+  const clientRows=signatureRows(clientQueue);
   const warnings=siteWarnings(data.sites,checks);
   const issues=warnings.map(({site,label,checking})=>
     task(h,"check-warning",site.id,site.label||new URL(site.url).host,online?label:"Offline · Saved "+label,checking?"Checking…":"Check")).join("");
-  const heading=(title,action,destination)=>'<div class="split"><h2>'+title+'</h2>'+btn(action,"nav",destination,"link")+'</div>';
-  return '<div class="overview-summary"><section class="panel overview-finance">'+heading("Financial Summary","Revenue","Revenue")+metrics+'</section>'+
-    '<section class="panel task-grid"><h2>Needs Attention</h2>'+
+  return '<section class="panel task-grid'+(full?' task-page':'')+'">'+
+    (full?"":'<div class="split"><h2>Needs Attention</h2>'+btn("View All","nav","Needs Attention","link")+'</div>')+
     taskPanel(ctx,"replies","Unanswered Support","Messages","Messages","…","<p>Checking messages…</p>")+
-    taskPanel(ctx,"approvals","Awaiting Signature","Documents","Documents",approvals.length,approvals.join("")||"<p>No documents need your signature.</p>")+
+    taskPanel(ctx,"approvals","Admin to Sign","Documents","Documents",approvals.length,approvals.join("")||"<p>No admin signatures needed.</p>")+
+    taskPanel(ctx,"client-signatures","Client to Sign","Documents",clientQueue.waiting.length||!clientRows.length?"Proposals":"Invoices",clientRows.length,
+      clientRows.join("")||"<p>No client signatures needed.</p>")+
     taskPanel(ctx,"warnings","Site Warnings","Sites","Sites",warnings.length,
       issues||(!online?"<p>Offline · No saved warnings.</p>":data.sites.length?"<p>No warnings in the latest checks.</p>":"<p>No sites monitored yet.</p>"))+
-    '</section></div><section class="panel planning-widget" aria-label="Planning Notes"></section>'+
-    '<div class="overview-lists"><section class="panel">'+heading("Recent Proposals","View all","Proposals")+
-    proposalList(ctx,data.proposals.slice(0,4))+'</section><section class="panel">'+heading("Recent Invoices","View all","Invoices")+
+    '</section>';
+}
+
+export function adminOverview(ctx,queue,metrics,checks,online){
+  const {data,btn,sites,invoiceList}=ctx;
+  const heading=(title,action,destination)=>'<div class="split"><h2>'+title+'</h2>'+btn(action,"nav",destination,"link")+'</div>';
+  return '<div class="overview-summary"><section class="panel overview-finance">'+heading("Financial Summary","Revenue","Revenue")+metrics+'</section>'+
+    attentionTasks(ctx,queue,checks,online)+'</div><section class="panel planning-widget" aria-label="Planning Notes"></section>'+
+    '<div class="overview-lists"><section class="panel">'+heading("Recent Proposals","View All","Proposals")+
+    proposalList(ctx,data.proposals.slice(0,4))+'</section><section class="panel">'+heading("Recent Invoices","View All","Invoices")+
     invoiceList(data.invoices.slice(0,4),true)+'</section><section class="panel">'+heading("Site Health","Manage","Sites")+
-    sites(data.sites.slice(0,4))+'</section></div>';
+    sites(data.sites.slice(0,4))+'</section></div>'+
+    '<div class="overview-shortcuts" role="group" aria-label="Quick Actions">'+
+    btn("+ New Client","client-new")+btn("+ New Proposal","proposal-new","","primary")+'</div>';
 }

@@ -50,7 +50,7 @@ export function proposalLibrary({data,btn,escapeText:h,price}){
       content='<div class="offer-meta"><span class="tag">Template</span><small>'+count+(count===1?" item":" items")+'</small></div>'+
         '<div class="invoice-party"><h4 title="'+h(t.title)+'">'+h(t.title)+'</h4></div>'+
         '<div class="offer-lines">'+attachedContract(t.contract,h)+previewLines(offer,lines,money,h,1)+'</div>'+
-        '<div class="offer-bottom"><small>'+(cycles.length?"First bill":"All items")+'</small><strong>'+priceMarkup(money,total,originalTotal)+'</strong></div>'+
+        '<div class="offer-bottom"><small>'+(cycles.length?"First Bill":"All Items")+'</small><strong>'+priceMarkup(money,total,originalTotal)+'</strong></div>'+
         '<div class="invoice-actions">'+btn("Use","template-use",t.id,"primary")+btn("Edit","template-edit",t.id)+remove+'</div>';
     }catch{
       content='<div class="offer-meta">Unable to load template</div><div class="invoice-party"><h4>'+h(t.title)+'</h4></div><div></div><div></div><div class="invoice-actions">'+remove+'</div>';
@@ -58,7 +58,7 @@ export function proposalLibrary({data,btn,escapeText:h,price}){
     return '<article class="offer-tile proposal-card template-tile" aria-label="'+h(t.title)+'">'+header+content+'</article>';
   }).join("");
   return '<section class="offer-group contract-library"><h2>Proposal Templates</h2>'+
-    (cards?'<div class="offer-grid">'+cards+'</div>':'<p class="empty">Create a template or open a proposal and choose Save as template.</p>')+'</section>';
+    (cards?'<div class="offer-grid">'+cards+'</div>':'<p class="empty">Create a template or open a proposal and choose Save as Template.</p>')+'</section>';
 }
 
 export async function templateAction(ctx,action,id){

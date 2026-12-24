@@ -60,6 +60,10 @@ export const paymentLabel=r=>paymentState(r)==="paid"&&r.stripeRefunded?"Partial
   ({processing:"Processing",action:"Authentication needed",failed:"Failed",refunded:"Refunded",disputed:"Disputed",
     returned:"Bank return",lost:"Dispute lost",void:"Waived"}[paymentState(r)]);
 
+export function checkoutLabel(session,row){
+  return checkoutAction(session,row).replace(/^Pay now/,"Pay Now").replace(/^Check payment$/,"Check Payment");
+}
+
 export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),payments,compact},list,clientView){
   const visible=clientView?list.filter(r=>r.state==="open"||r.state==="paid"):list;
   const cards=visible.map(record=>{
@@ -81,12 +85,12 @@ export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),p
     }
     const renewals=billing.cycles.map(c=>money(c.renewal)+"/"+c.unit+" thereafter").join(" · ");
     const renewalPrices=billing.cycles.map(c=>priceMarkup(money,c.renewal,c.originalRenewal,"/"+c.unit)+" thereafter").join(" · ");
-    const action=clientView&&checkoutAction(payments,record);
+    const action=clientView&&checkoutLabel(payments,record);
     const open=btn(draft?"Edit":canSign?"Sign":"View","edit",id,action?"":"primary");
-    const next=draft?btn("Issue","issue",id):paid?btn("Mark unpaid","reopen",id):
-      ready?btn("Mark paid","pay",id):btn("Edit","withdraw-invoice",id);
+    const next=draft?btn("Issue","issue",id):paid?btn("Mark Unpaid","reopen",id):
+      ready?btn("Mark Paid","pay",id):btn("Edit","withdraw-invoice",id);
     const manage=clientView?(paid?btn("Receipt","bill-receipt",id):action?btn(action,"bill-review",id,"primary"):
-      ready?btn("Payment options","bill-review",id):""):
+      ready?btn("Payment Options","bill-review",id):""):
       record.stripeTest||record.stripeLive?btn("Billing","billing-client",record.clientId):
       (paymentLabel(record)?btn("Billing","billing-client",record.clientId):next)+
       (record.planId||record.settlement&&record.settlement.status!=="open"?"":btn("Delete","delete",id,"danger"));
@@ -98,7 +102,7 @@ export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),p
       <div class="invoice-party"><h4 title="${client}">${client}</h4><small>${count} ${count===1?"item":"items"}</small></div>
       <div class="offer-lines">${previewLines(i,billing.lines,money,h,2)}</div>
       <small class="billing-step">${state==="open"?label:renewalPrices}</small>
-      <div class="offer-bottom" title="${h(renewals)}"><small>${paid?"Total paid":billing.cycles.length?"First bill":"Total"} · ${h(i.currency)}</small><strong>${(paid?paidPriceMarkup:priceMarkup)(money,billing.total,billing.originalTotal)}</strong></div>
+      <div class="offer-bottom" title="${h(renewals)}"><small>${paid?"Total Paid":billing.cycles.length?"First Bill":"Total"} · ${h(i.currency)}</small><strong>${(paid?paidPriceMarkup:priceMarkup)(money,billing.total,billing.originalTotal)}</strong></div>
       <div class="invoice-actions">${open}${manage}</div>
     </article>`;
   });

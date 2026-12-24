@@ -90,7 +90,7 @@ export function contractDocument(p,price){
   const totals=[["Subtotal",money(bill.subtotal)]];
   if(bill.discount)totals.push([offer.discount.label||"Discount",money(-bill.discount)]);
   if(Number(offer.tax))totals.push(["Tax ("+offer.tax+"%)",money(bill.tax)]);
-  totals.push([bill.cycles.length?"First bill":"Approved total",money(bill.total),true]);
+  totals.push([bill.cycles.length?"First Bill":"Approved Total",money(bill.total),true]);
   for(const cycle of bill.cycles)totals.push([cycle.label+" thereafter",money(cycle.renewal)]);
   const mark=(label,sig)=>({label,name:sig.name,image:sig.image,when:timeLabel(sig)});
   return {
@@ -100,9 +100,9 @@ export function contractDocument(p,price){
     originalTotal:bill.originalTotal>bill.total?money(bill.originalTotal):"",
     renewalNote:bill.cycles.length?"Item discounts repeat. Proposal discounts apply to the first bill only.":"",
     paragraphs:agreementParts(p.contract.body),
-    signatures:[mark("Client contract signature",p.clientContractSignature),mark("VGDev LLC signature",p.studioContractSignature)],
-    creator:p.creatorSignature?mark("siteYeti proposal signature · "+p.creatorSignature.signer,p.creatorSignature):null,
-    approval:mark("Client proposal approval",p.clientSignature)
+    signatures:[mark("Client Contract Signature",p.clientContractSignature),mark("VGDev LLC Signature",p.studioContractSignature)],
+    creator:p.creatorSignature?mark("siteYeti Proposal Signature · "+p.creatorSignature.signer,p.creatorSignature):null,
+    approval:mark("Client Proposal Approval",p.clientSignature)
   };
 }
 
@@ -110,7 +110,7 @@ export function showContract(ctx,p){
   const dialog=document.createElement("dialog");
   dialog.className="signed-view";
   dialog.dataset.record=p.id;
-  dialog.setAttribute("aria-label","Signed proposal and contract");
+  dialog.setAttribute("aria-label","Signed Proposal and Contract");
   dialog.innerHTML='<div class="signed-actions"><button type="button" autofocus>Close</button>'+
     '<div class="tools"><button class="link" type="button" data-page="0">Proposal</button><button class="link" type="button" data-page="1">Contract</button></div>'+
     '<span class="danger" role="alert"></span>'+ctx.btn("Download PDF","signed-download",p.id,"primary")+'</div>'+

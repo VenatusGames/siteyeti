@@ -1,6 +1,7 @@
 import {form} from "./clients.js";
 import {isOverdue as late} from "./client-balances.js";
 import {checkout,offerAutopay} from "./stripe-checkout.js";
+import {checkoutLabel} from "./document-cards.js";
 import {authorizedNext,checkoutAction,eligible,canCollectAll} from "./functions/payment-policy.js";
 import {billGroups,billServices} from "./functions/group-billing.js";
 import {renewalPlans} from "./invoice-work.js";
@@ -51,20 +52,20 @@ function planEditor(ctx,view,p){
   const box=form(p?"Edit Schedule":"New Bill",
     (p?'<p>'+h(clients.find(c=>c.id===p.clientId)?.name||"Former client")+' · Changes apply to future invoices only.</p>':
      '<label>Client<select name="client" required>'+clients.map(c=>option(c.id,c.name,item.clientId)).join("")+'</select></label>'+
-     '<label>Start from a product<select name="product"><option value="">Custom item</option>'+products.map(x=>option(x.id,x.name,"")).join("")+'</select></label>')+
-    field("Service or purchase","name","text",p?.name||"",h,'required maxlength="160"')+
+     '<label>Start from a Product<select name="product"><option value="">Custom Item</option>'+products.map(x=>option(x.id,x.name,"")).join("")+'</select></label>')+
+    field("Service or Purchase","name","text",p?.name||"",h,'required maxlength="160"')+
     '<label>Description<textarea name="description" maxlength="4000" rows="2">'+h(p?.description||"")+'</textarea></label>'+
-    '<div class="expense-fields">'+field("Price per bill","amount","number",p?(p.cents/100).toFixed(2):"",h,'min="0.01" max="99999999.99" step="0.01" required')+
+    '<div class="expense-fields">'+field("Price per Bill","amount","number",p?(p.cents/100).toFixed(2):"",h,'min="0.01" max="99999999.99" step="0.01" required')+
     '<label>Currency<select name="currency">'+currencies.map(c=>option(c,c,item.currency)).join("")+'</select></label>'+
     '<label>Frequency<select name="cycle">'+Object.entries(cycles).map(([v,label])=>option(v,label,item.cycle)).join("")+'</select></label>'+
-    field("Repeat every (units)","step","number",item.step,h,'min="1" max="36" required')+
-    date(p?"Next due date":"First due date","next",true)+date("End date (optional)","end",false)+
-    field("Issue days before due","notice","number",item.notice,h,'min="0" max="90" required')+
-    field("Grace period in days","grace","number",item.grace,h,'min="0" max="90" required')+
-    field("Tax per bill","tax","number",(item.tax/100).toFixed(2),h,'min="0" step="0.01" required')+
-    field("Next bill discount only","discount","number",(item.discount/100).toFixed(2),h,'min="0" step="0.01" required')+
-    '<label>Autopay for renewals<select name="allowAuto">'+option("yes","Allow client opt-in",item.allowAuto?"yes":"no")+option("no","Manual only",item.allowAuto?"yes":"no")+'</select></label></div>'+
-    field("Reminder days relative to deadline","reminders","text",item.reminders,h,'maxlength="48"')+
+    field("Repeat Every (units)","step","number",item.step,h,'min="1" max="36" required')+
+    date(p?"Next Due Date":"First Due Date","next",true)+date("End Date (optional)","end",false)+
+    field("Issue Days before Due","notice","number",item.notice,h,'min="0" max="90" required')+
+    field("Grace Period in Days","grace","number",item.grace,h,'min="0" max="90" required')+
+    field("Tax per Bill","tax","number",(item.tax/100).toFixed(2),h,'min="0" step="0.01" required')+
+    field("Next Bill Discount Only","discount","number",(item.discount/100).toFixed(2),h,'min="0" step="0.01" required')+
+    '<label>Autopay for Renewals<select name="allowAuto">'+option("yes","Allow Client Opt-In",item.allowAuto?"yes":"no")+option("no","Manual Only",item.allowAuto?"yes":"no")+'</select></label></div>'+
+    field("Reminder Days Relative to Deadline","reminders","text",item.reminders,h,'maxlength="48"')+
     '<small>Use −3 for three days before, 0 for the due date and 7 for a week after. Earlier reminders are skipped if the invoice has not been issued. Leave blank to disable reminders. Times use New York time.</small>'+
     '<p class="billing-hint" role="status"></p><label class="bill-check"><input name="confirmed" type="checkbox" required> This client has agreed to these charges. Bills in the issue window appear immediately without another signature.</label>',
     async v=>{
@@ -91,7 +92,7 @@ function planEditor(ctx,view,p){
     const cycle=f.cycle.value;
     f.step.disabled=!["weekly","monthly"].includes(cycle);
     f.step.closest("label").hidden=f.step.disabled;
-    f.step.closest("label").firstChild.textContent=cycle==="weekly"?"Repeat every (weeks)":"Repeat every (months)";
+    f.step.closest("label").firstChild.textContent=cycle==="weekly"?"Repeat Every (weeks)":"Repeat Every (months)";
     f.end.disabled=f.allowAuto.disabled=cycle==="once";
     if(!f.next.value||!f.notice.checkValidity()||!f.step.checkValidity())return;
     const next=following({cycle,step:f.step.disabled?1:Number(f.step.value),anchor:f.next.value===item.next?item.anchor:Number(f.next.value.slice(-2)),next:f.next.value,end:f.end.value});
@@ -122,11 +123,11 @@ export function recordPayment(ctx,row,action){
     open:prior==="paid"?"Reversing removes the related purchases and unissued schedules. Use only to correct a recording error.":"Confirm that no payment is still in progress."};
   const box=form(names[action],'<div class="split"><h3>'+h(i.client)+' · '+h(i.number)+'</h3><strong>'+price(row.amount,i.currency)+'</strong></div>'+
     '<p>'+h(message[action]||"Record the external payment status. No funds will move.")+'</p>'+
-    (paying?'<label>Payment method<select name="method">'+(row.amount?["Bank transfer","Check","Cash","Other"]:["No charge"]).map(x=>'<option>'+x+'</option>').join("")+'</select></label>'+
-      field("Processing fee (admin only)","fee","number","0.00",h,'step="0.01" min="0" max="'+row.amount/100+'" required'):"")+
-    (recurring?field("First service period starts","start","date",today(),h,'required min="2000-01-01" max="9998-01-01"')+'<div class="billing-hint"></div>':"")+
-    (review?field("Assigned reviewer (admin only)","reviewer","text",ctx.reviewer||"",h,'required maxlength="60"'):"")+
-    field("Reference or reason (admin only)","reference","text","",h,'maxlength="'+(review?160:240)+'" '+(paying?"":"required"))+
+    (paying?'<label>Payment Method<select name="method">'+(row.amount?["Bank transfer","Check","Cash","Other"]:["No charge"]).map(x=>'<option>'+x+'</option>').join("")+'</select></label>'+
+      field("Processing Fee (admin only)","fee","number","0.00",h,'step="0.01" min="0" max="'+row.amount/100+'" required'):"")+
+    (recurring?field("First Service Period Starts","start","date",today(),h,'required min="2000-01-01" max="9998-01-01"')+'<div class="billing-hint"></div>':"")+
+    (review?field("Assigned Reviewer (admin only)","reviewer","text",ctx.reviewer||"",h,'required maxlength="60"'):"")+
+    field("Reference or Reason (admin only)","reference","text","",h,'maxlength="'+(review?160:240)+'" '+(paying?"":"required"))+
     '<small>Use a reference only. Never enter card or bank details.</small>',async v=>{
       if(!paying&&!v.reference.trim())throw Error("Add a reason for this change.");
       if(v.start&&renewalPlans(row.id,i,row.clientId,v.start).some(x=>x.plan.next<=businessDate())&&!confirm("This service period has elapsed. Generate missed renewals?"))throw Error("Review the service start date.");
@@ -151,7 +152,7 @@ export function reviewPayment(ctx,row){
   dialog.className="product-dialog billing-dialog";
   dialog.innerHTML='<h2>Payment Options</h2><div class="row"><strong>'+h(i.number)+'</strong><strong>'+price(row.amount,i.currency)+'</strong></div>'+
     '<p>Due '+dateLabel(i.due)+' · '+h(i.currency)+'</p><p class="billing-hint">Online checkout is unavailable for this invoice. Contact siteYeti for payment instructions. If you already submitted payment, check its status before paying again.</p>'+
-    '<div class="tools"><button>Close</button>'+btn("Ask for payment instructions","bill-contact",row.id,"primary")+'</div>';
+    '<div class="tools"><button>Close</button>'+btn("Ask for Payment Instructions","bill-contact",row.id,"primary")+'</div>';
   dialog.querySelectorAll("button").forEach(b=>b.onclick=()=>dialog.close());
   dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
 }
@@ -169,8 +170,8 @@ function currenciesOf(rows,plans){
 }
 function paymentLabel(automatic,online,count){
   if(!online?.plansReady||!online.owner)return '<small>Checking autopay…</small>';
-  if(automatic)return '<small class="payment-mode">Autopay on due date</small>';
-  return '<small class="payment-mode manual">Pay manually'+(count>1?" · No shared autopay for this bill":"")+'</small>';
+  if(automatic)return '<small class="payment-mode">Autopay on Due Date</small>';
+  return '<small class="payment-mode manual">Pay Manually'+(count>1?" · No shared autopay for this bill":"")+'</small>';
 }
 
 function autopayPrompt(ctx,plans,currency){
@@ -180,8 +181,8 @@ function autopayPrompt(ctx,plans,currency){
   const label=single?"Autopay for "+ctx.escapeText(options[0].name):"Set Up Autopay for "+options.length+" Services";
   return '<div class="autopay-offer"><div><strong>'+label+'</strong>'+
     '<small>Use one payment method for future bills. Already issued invoices are excluded.</small></div>'+
-    (options.length<=100?ctx.btn("Set up autopay",single?"portal-autopay":"portal-autopay-all",single?options[0].id:currency,"primary"):"")+
-    (!single?ctx.btn("Choose services","portal-methods",currency):"")+'</div>';
+    (options.length<=100?ctx.btn("Set Up Autopay",single?"portal-autopay":"portal-autopay-all",single?options[0].id:currency,"primary"):"")+
+    (!single?ctx.btn("Choose Services","portal-methods",currency):"")+'</div>';
 }
 
 export function billingSummary(ctx,clientId,portal){
@@ -203,7 +204,7 @@ export function billingSummary(ctx,clientId,portal){
       (portal?stat("Upcoming Bills",String(billGroups(active).length)):stat("Monthly Equivalent",money(stats.monthly))+stat("Lifetime Paid",money(lifetime)))+'</div>'+
         (!portal?'<small>Annualized '+money(stats.annual)+' · '+active.filter(p=>requested(data,p)).length+' autopay requests · '+(active.length?"Next bill "+dateLabel(active[0].next):"No active schedules")+'</small>':autopayPrompt(ctx,active,currency));
   }).join("");
-  return '<section class="panel billing-overview"><div class="split"><h2>Billing</h2>'+btn(portal?"View billing":"Manage",portal?"portal-nav":"billing-client",portal?"Billing":clientId,"link")+'</div>'+content+'</section>';
+  return '<section class="panel billing-overview"><div class="split"><h2>Billing</h2>'+btn(portal?"View Billing":"Manage",portal?"portal-nav":"billing-client",portal?"Billing":clientId,"link")+'</div>'+content+'</section>';
 }
 export function forecastPanel(ctx,currency){
   const {data,price}=ctx;
@@ -220,7 +221,7 @@ function autoDialog(ctx,p){
     '<h3>'+ctx.escapeText(p.name)+'</h3><p>'+ctx.price(charge(p),p.currency)+' · '+cadence(p)+' · Next due '+dateLabel(p.next)+'</p>'+
     '<p>This only '+(enabled?'withdraws your request for follow-up':'asks siteYeti to contact you when online autopay is available')+'. No payment method is saved or authorized. Continue to pay manually.</p>',
     async()=>{await requestAutopay(ctx,p,!enabled);ctx.toast(enabled?"Request withdrawn":"Request saved. Autopay is still off.");});
-  dialog.querySelector(".primary").textContent=enabled?"Withdraw request":"Request setup";
+  dialog.querySelector(".primary").textContent=enabled?"Withdraw Request":"Request Setup";
 }
 
 export function billingPage(ctx,view,portal,content,actions){
@@ -246,9 +247,9 @@ export function billingPage(ctx,view,portal,content,actions){
   const dueThisMonth=open.filter(r=>r.invoice.due?.startsWith(today.slice(0,7)));
   const scheduledThisMonth=sum(active,p=>scheduledInMonth(p,today));
   const controls='<select aria-label="Billing currency" id="bill-currency">'+choices.map(x=>opt(x,x,currency,h)).join("")+'</select>';
-  actions.innerHTML=(portal?"":'<select aria-label="Filter by client" id="bill-client"><option value="">All clients</option>'+
+  actions.innerHTML=(portal?"":'<select aria-label="Filter by client" id="bill-client"><option value="">All Clients</option>'+
     [...data.clients].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>opt(c.id,c.name,view.client,h)).join("")+'</select>')+
-    (choices.length>1?controls:"")+(portal?"":button("+ New bill","new","","primary"));
+    (choices.length>1?controls:"")+(portal?"":button("+ New Bill","new","","primary"));
   const client=actions.querySelector("#bill-client"),currencyField=actions.querySelector("#bill-currency");
   if(client)client.onchange=()=>{view.client=client.value;view.currency="";render();};
   if(currencyField)currencyField.onchange=()=>{view.currency=currencyField.value;render();};
@@ -275,13 +276,13 @@ export function billingPage(ctx,view,portal,content,actions){
   const planRow=p=>{
     const req=!online&&requested(data,p);
     const autoLabel=!enrolled(p)?"":setup(p).status==="pending"?"Setup pending":
-      !setup(p).owner||setup(p).owner!==online.owner?"Review autopay enrollment":
+      !setup(p).owner||setup(p).owner!==online.owner?"Review Autopay Enrollment":
       authorized(p)?(live?(online.autopay?"Autopay":"Autopay paused"):"Autopay · Test"):"Autopay inactive";
     const enabled=p.allowAuto&&p.cycle!=="once"&&p.state==="active";
     const pending=due(p,today);
-    const controls=portal?(online?(enrolled(p)||canEnroll(p)?button(enrolled(p)?"Manage autopay":"Set up autopay","auto",p.id):""):(req||enabled?button(req?"Manage request":"Request autopay","auto",p.id):"")):
+    const controls=portal?(online?(enrolled(p)||canEnroll(p)?button(enrolled(p)?"Manage Autopay":"Set Up Autopay","auto",p.id):""):(req||enabled?button(req?"Manage Request":"Request Autopay","auto",p.id):"")):
       (["active","paused"].includes(p.state)?button("Edit","edit",p.id)+button(p.state==="paused"?"Resume":"Pause",p.state==="paused"?"active":"paused",p.id)+
-      (p.state==="active"&&p.cycle!=="once"?button("Skip next","skipped",p.id):"")+
+      (p.state==="active"&&p.cycle!=="once"?button("Skip Next","skipped",p.id):"")+
       (pending?button("Issue","issue",p.id):"")+button("Cancel","canceled",p.id,"danger"):"");
     const dates=(p.next&&["active","paused"].includes(p.state)?"Next due "+dateLabel(p.next):p.last?"Last period "+dateLabel(p.last):"")+(p.end?" · Ends "+dateLabel(p.end):"");
     return row([p.name,p.description,owner(p.clientId),cadence(p),p.state,p.next,req?"autopay requested":""].join(" "),
@@ -315,11 +316,11 @@ export function billingPage(ctx,view,portal,content,actions){
     const label=i.items.map(x=>x.name).join(", ");
     let controls=btn("View","edit",r.id);
     if(r.state==="paid")controls+=btn("Receipt","bill-receipt",r.id);
-    const action=checkoutAction(online,r);
-    if(portal&&(action||payable(r)))controls+=btn(action||"Payment options","bill-review",r.id,"primary");
+    const action=checkoutLabel(online,r);
+    if(portal&&(action||payable(r)))controls+=btn(action||"Payment Options","bill-review",r.id,"primary");
     if(!portal&&!r.stripeTest&&!r.stripeLive){
-      if(outstanding(r))controls+=button("Record payment","paid",r.id,"primary");
-      if(payable(r)&&data.clients.some(c=>c.id===r.clientId&&c.active))controls+=button("Copy billing link","link",r.id);
+      if(outstanding(r))controls+=button("Record Payment","paid",r.id,"primary");
+      if(payable(r)&&data.clients.some(c=>c.id===r.clientId&&c.active))controls+=button("Copy Billing Link","link",r.id);
       if(!["refunded","void"].includes(s))controls+=button("Manage","manage",r.id);
     }
     return row([i.number,i.client,owner(r.clientId),label,state,r.settlement?.method,i.due].join(" "),
@@ -393,14 +394,14 @@ export function billingPage(ctx,view,portal,content,actions){
         const s=paymentState(invoice);
         const options={open:["processing","failed","void"],failed:["processing","open","void"],processing:["failed","open"],paid:["open","disputed","refunded"],disputed:["paid","refunded"]}[s];
         if(!options)return;
-        const labels={open:s==="paid"?"Reverse mistaken payment":"Return to unpaid",processing:"Payment processing",failed:"Report failure",void:"Waive balance",paid:"Resolve dispute",refunded:"Record full refund",disputed:"Flag dispute"};
+        const labels={open:s==="paid"?"Reverse Mistaken Payment":"Return to Unpaid",processing:"Payment Processing",failed:"Report Failure",void:"Waive Balance",paid:"Resolve Dispute",refunded:"Record Full Refund",disputed:"Flag Dispute"};
         const box=form("Manage "+h(invoice.invoice.number),'<label>Action<select name="operation">'+options.map(o=>opt(o,labels[o],"",h)).join("")+'</select></label>',v=>recordPayment(ctx,invoice,v.operation));
         box.querySelector(".primary").textContent="Continue";
         return;
       }
       if(!plan)return;
       if(action==="issue"){await issuePlan(ctx,plan);return;}
-      const question={paused:"Pause future invoices",active:"Resume invoicing",skipped:"Skip the "+dateLabel(plan.next)+" invoice",canceled:"Cancel all future invoices"};
+      const question={paused:"Pause Future Invoices",active:"Resume Invoicing",skipped:"Skip the "+dateLabel(plan.next)+" invoice",canceled:"Cancel All Future Invoices"};
       if(action==="active"&&plan.next<today&&!confirm("This schedule has missed periods. Issue those bills now? To avoid back billing, cancel and edit the next date first."))return;
       if(question[action]&&confirm(question[action]+" for "+plan.name+"? Already issued invoices will stay unchanged.")){
         await writePlan(ctx,plan,action);toast("Schedule updated");

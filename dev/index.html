@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>siteYeti · Dashboard</title>
 <link rel="icon" href="./assets/yeti-face.svg">
-<link rel="stylesheet" href="./dashboard.css?v=3513a7cc4aec">
+<link rel="stylesheet" href="./dashboard.css?v=ecfe45b6a556">
 <script src="./config.js?v=prod1"></script>
-<script defer src="./app.js?v=3513a7cc4aec"></script>
+<script defer src="./app.js?v=ecfe45b6a556"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -31,13 +31,13 @@
     <form id="password-login">
       <label>Username<input name="username" autocomplete="username" required autocapitalize="none" autocorrect="off" spellcheck="false"></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required autocapitalize="none" autocorrect="off" spellcheck="false"></label>
-      <label class="reveal"><input type="checkbox" id="show-password">Show password</label>
+      <label class="reveal"><input type="checkbox" id="show-password">Show Password</label>
       <p id="login-error" role="alert"></p>
-      <button class="primary" disabled>Sign in to Client Portal</button>
+      <button class="primary" disabled>Sign In to Client Portal</button>
     </form>
   </details>
-  <small>Private workspace</small>
-  <a class="home-link" href="/"><svg class="arrow arrow-left" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>Back to homepage</a>
+  <small>Private Workspace</small>
+  <a class="home-link" href="/"><svg class="arrow arrow-left" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>Back to Homepage</a>
  </div>
 </section>
 <div id="workspace" hidden>
@@ -45,10 +45,10 @@
  <aside id="sidebar">
   <div class="brand"><img src="assets/yeti-face.svg" alt="">site<span>Yeti</span></div>
   <nav aria-label="Workspace"></nav>
-  <div class="account"><small id="who"></small><button id="admin-name" hidden>My Account</button><button id="logout">Sign out</button></div>
-  <a class="home-link" href="/"><svg class="arrow arrow-left" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>Back to homepage</a>
+  <div class="account"><small id="who"></small><button id="admin-name" hidden>My Account</button><button id="logout">Sign Out</button></div>
+  <a class="home-link" href="/"><svg class="arrow arrow-left" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>Back to Homepage</a>
  </aside>
- <button type="button" id="drawer-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Close sidebar" hidden></button>
+ <button type="button" id="drawer-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Close Sidebar" hidden></button>
  </div>
  <main>
   <header><h1 id="title"></h1><div id="actions"></div></header>
@@ -61,7 +61,7 @@
   </div>
   <section class="panel empty" id="list-empty" hidden><h3>No Matches</h3><p>Try another search or clear the filter.</p></section>
   <div id="content"></div>
-  <a class="home-link" href="/"><svg class="arrow arrow-left" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>Back to homepage</a>
+  <a class="home-link" href="/"><svg class="arrow arrow-left" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>Back to Homepage</a>
  </main>
 </div>
 <dialog><form id="modal"><h2></h2><div id="fields"></div><footer><button type="button" id="cancel">Cancel</button><button class="primary">Save</button></footer></form></dialog>

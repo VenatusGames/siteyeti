@@ -67,7 +67,7 @@ function layout(d,background){
         [{text:d.originalTotal,decoration:"lineThrough",color:muted,fontSize:10},"   ",{text:value,color:green}]:value}],
         fontSize:total?13:10,bold:!!total,color:total?blue:ink,margin:[0,4,0,4]})),
       ...(d.renewalNote?[{text:d.renewalNote,fontSize:9,color:muted,margin:[0,0,0,8]}]:[]),
-      ...(d.notes?[band("Notes & terms"),{text:d.notes,margin:[0,0,0,8]}]:[]),
+      ...(d.notes?[band("Notes & Terms"),{text:d.notes,margin:[0,0,0,8]}]:[]),
       signatures([d.creator,d.approval].filter(Boolean)),
       ...hero("Contract"),
       {text:d.title,fontSize:18,bold:true,margin:[0,0,0,12]},
@@ -85,14 +85,14 @@ function layout(d,background){
 export async function receiptPDF(d,stillAllowed){
   const content=[
     {image:await banner(),width:612,relativePosition:{x:-44,y:-48}},
-    {text:"Payment receipt",fontSize:25,bold:true,margin:[0,-20,0,0]},
+    {text:"Payment Receipt",fontSize:25,bold:true,margin:[0,-20,0,0]},
     {text:d.number,bold:true,color:blue,margin:[0,2,0,50]},
     {text:"VGDev LLC (siteYeti)",bold:true,fontSize:15},
     {text:"vgdevmail@gmail.com",color:muted,margin:[0,3,0,16]},
     band("Received from"),{text:d.client,margin:[0,0,0,10]},
-    band("Invoice items"),...d.names.map(text=>({text,margin:[0,2]})),
-    band("Payment details"),
-    ...[["Received",d.date],["Method",d.method],["Invoice status",d.status],["Original payment",d.amount+" "+d.currency]]
+    band("Invoice Items"),...d.names.map(text=>({text,margin:[0,2]})),
+    band("Payment Details"),
+    ...[["Received",d.date],["Method",d.method],["Invoice Status",d.status],["Original Payment",d.amount+" "+d.currency]]
       .map(([key,value])=>({columns:[{text:key},{text:value,bold:true,alignment:"right"}],margin:[0,5]}))
   ];
   return savePDF({pageSize:"LETTER",pageMargins:[44,48,44,52],defaultStyle:{font:"Roboto",fontSize:12,color:ink},content},"receipt",d.number,stillAllowed);

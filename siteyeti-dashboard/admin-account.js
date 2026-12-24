@@ -7,15 +7,15 @@ export function editAdminAccount(ref,{uid,escapeText:h,toast,proposalSignature:s
   const preview=saved?.image?'<img alt="Saved proposal signature" src="'+h(saved.image)+'">':
     saved?'<strong>'+h(saved.name)+'</strong>':"";
   const box=form("My Account",
-    '<label>Reply name<input name="reply" required maxlength="60" value="'+h(replyName)+'" placeholder="Your name"></label>'+
+    '<label>Reply Name<input name="reply" required maxlength="60" value="'+h(replyName)+'" placeholder="Your name"></label>'+
     '<small>Shown on chat replies and alongside your proposal signature.</small>'+
     '<section class="account-mark"><h3>Proposal Signature</h3>'+
     '<p>Added when you share a proposal. Contracts and invoices are signed separately.</p>'+
     '<div class="saved-mark">'+preview+'</div><div class="tools">'+
-    '<button class="edit-mark" type="button">'+(saved?"Replace signature":"Add signature")+'</button>'+
+    '<button class="edit-mark" type="button">'+(saved?"Replace Signature":"Add Signature")+'</button>'+
     (saved?'<button class="remove-mark link danger" type="button">Remove</button>':"")+'</div></section>'+
-    signatureFields("Proposal signature","Use this signature on proposals I sign and share. Contracts and invoices are signed separately.")+
-    '<button class="back-mark link" type="button">Cancel signature change</button>',
+    signatureFields("Proposal Signature","Use this signature on proposals I sign and share. Contracts and invoices are signed separately.")+
+    '<button class="back-mark link" type="button">Cancel Signature Change</button>',
     async values=>{
       const name=values.reply.trim();
       if(!name)throw Error("Enter a reply name.");
@@ -46,7 +46,7 @@ export function editAdminAccount(ref,{uid,escapeText:h,toast,proposalSignature:s
   if(saved)find(".remove-mark").onclick=()=>{
     remove=!remove;
     find(".saved-mark").hidden=remove;
-    find(".remove-mark").textContent=remove?"Undo removal":"Remove";
+    find(".remove-mark").textContent=remove?"Undo Removal":"Remove";
     find(".edit-mark").hidden=remove;
   };
   edit(setup);

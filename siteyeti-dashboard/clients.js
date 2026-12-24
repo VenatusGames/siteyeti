@@ -47,10 +47,10 @@ export function watchPortal(ctx,id,subscriptions,render){
 }
 function identity(c,h,editable=false){
   const avatar=clientAvatar(c,h);
-  const picture=editable?`<button type="button" class="edit-picture" data-action="client-picture" data-id="${h(c.id)}" aria-label="Edit profile picture" title="Edit profile picture">
+  const picture=editable?`<button type="button" class="edit-picture" data-action="client-picture" data-id="${h(c.id)}" aria-label="Edit Profile Picture" title="Edit Profile Picture">
     ${avatar}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>`:avatar;
   const name=editable?h(c.name):'<button type="button" class="profile-open" data-action="client-open" data-id="'+h(c.id)+
-    '" aria-label="View profile for '+h(c.name)+'">'+h(c.name)+'</button>';
+    '" aria-label="View Profile for '+h(c.name)+'">'+h(c.name)+'</button>';
   return '<div class="identity">'+picture+'<div><h2>'+name+'</h2>'+
     (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h([c.email,c.username&&"@"+c.username].filter(Boolean).join(" · ")||"No login assigned")+'</small></div></div>';
 }
@@ -61,7 +61,7 @@ function balanceBadge({escapeText:h,price},id,balance){
   if(!balance?.late.length)return '<span class="balance-clear">No overdue bills</span>';
   const amounts=[...balance.totals].sort().map(([currency,n])=>price(n,currency)+" "+currency).join(" · ");
   const days=balance.days;
-  return '<button class="balance-late" data-action="profile-overdue" data-id="'+h(id)+'" title="View overdue invoices">'+
+  return '<button class="balance-late" data-action="profile-overdue" data-id="'+h(id)+'" title="View Overdue Invoices">'+
     '<span><b>'+balance.late.length+' overdue</b> · '+(balance.late.length>1?"Oldest ":"")+days+' day'+(days===1?"":"s")+' late</span>'+
     '<strong>'+h(amounts)+'</strong></button>';
 }
@@ -69,18 +69,22 @@ function balanceBadge({escapeText:h,price},id,balance){
 export function directory(ctx){
   const {data,escapeText:h}=ctx;
   const balances=clientBalances(data.invoices);
-  const cards=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
+  const leads=new Set(data.prospects?.map(p=>p.id));
+  const clients=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name));
+  const cards=potential=>clients.filter(c=>leads.has(c.id)===potential).map(c=>{
     const active=data.sites.filter(s=>s.clientId===c.id&&s.active).length;
     const balance=balances.get(c.id);
     return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+(balance?.unpaid||0)+'</b> Unpaid</span></div>'+
-      '<div class="split">'+access(c)+balanceBadge(ctx,c.id,balance)+'</div></article>';
+      '<div class="split">'+(potential?'<span class="tag prospect-badge">Potential Client</span>':"")+access(c)+balanceBadge(ctx,c.id,balance)+'</div></article>';
   }).join("");
+  const group=(title,html)=>html?'<section data-client-group><h2>'+title+'</h2><div class="profiles">'+html+'</div></section>':"";
   const old=[...new Set(data.invoices.filter(i=>!i.clientId).map(i=>i.invoice.client.trim()).filter(Boolean))];
-  return (cards?'<div class="profiles">'+cards+'</div>':'<div class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>Create Your First Client</h2><p>Manage portal access, projects, invoices and messages in one profile.</p></div>')+
-    (old.length?'<div class="panel"><h2>Unlinked Invoice Names</h2><p>Use Link invoice in a profile to assign previous work.</p>'+old.map(h).join(" · ")+'</div>':"");
+  return (clients.length?group("Clients",cards(false))+group("Potential Clients",cards(true)):'<div class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>Create Your First Client</h2><p>Manage portal access, projects, invoices and messages in one profile.</p></div>')+
+    (old.length?'<div class="panel"><h2>Unlinked Invoice Names</h2><p>Use Link Invoice in a profile to assign previous work.</p>'+old.map(h).join(" · ")+'</div>':"");
 }
 
-const profileTabs=["Overview","Billing","Documents","Sites & Tools","Work","Notes","Messages","Access"];
+const profileTabs=["Overview","Billing","Documents","Sites & Tools","Work","Notes","Messages","Emails","Demos","Access"];
+export const isProspect=(data,id)=>!!data.prospects?.some(row=>row.id===id);
 export function profile(ctx,c,view="Overview"){
   const {data,escapeText:h,btn,invoiceList,paths}=ctx;
   const linked=list=>list.filter(r=>r.clientId===c.id);
@@ -93,18 +97,20 @@ export function profile(ctx,c,view="Overview"){
   const tab=(id,label,selected)=>'<button data-action="profile-tab" data-id="'+h(id)+'" aria-pressed="'+(id===selected)+'">'+h(label)+
     (id==="Messages"?'<span data-profile-chat="'+h(c.id)+'" class="unread-count" hidden></span>':"")+'</button>';
   const head=(label,controls="")=>'<div class="split"><h2>'+label+'</h2><div class="tools">'+controls+'</div></div>';
-  const addInvoice=btn("+ New invoice","client-invoice",c.id,"primary");
-  const addProposal=btn("+ New proposal","client-offer",c.id);
+  const addInvoice=btn("+ New Invoice","client-invoice",c.id,"primary");
+  const addProposal=btn("+ New Proposal","client-offer",c.id);
+  const potential=isProspect(data,c.id);
   const header='<section class="panel profile"><div class="split">'+identity(c,h,true)+
-    '<div class="profile-status">'+balanceBadge(ctx,c.id,balance)+access(c)+'</div></div></section>'+
-    '<div class="finance-tabs profile-tabs" role="group" aria-label="Client profile">'+profileTabs.map(id=>tab(id,id,current)).join("")+'</div>';
+    '<div class="profile-status">'+balanceBadge(ctx,c.id,balance)+access(c)+
+    '<button class="prospect-switch" role="switch" aria-checked="'+potential+'" data-action="client-potential" data-id="'+h(c.id)+'">Potential Client</button></div></div></section>'+
+    '<div class="finance-tabs profile-tabs" role="group" aria-label="Client Profile">'+profileTabs.map(id=>tab(id,id,current)).join("")+'</div>';
   let body;
   if(current==="Billing"){
     const overdue=view==="Overdue";
     const rows=overdue?[...late].sort((a,b)=>a.invoice.due.localeCompare(b.invoice.due)):bills;
     const summary=ctx.billingSummary(ctx,c.id,false);
-    body=summary+'<section class="panel profile-pane">'+head("Invoices",(!summary?btn("Manage billing","billing-client",c.id):"")+
-      btn("View expenses","expense-client",c.id)+btn("Link invoice","client-assign",c.id)+addInvoice)+
+    body=summary+'<section class="panel profile-pane">'+head("Invoices",(!summary?btn("Manage Billing","billing-client",c.id):"")+
+      btn("View Expenses","expense-client",c.id)+btn("Link Invoice","client-assign",c.id)+addInvoice)+
       '<div class="finance-tabs profile-filters">'+tab("Billing","All ("+bills.length+")",view)+tab("Overdue","Overdue ("+late.length+")",view)+'</div>'+
       (rows.length?invoiceList(rows):'<p>'+(overdue?"No overdue invoices.":"No invoices yet.")+'</p>')+'</section>';
   }else if(current==="Documents"){
@@ -113,36 +119,40 @@ export function profile(ctx,c,view="Overview"){
       btn("Invoices","profile-tab","Billing")+addProposal+'</div></div>'+
       (view==="Signed"?signedCards(ctx,c.id):proposalList(ctx,proposals,true))+'</section>';
   }else if(current==="Sites & Tools"){
-    body='<section class="panel profile-pane">'+head("Sites & Tools",btn("+ Add site or tool","client-asset",c.id))+
+    body='<section class="panel profile-pane">'+head("Sites & Tools",btn("+ Add Site or Tool","client-asset",c.id))+
       (projects.length?ctx.sites(projects,true):'<p>No sites or tools yet.</p>')+'</section>';
+  }else if(current==="Emails"||current==="Demos"){
+    body='<section class="panel client-outreach" aria-label="'+current+'"></section>';
   }else if(current==="Work"){
-    body='<section class="panel client-work" aria-label="Services, purchases and responsibilities"></section>';
+    body='<section class="panel client-work" aria-label="Services, Purchases and Responsibilities"></section>';
   }else if(current==="Notes"){
-    body='<section class="panel client-notes" aria-label="Client notes"></section>';
+    body='<section class="panel client-notes" aria-label="Client Notes"></section>';
   }else if(current==="Messages"){
     const old=data.rooms.filter(r=>c.email&&!r.clientId&&r.email===c.email);
-    body='<section class="panel">'+head("Correspondence",c.email?btn("Email client","email-client",c.id):"")+
-      (old.length?'<div class="tools">'+old.map(r=>btn("Earlier chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+
+    body='<section class="panel">'+head("Correspondence",c.email?btn("Email Client","email-client",c.id):"")+
+      (old.length?'<div class="tools">'+old.map(r=>btn("Earlier Chat · "+r.email,"room",r.id,"link")).join("")+'</div>':"")+
       '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
   }else if(current==="Access"){
-    body='<section class="panel profile-pane">'+head("Portal Access",btn("Edit profile","client-edit",c.id))+
-      '<div class="tools">'+(!c.email?btn("Add login email","client-add-email",c.id):"")+
-      btn(c.username?"Manage login & reset password":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
-      (c.active?btn("Copy portal link","client-link",c.id):"")+
-      (c.email||c.username?btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):"")+'</div>'+
-      '<div class="row">'+btn("Delete client","client-delete",c.id,"link danger")+'</div></section>';
+    body='<section class="panel profile-pane">'+head("Portal Access",btn("Edit Profile","client-edit",c.id))+
+      '<div class="tools">'+(!c.email?btn("Add Login Email","client-add-email",c.id):"")+
+      btn(c.username?"Manage Login & Reset Password":"Set Username & Password","client-credentials",c.id,c.username?"":"primary")+
+      (c.active?btn("Copy Portal Link","client-link",c.id):"")+
+      (c.email||c.username?btn(c.active?"Disable Access":"Enable Access","client-toggle",c.id,"link"):"")+'</div>'+
+      '<div class="row">'+btn("Delete Client","client-delete",c.id,"link danger")+'</div></section>';
   }else{
     const widget=(key,icon,title,detail)=>'<button class="panel profile-widget" data-action="profile-tab" data-id="'+h(key)+'">'+
       '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[icon]+'"/></svg><strong>'+h(title)+'</strong><small>'+h(detail)+'</small></button>';
     const active=linked(data.billPlans).filter(p=>p.state==="active").length;
-    body='<div class="split"><h2>At a Glance</h2><div class="tools">'+btn("Edit profile","client-edit",c.id)+
-      (c.email?btn("Email client","email-client",c.id):"")+addProposal+addInvoice+'</div></div><div class="profile-widgets">'+
+    body='<div class="split"><h2>At a Glance</h2><div class="tools">'+btn("Edit Profile","client-edit",c.id)+
+      (c.email?btn("Email Client","email-client",c.id):"")+addProposal+addInvoice+'</div></div><div class="profile-widgets">'+
       widget("Billing","Billing","Billing",(balance?.unpaid||0)+" unpaid · "+active+" active schedule"+(active===1?"":"s"))+
       widget("Documents","Documents","Documents",proposals.length+(proposals.length===1?" proposal":" proposals")+" · "+signedFor(data,c.id,false).length+" signed")+
       widget("Sites & Tools","Sites","Sites & Tools",projects.filter(p=>p.active).length+" active · "+projects.length+" total")+
-      widget("Work","Products","Client Work","Services, purchases & responsibilities")+
+      widget("Work","Products","Client Work","Services, Purchases & Responsibilities")+
       widget("Notes","Planning","Client Notes","Private notes for your team")+
-      widget("Messages","Messages","Messages","View conversation & reply")+'</div>';
+      widget("Messages","Messages","Messages","View Conversation & Reply")+
+      widget("Emails","Email","Sent Emails","View or log correspondence")+
+      widget("Demos","Demos","Linked Demos",potential?"Link a demo or copy its URL":"Review linked demos")+'</div>';
   }
   return header+body;
 }
@@ -187,6 +197,7 @@ async function saveClient(ctx,c,fields){
     const current=(await tx.get(ref)).data();
     if(current?.revision!==c?.revision)throw Error("Profile changed. Reopen it before editing.");
     tx.set(ref,entry);
+    if(!c&&fields.potential)tx.set(doc(db,"prospects",ref.id),{by:uid,updated:serverTimestamp()});
     if(!c)tx.set(doc(db,"rooms",ref.id),{email,clientId:ref.id,active:true,by:uid,updated:serverTimestamp()});
     else if(c.email!==email)tx.update(doc(db,"rooms",ref.id),{email,by:uid,updated:serverTimestamp()});
   });
@@ -195,19 +206,21 @@ async function saveClient(ctx,c,fields){
 function clientForm(ctx,c,focus="name"){
   const h=ctx.escapeText;
   const box=form(c?"Edit Client Profile":"New Client",
-    pictureFields+'<label>Company or client name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
-    '<label>Contact name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
-    '<label>Google login email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
-    '<label class="inline"><input type="checkbox" name="active" '+(c?.active?"checked":"")+'>Enable portal access</label>'+
+    pictureFields+'<label>Company or Client Name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
+    '<label>Contact Name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
+    '<label>Google Login Email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
+    (!c?'<div class="site-settings"><label><span>Potential Client<small>List separately from existing clients.</small></span><input type="checkbox" role="switch" name="potential"></label></div>':"")+
+    '<label class="inline"><input type="checkbox" name="active" '+(c?.active?"checked":"")+'>Enable Portal Access</label>'+
     '<p>'+ (c?.username?"Username @"+h(c.username)+" is also assigned. Disabling access pauses both login methods.":"Leave the email blank to save a private profile. You can set a username and password from the saved profile.")+'</p>',
     fields=>saveClient(ctx,c,{...fields,photo:picture()}));
   const picture=bindPicture(box,c,h);
-  const {email,active}=box.querySelector("form").elements;
+  const {email,active,potential}=box.querySelector("form").elements;
+  if(potential)potential.onchange=()=>{if(potential.checked)active.checked=false;};
   active.disabled=!email.value&&!c?.username;
   email.oninput=()=>{
     const empty=!email.value.trim()&&!c?.username;
     if(empty)active.checked=false;
-    else if(active.disabled)active.checked=c?.email?c.active:true;
+    else if(active.disabled)active.checked=c?.email?c.active:!potential?.checked&&!isProspect(ctx.data,c?.id);
     active.disabled=empty;
   };
   box.querySelector(focus==="photo"?".picture-choose":'[name="'+focus+'"]').focus({preventScroll:true});
@@ -215,10 +228,10 @@ function clientForm(ctx,c,focus="name"){
 export function passwordDialog(ctx){
   const box=form("Change Password",
     '<label>Username<input name="username" readonly autocomplete="username" value="'+ctx.escapeText(ctx.client.username)+'"></label>'+
-    '<label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required></label>'+
-    '<label>New password<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="128" aria-describedby="password-help"></label>'+
+    '<label>Current Password<input type="password" name="currentPassword" autocomplete="current-password" required></label>'+
+    '<label>New Password<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="128" aria-describedby="password-help"></label>'+
     '<small id="password-help">Use 12 to 128 characters with no leading or trailing spaces.</small>'+
-    '<label>Confirm new password<input type="password" name="confirmPassword" autocomplete="new-password" required minlength="12" maxlength="128"></label>',
+    '<label>Confirm New Password<input type="password" name="confirmPassword" autocomplete="new-password" required minlength="12" maxlength="128"></label>',
     async fields=>{
       const cancel=box.querySelector(".cancel");
       cancel.disabled=true;
@@ -228,11 +241,11 @@ export function passwordDialog(ctx){
         if(box.open)ctx.toast("Password changed. Use your new password next time you sign in.");
       }finally{
         cancel.disabled=false;
-        submit.textContent="Change password";
+        submit.textContent="Change Password";
       }
     });
   const submit=box.querySelector(".primary");
-  submit.textContent="Change password";
+  submit.textContent="Change Password";
   box.oncancel=e=>{if(submit.disabled)e.preventDefault();};
   box.addEventListener("close",()=>box.querySelector("form").reset());
   box.querySelector("[name=currentPassword]").focus();
@@ -243,12 +256,12 @@ function credentialForm(ctx,c){
   const box=form(c.username?"Manage Client Login":"Set Client Login",
     '<p>Set a login for '+h(c.name)+'. Share it privately. Clients can change their password in Settings. You can reset it here, but saved passwords are never visible.</p>'+
     '<label>Username<input name="username" required minlength="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+h(c.username)+'"></label>'+
-    '<label>New password<input name="password" type="password" required minlength="12" maxlength="128" placeholder="At least 12 characters" autocomplete="new-password"></label>'+
-    '<label>Confirm password<input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>'+
-    '<label class="inline"><input class="show-new" type="checkbox">Show passwords</label>'+
-    '<label class="inline"><input type="checkbox" name="active" '+(c.active||(!c.username&&!c.email)?"checked":"")+'>Enable portal access</label>'+
+    '<label>New Password<input name="password" type="password" required minlength="12" maxlength="128" placeholder="At least 12 characters" autocomplete="new-password"></label>'+
+    '<label>Confirm Password<input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>'+
+    '<label class="inline"><input class="show-new" type="checkbox">Show Passwords</label>'+
+    '<label class="inline"><input type="checkbox" name="active" '+(c.active||(!c.username&&!c.email)?"checked":"")+'>Enable Portal Access</label>'+
     (c.email?'<p>When enabled, '+h(c.email)+' can also sign in with Google.</p>':"")+
-    (c.username?'<button type="button" class="link danger remove-login">Remove username login</button>':""),
+    (c.username?'<button type="button" class="link danger remove-login">Remove Username Login</button>':""),
     async fields=>{
       if(c.username&&!confirm("Replace this login? Previous username sessions will lose access."))throw Error("Login unchanged.");
       await changeCredentials(ctx,c,fields);
@@ -270,7 +283,7 @@ function assetForm(ctx,c,site){
     data.clients.map(user=>'<option value="'+h(user.id)+'" '+(user.id===id?"selected":"")+'>'+h(user.name)+'</option>').join("")+'</select></label>'+
     '<label>Type<select name="kind"><option>Site</option><option '+(site?.kind==="Tool"?"selected":"")+'>Tool</option></select></label>'+
     '<label>Name<input name="label" maxlength="120" value="'+h(site?.label)+'" placeholder="Defaults to the domain"></label>'+
-    '<label>HTTPS address<input name="url" required maxlength="500" value="'+h(site?.url)+'" placeholder="example.com"></label>'+
+    '<label>HTTPS Address<input name="url" required maxlength="500" value="'+h(site?.url)+'" placeholder="example.com"></label>'+
     '<div class="site-settings">'+
     '<label><span>Active in Client Portal</span><input type="checkbox" role="switch" name="active" '+(site?.active!==false?"checked":"")+'></label>'+
     '<label><span>Site Portal<small id="portal-hint"></small></span>'+
@@ -325,7 +338,7 @@ function assetForm(ctx,c,site){
 async function deleteClient({db,uid,showClient,toast},client){
   const record=[client.name,client.email,client.username&&"@"+client.username].filter(Boolean).join(" · ");
   if(!await confirmRemoval("client",record,
-    "This removes the profile, revokes portal access and closes the chat. Admins keep the chat history, invoices, proposals, sites and expenses. Internal services, purchases, responsibilities and notes stay stored but disappear from the dashboard."))return;
+    "This removes the profile, revokes portal access and closes the chat. Admins keep the chat history, invoices, proposals, sites and expenses. Internal work, notes, demo links and email history stay stored but disappear from the dashboard."))return;
   const profile=doc(db,"clients",client.id);
   const room=doc(db,"rooms",client.id);
   await runTransaction(db,async tx=>{
@@ -335,6 +348,7 @@ async function deleteClient({db,uid,showClient,toast},client){
       tx.update(room,{active:false,email:"",archivedName:current.name,by:uid,updated:serverTimestamp()});
     }
     if(current.username)tx.delete(doc(db,"loginKeys",current.username));
+    tx.delete(doc(db,"prospects",client.id));
     tx.delete(profile);
   });
   showClient(null);
@@ -344,6 +358,15 @@ export async function clientAction(ctx,action,id){
   const {data,escapeText:h,edit,toast}=ctx;
   const c=data.clients.find(x=>x.id===id);
   if(action==="client-open")ctx.showClient(id);
+  if(action==="client-potential"&&c){
+    const old=isProspect(data,id),ref=doc(ctx.db,"prospects",id);
+    await runTransaction(ctx.db,async tx=>{
+      if((await tx.get(ref)).exists()!==old)throw Error("Status changed. Check the profile and try again.");
+      if(old)tx.delete(ref);
+      else tx.set(ref,{by:ctx.uid,updated:serverTimestamp()});
+    });
+    toast(old?"Moved to Clients":"Moved to Potential Clients");
+  }
   if(action==="client-delete"&&c)return deleteClient(ctx,c);
   if(action==="client-new"||action==="client-edit")clientForm(ctx,c);
   if(action==="client-add-email")clientForm(ctx,c,"email");

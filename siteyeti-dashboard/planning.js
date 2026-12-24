@@ -64,7 +64,7 @@ export function mountPlanningWidget(ctx,panel){
   const {db,escapeText:h,btn}=ctx;
   const notes=collection(db,"planning");
   panel.innerHTML='<div class="split"><h2>Planning Notes</h2><div class="tools">'+
-    btn("View all","nav","Planning","link")+'<button id="note-new" disabled>+ New note</button></div></div>'+
+    btn("View All","nav","Planning","link")+'<button id="note-new" disabled>+ New Note</button></div></div>'+
     '<div class="planning-preview">Loading notes…</div>';
   const create=panel.querySelector("#note-new"),grid=panel.querySelector(".planning-preview");
   const editor={...ctx,notes};
@@ -99,7 +99,7 @@ export function mountPlanningWidget(ctx,panel){
 }
 
 export function mountPlanning(ctx,container,actions){
-  actions.innerHTML=ctx.btn("Back to overview","nav","Overview")+'<button class="primary" id="note-new" disabled>+ New note</button>';
+  actions.innerHTML=ctx.btn("Back to Overview","nav","Overview")+'<button class="primary" id="note-new" disabled>+ New Note</button>';
   container.innerHTML='<div class="split planning-tools"><div><h2>Team Notes</h2><p>Shared with siteYeti admins only</p></div>'+
     '<input type="search" id="note-search" aria-label="Search planning notes" placeholder="Search notes or editors…"></div>'+
     '<div class="note-grid">Loading notes…</div>';
@@ -108,7 +108,7 @@ export function mountPlanning(ctx,container,actions){
 
 export function mountClientNotes(ctx,client,container){
   container.innerHTML='<div class="split"><div class="tools"><h2>Client Notes</h2><span class="tag">Admins only</span></div>'+
-    '<button class="primary" id="note-new" disabled>+ Add note</button></div>'+
+    '<button class="primary" id="note-new" disabled>+ Add Note</button></div>'+
     '<input hidden type="search" id="note-search" aria-label="Search client notes" placeholder="Search notes or editors…">'+
     '<div class="note-grid">Loading notes…</div>';
   const notes=collection(ctx.db,"clients",client.id,"notes");

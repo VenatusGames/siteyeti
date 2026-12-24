@@ -1,7 +1,7 @@
 import {doc,runTransaction,serverTimestamp} from "firebase/firestore";
 import {documentBanner,agreementSheet,agreementParts} from "./document-cards.js";
 
-const standard={id:"default",revision:0,title:"Web services agreement",body:`1. Parties and Scope
+const standard={id:"default",revision:0,title:"Web Services Agreement",body:`1. Parties and Scope
 VGDev LLC, operating as siteYeti, and the client named in the attached proposal agree to the work the client approved. The approved proposal sets the scope, prices, billing intervals and project notes. It controls payment deadlines and refund exceptions only where expressly stated. Declined items are excluded. This agreement governs all other matters.
 
 The agreement takes effect when VGDev LLC countersigns the contract after the client signs both the proposal and the contract. Before then, either party may withdraw by written notice.
@@ -80,9 +80,9 @@ export function contractLibrary({data,btn,escapeText:h}){
   return '<section class="offer-group contract-library"><h2>Contract Templates</h2><div class="offer-grid">'+cards+'</div></section>';
 }
 export function templateSheet(h,template,offer){
-  return agreementSheet(h,{title:template.title.trim()||"Untitled agreement",body:template.body.trim()||"Your contract terms will appear here."},{
-    number:offer?.number,client:offer?.client,status:offer?"Proposal preview":"Template preview",
-    signing:'<div class="template-signatures"><span>Client signature</span><span>VGDev LLC signature</span></div>'
+  return agreementSheet(h,{title:template.title.trim()||"Untitled Agreement",body:template.body.trim()||"Your contract terms will appear here."},{
+    number:offer?.number,client:offer?.client,status:offer?"Proposal Preview":"Template Preview",
+    signing:'<div class="template-signatures"><span>Client Signature</span><span>VGDev LLC Signature</span></div>'
   });
 }
 
@@ -90,9 +90,9 @@ export function previewTemplate(ctx,template,offer){
   const editing=!offer&&!template.id;
   const dialog=document.createElement("dialog");
   dialog.className="contract-dialog template-view";
-  dialog.setAttribute("aria-label","Contract preview");
-  dialog.innerHTML='<div class="signed-actions"><button autofocus>'+(editing?"Back to editor":"Close")+'</button>'+
-    (template.id?'<button class="primary">Edit template</button>':"")+'</div>'+templateSheet(ctx.escapeText,template,offer);
+  dialog.setAttribute("aria-label","Contract Preview");
+  dialog.innerHTML='<div class="signed-actions"><button autofocus>'+(editing?"Back to Editor":"Close")+'</button>'+
+    (template.id?'<button class="primary">Edit Template</button>':"")+'</div>'+templateSheet(ctx.escapeText,template,offer);
   dialog.querySelector("button").onclick=()=>dialog.close();
   if(template.id)dialog.querySelector(".primary").onclick=()=>{
     dialog.close();
@@ -113,13 +113,13 @@ export function editTemplate(ctx,action,id){
   dialog.className="contract-dialog template-editor";
   dialog.setAttribute("aria-labelledby","template-heading");
   dialog.innerHTML='<form>'+documentBanner("Template","VGDev LLC",ctx.escapeText)+'<h2 id="template-heading">'+(editing?"Edit Template":"New Template")+'</h2>'+
-    '<label>Contract title<input name="title" required maxlength="120" placeholder="Maintenance agreement"></label>'+
-    '<label>Contract terms<textarea name="body" required maxlength="30000" placeholder="Enter the terms for this agreement"></textarea></label>'+
+    '<label>Contract Title<input name="title" required maxlength="120" placeholder="Maintenance agreement"></label>'+
+    '<label>Contract Terms<textarea name="body" required maxlength="30000" placeholder="Enter the terms for this agreement"></textarea></label>'+
     '<small>Start each section with a numbered heading, then put its text on the next line. Leave a blank line between sections.</small>'+
     '<small>All admins share this template. Saved proposals keep their original terms.</small>'+
     (editing&&id==="default"?'<small>Have counsel review this default agreement before use.</small>':"")+
-    '<p class="danger" role="alert"></p><div class="tools"><button type="button">Cancel</button><button type="button" class="expand-preview">Preview</button><button class="primary">Save template</button></div></form>'+
-    '<div class="template-paper" aria-label="Live contract preview" tabindex="0"></div>';
+    '<p class="danger" role="alert"></p><div class="tools"><button type="button">Cancel</button><button type="button" class="expand-preview">Preview</button><button class="primary">Save Template</button></div></form>'+
+    '<div class="template-paper" aria-label="Live Contract Preview" tabindex="0"></div>';
   const form=dialog.querySelector("form");
   if(source){
     form.elements.title.value=(editing?source.title:source.title+" copy").slice(0,120);

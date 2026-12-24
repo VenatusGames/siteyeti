@@ -11,6 +11,15 @@ export const portalSections=["Overview","Sites","Site Portal","Analytics","Docum
 export const adminDocumentTabs=["Proposals","Invoices","Signed Documents","Templates"];
 export const clientDocumentTabs=["Proposals","Invoices","Signed Documents"];
 export const needsClientReview=p=>needsSignature(p)||needsContract(p);
+const openInvoice=r=>r.state==="open"&&["open","failed","action"].includes(r.settlement?.status||"open");
+// The admin overview tracks missing client signatures across profiles.
+// A signed invoice awaiting payment belongs only in the client's action queue.
+export function clientSignatureQueue({proposals,invoices},clients){
+  const waiting=proposals.filter(p=>clients.has(p.clientId)&&p.active&&needsClientReview(p));
+  const invoiceActions=invoices.filter(r=>clients.has(r.clientId)&&openInvoice(r)&&invoiceProgress(r,true).canSign);
+  return {waiting,invoiceActions};
+}
+
 // Count each proposal and its attached contract as one document. The client
 // subscriptions are already scoped, but keep the queue scoped during sign-in too.
 export function documentQueue({proposals,invoices},clientId){
@@ -20,9 +29,7 @@ export function documentQueue({proposals,invoices},clientId){
     :needsStudio(p));
   const invoiceActions=[];
   for(const r of invoices){
-    if(r.state!=="open"||(client&&r.clientId!==clientId))continue;
-    const status=r.settlement?.status||"open";
-    if(!["open","failed","action"].includes(status))continue;
+    if((client&&r.clientId!==clientId)||!openInvoice(r))continue;
     const {canSign,ready}=invoiceProgress(r,client);
     if(canSign||(client&&ready&&r.amount>0))invoiceActions.push(r);
   }
@@ -56,14 +63,14 @@ function proposals({escapeText:h,arrowOut,price},list){
     const offer=approved?selected(original,p.choices):original;
     const {lines,total,originalTotal}=amounts(offer);
     const money=n=>price(n,offer.currency);
-    const action=p.state==="sent"?"Review":needsSignature(p)?"Sign":needsContract(p)?"Sign contract":"View";
+    const action=p.state==="sent"?"Review":needsSignature(p)?"Sign":needsContract(p)?"Sign Contract":"View";
     const issued=offer.issue?new Date(offer.issue+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
     const limit=p.contract?2:3;
     const preview=previewLines(offer,lines,money,h,limit);
     const extra=offer.items.length-limit;
     const agreement=attachedContract(p.contract,h);
     const summary=p.state==="declined"?"<small>No invoice created</small>":
-      '<div><small>'+(approved?p.clientSignature?"Approved total":"Selected total":"All items")+'</small><strong>'+priceMarkup(money,total,originalTotal)+'</strong></div>';
+      '<div><small>'+(approved?p.clientSignature?"Approved Total":"Selected Total":"All Items")+'</small><strong>'+priceMarkup(money,total,originalTotal)+'</strong></div>';
     return `<a class="offer-tile ${p.state}" data-record="${h(p.id)}" href="#proposal/${encodeURIComponent(p.id)}" aria-label="${action} proposal ${h(offer.number)}${p.contract?" · "+h(p.contract.title):""} · ${proposalStatus(p)}">
       ${documentBanner("Proposal",offer.number,h)}
       <div class="offer-meta proposal-meta">${proposalBadges(p)}<small>${h(issued)}</small></div>
@@ -87,7 +94,7 @@ function analytics({data,escapeText:h,arrowOut},id){
   }
   return (data.sites.length>1?'<div class="tools site-selector">'+selector+'</div>':"")+
     (site?'<section class="panel site-summary">'+summary+'</section>':"")+
-    '<section class="panel traffic"><div class="split"><h2>Website Traffic</h2><small>Last 30 days</small></div>'+
+    '<section class="panel traffic"><div class="split"><h2>Website Traffic</h2><small>Last 30 Days</small></div>'+
     '<div class="traffic-metrics">'+["Visitors","Page Views","Avg. Visit"].map(label=>'<div><small>'+label+'</small><strong>—</strong></div>').join("")+'</div>'+
     '<div class="traffic-chart"><div><h3>Analytics Coming Soon</h3><p>Visitor trends will appear here once tracking is connected.</p></div></div></section>'+
     '<div class="wide"><section class="panel"><h2>Top Pages</h2><p>No page data yet.</p></section>'+
@@ -100,7 +107,7 @@ export function portalPage(ctx,section,selectedSite){
   const projects=list=>list.length?sites(list):"<p>No active sites or tools yet.</p>";
   const bills=list=>list.length?invoiceList(list):"<p>No invoices yet.</p>";
   const panel=(title,body,more)=>'<section class="panel"><div class="split"><h2>'+title+'</h2>'+
-    (more?go("View all",more):"")+'</div>'+body+'</section>';
+    (more?go("View All",more):"")+'</div>'+body+'</section>';
   if(section==="Settings"){
     const state=ctx.notifications;
     const status=!state?"Loading…":state.error?"Settings unavailable. Reload to try again.":state.pending?"Saving…":state.enabled?"On":"Off";
@@ -111,7 +118,7 @@ export function portalPage(ctx,section,selectedSite){
       "You sign in with Google. Manage your password in your Google Account.";
     return `<section class="panel notification-settings">
       <div class="split"><h2>Login &amp; Security</h2>
-        ${login?'<button class="primary" data-action="change-password">Change password</button>':""}
+        ${login?'<button class="primary" data-action="change-password">Change Password</button>':""}
       </div>
       ${client.username?'<p>Username · <strong>@'+h(client.username)+'</strong></p>':""}
       <p>${note}</p>
@@ -137,7 +144,7 @@ export function portalPage(ctx,section,selectedSite){
   const pending=data.proposals.filter(needsClientReview);
   const open=data.invoices.filter(payable);
   const group=(title,list,more=false)=>list.length?
-    '<section class="offer-group"><div class="split"><h2>'+title+'</h2>'+(more?go("View all","Proposals"):"")+'</div>'+proposals(ctx,list)+'</section>':
+    '<section class="offer-group"><div class="split"><h2>'+title+'</h2>'+(more?go("View All","Proposals"):"")+'</div>'+proposals(ctx,list)+'</section>':
     panel(title,proposals(ctx,list),more?"Proposals":"");
   if(section==="Proposals"){
     const waiting=data.proposals.filter(needsStudio);
@@ -147,14 +154,14 @@ export function portalPage(ctx,section,selectedSite){
       (past.length?group("Past Proposals",past):"");
   }
   if(section==="Invoices")return data.invoices.length?bills(data.invoices):panel("Your Invoices",bills([]));
-  const metrics=[["Active sites & tools",data.sites.length,"Sites"],["Proposals to review",pending.length,"Proposals"],["Unpaid invoices",open.length,"Invoices"]];
+  const metrics=[["Active Sites & Tools",data.sites.length,"Sites"],["Proposals to Review",pending.length,"Proposals"],["Unpaid Invoices",open.length,"Invoices"]];
   return '<section class="portal-hero"><div><small>'+h(client.name)+'</small><h2>Welcome'+(client.contact?", "+h(client.contact):"")+'!</h2>'+
     go('Message siteYeti<span class="unread-count" hidden></span>',"Messages","primary")+'</div>'+
-    (client.photo?clientAvatar(client,h):'<img src="assets/yeti-face.svg" alt="">')+'</section>'+
+    (client.photo?clientAvatar(client,h):'<img class="portal-sled" src="assets/siteyeti.svg" alt="">')+'</section>'+
     (ctx.billingSummary?.(ctx,client.id,true)||"")+
     '<div class="portal-counts">'+metrics.map(([label,count,target])=>go('<strong>'+count+'</strong>'+label,target,"portal-count")).join("")+'</div>'+
     panel("Sites & Tools",projects(data.sites.slice(0,3)),"Sites")+
     '<div class="'+(pending.length>1||data.invoices.length>1?"offer-stack":"wide")+'">'+group("Ready for Review",pending.slice(0,3),true)+
-    (data.invoices.length?'<section class="offer-group"><div class="split"><h2>Recent Invoices</h2>'+go("View all","Invoices")+'</div>'+bills(data.invoices.slice(0,3))+'</section>':
+    (data.invoices.length?'<section class="offer-group"><div class="split"><h2>Recent Invoices</h2>'+go("View All","Invoices")+'</div>'+bills(data.invoices.slice(0,3))+'</section>':
       panel("Recent Invoices",bills([]),"Invoices"))+'</div>';
 }

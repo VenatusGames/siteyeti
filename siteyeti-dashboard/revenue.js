@@ -1,7 +1,7 @@
 import {amounts} from "./amounts.js";
 import {paymentState,payable} from "./functions/billing-core.js";
 
-export const ranges=[["month","This month"],["3","Last 3 months"],["6","Last 6 months"],["12","Last 12 months"],["year","Year to date"],["all","All time"]];
+export const ranges=[["month","This Month"],["3","Last 3 Months"],["6","Last 6 Months"],["12","Last 12 Months"],["year","Year to Date"],["all","All Time"]];
 const monthKey=date=>date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
 const tone=value=>value<0?"negative":value>0?"positive":"neutral";
 const percentage=ratio=>(ratio*100).toLocaleString("en-US",{maximumFractionDigits:1})+"%";
@@ -90,7 +90,7 @@ export function revenueReport(data,money,today,range){
     if(key<start||key>today.slice(0,7))continue;
     add(key,entry.clientId,"cost",entry.fee);
     fees+=entry.fee;
-    categories.set("Payment processing",fees);
+    categories.set("Payment Processing",fees);
     expenseCount++;
   }
   for(const x of data.expenses){
@@ -124,10 +124,10 @@ function monthlyChart({price,escapeText:h},report,view){
   }).join("");
   const compact=n=>(n/100).toLocaleString("en-US",{notation:"compact",maximumFractionDigits:1});
   const toggle=(key,name)=>'<button data-action="report-chart" data-id="'+key+'" aria-pressed="'+(key===view.chart)+'">'+name+'</button>';
-  return '<section class="panel month-report"><div class="split"><h2>Monthly Trends</h2><div class="finance-tabs chart-tabs">'+toggle("compare","Compare")+toggle("net","Profit / loss")+'</div></div>'+
+  return '<section class="panel month-report"><div class="split"><h2>Monthly Trends</h2><div class="finance-tabs chart-tabs">'+toggle("compare","Compare")+toggle("net","Profit / Loss")+'</div></div>'+
     '<div class="tools chart-key">'+(net?'<span class="income-key gain-key">Profit</span><span class="spend-key loss-key">Loss</span>':
       '<span class="income-key">Revenue</span><span class="spend-key">Expenses</span>')+
-      (view.range==="all"?'<small>Last 12 months</small>':"")+'</div>'+
+      (view.range==="all"?'<small>Last 12 Months</small>':"")+'</div>'+
     '<div class="chart-scroll"><div class="chart-area '+(months.length>7?"full-year":"")+'" style="--zero:'+baseline+'%">'+
       '<div class="chart-scale">'+(high&&baseline<90?'<span class="upper">'+compact(high)+'</span>':"")+
       '<span style="bottom:var(--zero)">0</span>'+(low&&baseline>10?'<span class="lower">'+compact(low)+'</span>':"")+'</div>'+
@@ -171,9 +171,9 @@ function financialMetrics({price,metric,expenseError},report,overview){
   const result=overview?"Net Revenue · All Time":net<0?"Net Loss":net>0?"Net Profit":"Net Result";
   const netCard=expenseError?metric(result,"—","Expenses unavailable"):netMetric(net,price,result);
   const spending=expenseError?metric("Expenses","—","Reload to retry"):
-    metric("Expenses",price(cost),expenseCount+" recorded payment"+(expenseCount===1?"":"s"));
+    metric("Expenses",price(cost),expenseCount+" recorded payment"+(expenseCount===1?"":"s"),overview?"Expenses":null);
   const last=overview?metric("Outstanding",price(invoices.outstanding),
-    invoices.open+" open · "+price(invoices.pastDue)+" overdue"):
+    invoices.open+" open · "+price(invoices.pastDue)+" overdue","Invoices"):
     metric("Net Margin",revenue&&!expenseError?percentage(net/revenue):"—",expenseError?"Expenses unavailable":revenue?"Net as a share of revenue":"No paid revenue");
   return '<div class="stats profit-stats">'+netCard+
     metric("Revenue",price(revenue),payments.length+" paid invoice"+(payments.length===1?"":"s")+" · Excl. tax")+
@@ -190,19 +190,19 @@ function invoiceAnalytics({price},report,view){
   const row=(label,value)=>'<div class="row">'+label+'<strong>'+value+'</strong></div>';
   const period=ranges.find(([id])=>id===view.range)[1];
   return '<div class="invoice-analytics"><section class="panel"><div class="split"><h2>Billing Analytics</h2><small>'+period+'</small></div>'+
-    row("Gross receipts incl. tax",price(collected))+
-    row("Average payment",payments.length?price(collected/payments.length):"—")+
-    row("Tax collected",price(report.taxCollected))+
-    row("Processing fees",price(report.fees))+
+    row("Gross Receipts incl. Tax",price(collected))+
+    row("Average Payment",payments.length?price(collected/payments.length):"—")+
+    row("Tax Collected",price(report.taxCollected))+
+    row("Processing Fees",price(report.fees))+
     row("Refunds",price(report.refunds))+
-    row("Bank returns and lost disputes",price(report.reversals))+
-    row("Net receipts incl. tax",price(collected-report.refunds-report.reversals))+
-    row("Paid invoices",payments.length)+'</section>'+
-    '<section class="panel"><div class="split"><h2>Invoice Status</h2><small>All time</small></div>'+
-    row("Paid share of billed amount",billed?percentage(i.paid/billed):"—")+
+    row("Bank Returns and Lost Disputes",price(report.reversals))+
+    row("Net Receipts incl. Tax",price(collected-report.refunds-report.reversals))+
+    row("Paid Invoices",payments.length)+'</section>'+
+    '<section class="panel"><div class="split"><h2>Invoice Status</h2><small>All Time</small></div>'+
+    row("Paid Share of Billed Amount",billed?percentage(i.paid/billed):"—")+
     row("Outstanding ("+i.open+")",price(i.outstanding))+
-    row("Past due ("+i.overdue+")",price(i.pastDue))+
-    row("Under dispute",price(report.disputed))+
+    row("Past Due ("+i.overdue+")",price(i.pastDue))+
+    row("Under Dispute",price(report.disputed))+
     row("Drafts",i.drafts)+'</section></div>';
 }
 
