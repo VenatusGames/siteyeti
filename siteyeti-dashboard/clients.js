@@ -177,7 +177,13 @@ export function form(title,html,save){
   box.showModal();
   return box;
 }
-async function saveClient(ctx,c,fields){
+async function setPotential(ctx,tx,id,potential){
+  const ref=doc(ctx.db,"prospects",id);
+  if((await tx.get(ref)).exists()===potential)return;
+  if(potential)tx.set(ref,{by:ctx.uid,updated:serverTimestamp()});
+  else tx.delete(ref);
+}
+async function saveClient(ctx,c,fields,potential){
   const {db,uid,data}=ctx;
   const email=fields.email.trim().toLowerCase();
   if(!fields.name.trim())throw Error("Enter a client name.");
@@ -196,8 +202,8 @@ async function saveClient(ctx,c,fields){
   await runTransaction(db,async tx=>{
     const current=(await tx.get(ref)).data();
     if(current?.revision!==c?.revision)throw Error("Profile changed. Reopen it before editing.");
-    tx.set(ref,entry);
-    if(!c&&fields.potential)tx.set(doc(db,"prospects",ref.id),{by:uid,updated:serverTimestamp()});
+    if(potential!==undefined)await setPotential(ctx,tx,ref.id,potential);
+    if(!c||["name","contact","email","active","photo"].some(key=>entry[key]!==c[key]))tx.set(ref,entry);
     if(!c)tx.set(doc(db,"rooms",ref.id),{email,clientId:ref.id,active:true,by:uid,updated:serverTimestamp()});
     else if(c.email!==email)tx.update(doc(db,"rooms",ref.id),{email,by:uid,updated:serverTimestamp()});
   });
@@ -205,22 +211,28 @@ async function saveClient(ctx,c,fields){
 }
 function clientForm(ctx,c,focus="name"){
   const h=ctx.escapeText;
+  const wasPotential=!!c&&isProspect(ctx.data,c.id);
   const box=form(c?"Edit Client Profile":"New Client",
     pictureFields+'<label>Company or Client Name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
     '<label>Contact Name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
     '<label>Google Login Email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
-    (!c?'<div class="site-settings"><label><span>Potential Client<small>List separately from existing clients.</small></span><input type="checkbox" role="switch" name="potential"></label></div>':"")+
+    '<div class="site-settings"><label><span>Potential Client<small>'+(c?"Move this profile between groups without changing portal access.":"List separately from existing clients.")+
+    '</small></span><input type="checkbox" role="switch" name="potential" '+(wasPotential?"checked":"")+'></label></div>'+
     '<label class="inline"><input type="checkbox" name="active" '+(c?.active?"checked":"")+'>Enable Portal Access</label>'+
     '<p>'+ (c?.username?"Username @"+h(c.username)+" is also assigned. Disabling access pauses both login methods.":"Leave the email blank to save a private profile. You can set a username and password from the saved profile.")+'</p>',
-    fields=>saveClient(ctx,c,{...fields,photo:picture()}));
+    fields=>{
+      // Leave status alone if another admin changed it during an unrelated edit.
+      const next=!!fields.potential;
+      return saveClient(ctx,c,{...fields,photo:picture()},next===wasPotential?undefined:next);
+    });
   const picture=bindPicture(box,c,h);
   const {email,active,potential}=box.querySelector("form").elements;
-  if(potential)potential.onchange=()=>{if(potential.checked)active.checked=false;};
+  if(!c)potential.onchange=()=>{if(potential.checked)active.checked=false;};
   active.disabled=!email.value&&!c?.username;
   email.oninput=()=>{
     const empty=!email.value.trim()&&!c?.username;
     if(empty)active.checked=false;
-    else if(active.disabled)active.checked=c?.email?c.active:!potential?.checked&&!isProspect(ctx.data,c?.id);
+    else if(active.disabled)active.checked=c?.email?c.active:!potential.checked;
     active.disabled=empty;
   };
   box.querySelector(focus==="photo"?".picture-choose":'[name="'+focus+'"]').focus({preventScroll:true});
@@ -359,12 +371,8 @@ export async function clientAction(ctx,action,id){
   const c=data.clients.find(x=>x.id===id);
   if(action==="client-open")ctx.showClient(id);
   if(action==="client-potential"&&c){
-    const old=isProspect(data,id),ref=doc(ctx.db,"prospects",id);
-    await runTransaction(ctx.db,async tx=>{
-      if((await tx.get(ref)).exists()!==old)throw Error("Status changed. Check the profile and try again.");
-      if(old)tx.delete(ref);
-      else tx.set(ref,{by:ctx.uid,updated:serverTimestamp()});
-    });
+    const old=isProspect(data,id);
+    await runTransaction(ctx.db,tx=>setPotential(ctx,tx,id,!old));
     toast(old?"Moved to Clients":"Moved to Potential Clients");
   }
   if(action==="client-delete"&&c)return deleteClient(ctx,c);
