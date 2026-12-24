@@ -1,6 +1,6 @@
 import {randomUUID,createHash} from "node:crypto";
 import {businessDate,payable} from "./billing-core.js";
-import {invoiceTerms,canCollect,matchesProfile} from "./test-payment-policy.js";
+import {invoiceTerms,canCollect,matchesProfile} from "./payment-policy.js";
 import {mode} from "./stripe-mode.js";
 import {now,assertOwner,customerFor,requireThat,optionsFor} from "./stripe-consent.js";
 import {checkIntent,paymentRef,stamp,syncPayment,verifyBill} from "./stripe-settlement.js";

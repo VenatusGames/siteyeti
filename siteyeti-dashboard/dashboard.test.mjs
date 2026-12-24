@@ -484,6 +484,12 @@ test("invoice previews keep drafts and payment controls private and show the cor
   const signed={invoice,state:"open",clientSignature:{},studioSignature:{}};
   assert.match(invoiceCards(ctx,[signed],false),/Awaiting payment.*Mark paid/s);
   assert.doesNotMatch(invoiceCards(ctx,[signed],true),/Mark paid|Delete/);
+  const online={...ctx,payments:{live:true,manual:true}};
+  const payable={...signed,amount:27500};
+  assert.match(invoiceCards(online,[payable],true),/data-action="bill-review">Pay now/);
+  assert.match(invoiceCards(ctx,[payable],true),/>Payment options</);
+  assert.doesNotMatch(invoiceCards(online,[payable],false),/>Pay now</);
+  assert.match(invoiceCards(online,[{...payable,stripeLive:true,settlement:{status:"processing"}}],true),/>Check payment</);
   assert.equal(invoiceProgress({...signed,clientSignature:null},true).canSign,true);
   assert.equal(invoiceProgress({...signed,clientSignature:null},false).canSign,false);
   const client=invoiceCards(ctx,rows,true);

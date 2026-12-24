@@ -1,5 +1,6 @@
 import {amounts,frequencies} from "./amounts.js";
 import {paymentState,payable} from "./functions/billing-core.js";
+import {checkoutAction} from "./functions/payment-policy.js";
 import {priceMarkup,linePriceMarkup,paidPriceMarkup} from "./price-markup.js";
 
 export function sheetHero(title,number,h){
@@ -54,7 +55,7 @@ export const paymentLabel=r=>paymentState(r)==="paid"&&r.stripeRefunded?"Partial
   ({processing:"Processing",action:"Authentication needed",failed:"Failed",refunded:"Refunded",disputed:"Disputed",
     returned:"Bank return",lost:"Dispute lost",void:"Waived"}[paymentState(r)]);
 
-export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
+export function invoiceCards({escapeText:h,price,btn,today,payments},list,clientView){
   const visible=clientView?list.filter(r=>r.state==="open"||r.state==="paid"):list;
   const cards=visible.map(record=>{
     const {invoice:i,state,id,paidAt}=record;
@@ -68,10 +69,12 @@ export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
     const money=n=>price(n,i.currency);
     const renewals=billing.cycles.map(c=>money(c.renewal)+"/"+c.unit+" thereafter").join(" · ");
     const renewalPrices=billing.cycles.map(c=>priceMarkup(money,c.renewal,c.originalRenewal,"/"+c.unit)+" thereafter").join(" · ");
-    const open=btn(draft?"Edit":canSign?"Sign":"View","edit",id,"primary");
+    const action=clientView&&checkoutAction(payments,record);
+    const open=btn(draft?"Edit":canSign?"Sign":"View","edit",id,action?"":"primary");
     const next=draft?btn("Issue","issue",id):paid?btn("Mark unpaid","reopen",id):
       ready?btn("Mark paid","pay",id):btn("Edit","withdraw-invoice",id);
-    const manage=clientView?(paid?btn("Receipt","bill-receipt",id):ready?btn("Payment options","bill-review",id):""):
+    const manage=clientView?(paid?btn("Receipt","bill-receipt",id):action?btn(action,"bill-review",id,"primary"):
+      ready?btn("Payment options","bill-review",id):""):
       record.stripeTest||record.stripeLive?btn("Billing","billing-client",record.clientId):
       (paymentLabel(record)?btn("Billing","billing-client",record.clientId):next)+
       (record.planId||record.settlement&&record.settlement.status!=="open"?"":btn("Delete","delete",id,"danger"));

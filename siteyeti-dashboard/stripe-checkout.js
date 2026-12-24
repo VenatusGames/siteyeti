@@ -1,22 +1,15 @@
 import {connectFunctionsEmulator,getFunctions,httpsCallable} from "firebase/functions";
 import {onSnapshot,collection} from "firebase/firestore";
-import {consentText,methods} from "./functions/test-payment-policy.js";
+import {checkoutAction,consentText,methods} from "./functions/payment-policy.js";
 
-import {RELEASE} from "./functions/stripe-release.js";
+import {BILLING_PROJECT,RELEASE} from "./functions/stripe-release.js";
 
 export async function productionPayments(app,clientId){
-  if(!RELEASE||EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||app.options.projectId!=="siteyeti-dev")return;
+  if(!RELEASE||EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||app.options.projectId!==BILLING_PROJECT)return;
   const call=httpsCallable(getFunctions(app,"us-central1"),"stripeBilling",{timeout:95000});
   const {data}=await call({op:"config",clientId});
   if(!/^pk_live_[a-zA-Z0-9]+$/.test(data.key))throw Error();
   return {live:true,manual:data.manual===true,autopay:data.autopay===true,plans:new Map(),call};
-}
-
-export function canCheckout(session,row){
-  if(!session||row[session.live?"stripeTest":"stripeLive"])return false;
-  if(!session.live)return true;
-  if(row.stripeLive&&["processing","action"].includes(row.settlement?.status))return true;
-  return session.manual&&(!row.settlement||row.stripeLive&&row.settlement.status==="failed");
 }
 
 let client;
@@ -59,8 +52,8 @@ async function stripeFor(call,live){
 export function checkout(ctx,row,setup=false){
   const {escapeText:h,price,payments:session}=ctx;
   const {clientId,id,revision}=row;
+  if(!session||!setup&&!checkoutAction(session,row))return ctx.toast("Check Billing before trying again.");
   const live=session.live===true;
-  if(!setup&&!canCheckout(session,row))return ctx.toast("Check Billing before trying again.");
   const entry=setup&&session.plans.get(id);
   const manage=entry&&["active","pending"].includes(entry.status);
   const resume=!setup&&["action","processing"].includes(row.settlement?.status);

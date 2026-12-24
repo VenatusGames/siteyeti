@@ -1,6 +1,6 @@
 import {businessDate} from "./billing-core.js";
 import {paidItems,renewalPlans} from "./invoice-items.js";
-import {invoiceTerms} from "./test-payment-policy.js";
+import {invoiceTerms} from "./payment-policy.js";
 import {isDeepStrictEqual} from "node:util";
 import {outcome} from "./stripe-outcomes.js";
 import {mode} from "./stripe-mode.js";

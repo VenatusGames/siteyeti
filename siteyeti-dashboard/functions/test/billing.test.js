@@ -3,6 +3,8 @@ import test from "node:test";
 import {initializeApp,deleteApp} from "firebase-admin/app";
 import {getFirestore} from "firebase-admin/firestore";
 import {generate,remind} from "../billing-jobs.js";
+import {productionStore} from "../stripe-mode.js";
+import {issueScheduled} from "../stripe-worker.js";
 import {scheduleDefaults,charge,advance,following,noticeFor} from "../billing-core.js";
 
 test("a temporary discount applies exactly once and keeps the tax set by staff",()=>{
@@ -12,6 +14,39 @@ test("a temporary discount applies exactly once and keeps the tax set by staff",
   assert.equal(following(p),"2027-03-28");
   assert.equal(noticeFor({state:"draft"},p,p.next),undefined);
 });
+
+test("live worker is inert when locked and issues once per day without an admin browser",
+  {skip:!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||"")},async()=>{
+    const app=initializeApp({projectId:"demo-siteyeti"},"worker-test");
+    const local=getFirestore(app);
+    try{
+      const root=local.collection("workerTests").doc();
+      const db=productionStore({projectId:"siteyeti-327f1",doc:path=>root.collection(path.split("/")[0]).doc(path.split("/")[1]),
+        collection:name=>root.collection(name),getAll:local.getAll.bind(local),runTransaction:local.runTransaction.bind(local)});
+      const date="2028-03-31",marker=db.doc("stripeLiveCursors/issuance");
+      await db.doc("clients/example").set({name:"Example",active:true});
+      for(const cycle of ["once","monthly"]){
+        await db.doc("billPlans/"+cycle).set({...scheduleDefaults("example",date),cycle,name:"Care",
+          currency:"USD",description:"",cents:2500,discount:500});
+      }
+      await issueScheduled({db,manual:false},date);
+      assert.equal((await marker.get()).exists,false);
+      assert.equal((await db.collection("invoices").get()).size,0);
+      const tick=()=>issueScheduled({db,manual:true,autopay:false},date);
+      await marker.set({until:Date.now()+60000});
+      await tick();
+      assert.equal((await db.collection("invoices").get()).size,0);
+      await marker.set({until:1});
+      await Promise.all([tick(),tick()]);
+      await tick();
+      assert.deepEqual((await marker.get()).data(),{day:date});
+      assert.equal((await db.collection("invoices").get()).size,2);
+      assert.equal((await db.collection("billingLog").get()).size,2);
+      assert.equal((await db.doc("billPlans/once").get()).data().state,"ended");
+      assert.equal((await db.doc("billPlans/monthly").get()).data().next,"2028-04-30");
+      assert.equal((await db.doc("invoices/monthly_"+date).get()).data().state,"open");
+    }finally{await deleteApp(app);}
+  });
 
 test("scheduled issuance is idempotent and notices respect client preferences and payment state",
   {skip:!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||"")},async()=>{

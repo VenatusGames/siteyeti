@@ -8,7 +8,7 @@ import {productionProject,productionPreflight,productionWebhookHint} from "./str
 import {enroll,revoke,syncSetup,requireThat} from "./stripe-consent.js";
 import {pay} from "./stripe-payment.js";
 import {paymentRef,cancelAction,recover} from "./stripe-settlement.js";
-import {applyEvent,cycle,enabled} from "./stripe-local.js";
+import {applyEvent,cycle,enabled} from "./stripe-worker.js";
 
 // Code review is required to register live functions. A key, environment
 // variable, client flag or Pages publish alone cannot turn on collection.

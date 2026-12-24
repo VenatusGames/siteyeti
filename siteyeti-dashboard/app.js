@@ -1,5 +1,5 @@
 import {initializeApp} from "firebase/app";
-import {localPayments,productionPayments,watchPaymentPlans,checkout} from "./stripe-checkout.js";
+import {localPayments,productionPayments,watchPaymentPlans} from "./stripe-checkout.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
 import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
 import {trackUnread,observeThread} from "./unread.js";
@@ -452,7 +452,7 @@ start().catch(blocked);
 
 function invoiceList(list){
   if(!list.length)return empty("No invoices yet","Create an invoice to start tracking payments.");
-  return invoiceCards({escapeText,price,btn,today},list,!!portal);
+  return invoiceCards({escapeText,price,btn,today,payments},list,!!portal);
 }
 function finance(){
   const overview=section==="Overview";
@@ -966,7 +966,6 @@ document.addEventListener("click",async e=>{
   try{
     if(action==="bill-receipt"&&invoice?.state==="paid")return await downloadReceipt(context(),invoice);
     if(portal&&action==="bill-review"&&invoice)return reviewPayment(context(),invoice);
-    if(portal&&action==="stripe-pay"&&payments&&invoice)return checkout(context(),invoice);
     if(action==="bill-contact"&&portal&&invoice){
       section="Messages";render();
       const input=$("#compose textarea");

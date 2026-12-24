@@ -3,11 +3,11 @@ import {createHash} from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const {applyEvent,reconcile}=await import("../stripe-local.js");
+const {applyEvent,reconcile}=await import("../stripe-worker.js");
 const {syncPayment,recover,cancelAction}=await import("../stripe-settlement.js");
 const {enroll,scope}=await import("../stripe-consent.js");
 const {pay}=await import("../stripe-payment.js");
-const {authorizedNext,terms,consentText}=await import("../test-payment-policy.js");
+const {authorizedNext,terms,consentText}=await import("../payment-policy.js");
 const {advance,businessDate,scheduleDefaults,payable,scheduledBill}=await import("../billing-core.js");
 const {revenueReport}=await import("../../revenue.js");
 const actor={uid:"payer",provider:"password"};

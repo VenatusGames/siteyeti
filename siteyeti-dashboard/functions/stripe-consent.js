@@ -1,10 +1,10 @@
 import {createHash,randomUUID} from "node:crypto";
 import {FieldValue} from "firebase-admin/firestore";
 import {HttpsError} from "firebase-functions/v2/https";
-import {eligible,consentText,terms,matchesProfile,sameAgreement,methods} from "./test-payment-policy.js";
+import {eligible,consentText,terms,matchesProfile,sameAgreement,methods} from "./payment-policy.js";
+import {mode} from "./stripe-mode.js";
 
 export const now=()=>FieldValue.serverTimestamp();
-import {mode} from "./stripe-mode.js";
 export const scope=mode().scope;
 export function requireThat(ok,message="Review the latest billing details and try again."){
   if(!ok)throw new HttpsError("failed-precondition",message);
@@ -28,8 +28,8 @@ export function optionsFor(currency){
   };
 }
 
-// Random mapping per local Firestore dataset. Never look up a customer by email or
-// reuse another app's Stripe customer, even within a shared Stripe sandbox.
+// Use a private customer mapping for each client and mode. Never look up a
+// customer by email or reuse another app's customer on the shared account.
 export async function customerFor({db,stripe,clientId,actor}){
   const ref=db.doc(mode(db).prefix+"Customers/"+clientId);
   const record=await db.runTransaction(async tx=>{

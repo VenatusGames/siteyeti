@@ -1,6 +1,6 @@
 import {form} from "./clients.js";
-import {checkout,canCheckout} from "./stripe-checkout.js";
-import {authorizedNext,eligible,supported} from "./functions/test-payment-policy.js";
+import {checkout} from "./stripe-checkout.js";
+import {authorizedNext,checkoutAction,eligible} from "./functions/payment-policy.js";
 import {renewalPlans} from "./invoice-work.js";
 import {matchesQuery} from "./list-search.js";
 import {writePlan,issuePlan,settlementChanges,requestAutopay} from "./billing-store.js";
@@ -60,7 +60,7 @@ function planEditor(ctx,view,p){
     field("Grace period in days","grace","number",item.grace,h,'min="0" max="90" required')+
     field("Tax per bill","tax","number",(item.tax/100).toFixed(2),h,'min="0" step="0.01" required')+
     field("Next bill discount only","discount","number",(item.discount/100).toFixed(2),h,'min="0" step="0.01" required')+
-    '<label>Future autopay<select name="allowAuto">'+option("yes","Allow requests",item.allowAuto?"yes":"no")+option("no","Manual only",item.allowAuto?"yes":"no")+'</select></label></div>'+
+    '<label>Autopay for renewals<select name="allowAuto">'+option("yes","Allow client opt-in",item.allowAuto?"yes":"no")+option("no","Manual only",item.allowAuto?"yes":"no")+'</select></label></div>'+
     field("Reminder days relative to deadline","reminders","text",item.reminders,h,'maxlength="48"')+
     '<small>Use −3 for three days before, 0 for the due date and 7 for a week after. Earlier reminders are skipped if the invoice has not been issued. Leave blank to disable reminders. Times use New York time.</small>'+
     '<p class="billing-hint" role="status"></p><label class="bill-check"><input name="confirmed" type="checkbox" required> This client has agreed to these charges. Bills in the issue window appear immediately without another signature.</label>',
@@ -141,13 +141,13 @@ export function recordPayment(ctx,row,action){
   }
 }
 export function reviewPayment(ctx,row){
-  if(canCheckout(ctx.payments,row)&&payable(row)&&supported(row.amount,row.invoice.currency))return checkout(ctx,row);
+  if(checkoutAction(ctx.payments,row))return checkout(ctx,row);
   if(!payable(row))return ctx.toast("This balance is no longer payable.");
   const {price,btn,escapeText:h}=ctx,i=row.invoice;
   const dialog=document.createElement("dialog");
   dialog.className="product-dialog billing-dialog";
   dialog.innerHTML='<h2>Payment options</h2><div class="row"><strong>'+h(i.number)+'</strong><strong>'+price(row.amount,i.currency)+'</strong></div>'+
-    '<p>Due '+dateLabel(i.due)+' · '+h(i.currency)+'</p><p class="billing-hint">Online payments are not connected yet. Contact siteYeti to arrange payment. Your balance will update when the team confirms receipt.</p>'+
+    '<p>Due '+dateLabel(i.due)+' · '+h(i.currency)+'</p><p class="billing-hint">Online checkout is unavailable for this invoice. Contact siteYeti for payment instructions. If you already submitted payment, check its status before paying again.</p>'+
     '<div class="tools"><button>Close</button>'+btn("Ask for payment instructions","bill-contact",row.id,"primary")+'</div>';
   dialog.querySelectorAll("button").forEach(b=>b.onclick=()=>dialog.close());
   dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
@@ -243,8 +243,8 @@ export function billingPage(ctx,view,portal,content,actions){
   const enrolled=p=>["active","pending"].includes(setup(p)?.status);
   const summary='<section class="panel billing-overview"><div class="split"><h2>'+h(portal?"Your balance":view.client?owner(view.client):"Billing overview")+'</h2>'+flag(currency)+'</div>'+
     '<div class="billing-numbers">'+stat("Outstanding",amounts(open.filter(payable)))+stat("Past due",amounts(overdue))+
-    stat("Due this month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay requests",portal?(online?active.filter(authorized).length+" active":"Off"):String(count))+'</div>'+
-    (live?'<small>'+ (online.manual?"Payments processed by Stripe.":"Online payments are paused.")+'</small>':online?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Online payments are not connected yet. Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
+    stat("Due this month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay requests",portal?(live&&!online.autopay?"Paused":online?active.filter(authorized).length+" active":"Unavailable"):String(count))+'</div>'+
+    (live?'<small>'+ (online.manual?"Payments processed by Stripe.":"Online payments are paused.")+'</small>':online?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
   const groups=[];
   const entries=[];
   const row=(search,html)=>{
@@ -259,7 +259,7 @@ export function billingPage(ctx,view,portal,content,actions){
       authorized(p)?(live?(online.autopay?"Autopay":"Autopay paused"):"Autopay · Test"):"Autopay inactive";
     const enabled=p.allowAuto&&p.cycle!=="once"&&p.state==="active";
     const pending=due(p,today);
-    const controls=portal?(online?(enrolled(p)||canEnroll(p)?button(enrolled(p)?"Manage autopay":"Set up autopay","auto",p.id):""):(req||enabled?button(req?"Manage request":"Set up autopay","auto",p.id):"")):
+    const controls=portal?(online?(enrolled(p)||canEnroll(p)?button(enrolled(p)?"Manage autopay":"Set up autopay","auto",p.id):""):(req||enabled?button(req?"Manage request":"Request autopay","auto",p.id):"")):
       (["active","paused"].includes(p.state)?button("Edit","edit",p.id)+button(p.state==="paused"?"Resume":"Pause",p.state==="paused"?"active":"paused",p.id)+
       (p.state==="active"&&p.cycle!=="once"?button("Skip next","skipped",p.id):"")+
       (pending?button("Issue","issue",p.id):"")+button("Cancel","canceled",p.id,"danger"):"");
@@ -276,9 +276,8 @@ export function billingPage(ctx,view,portal,content,actions){
     const label=i.items.map(x=>x.name).join(", ");
     let controls=btn("View","edit",r.id);
     if(r.state==="paid")controls+=btn("Receipt","bill-receipt",r.id);
-    if(canCheckout(online,r)&&supported(r.amount,i.currency)&&(payable(r)||(r.stripeTest||r.stripeLive)&&s==="processing"))
-      controls+=btn(s==="processing"?"Check payment":s==="action"?"Authenticate":live?"Pay now":"Pay now · Test","stripe-pay",r.id,"primary");
-    else if(portal&&payable(r))controls+=btn("Payment options","bill-review",r.id,"primary");
+    const action=checkoutAction(online,r);
+    if(portal&&(action||payable(r)))controls+=btn(action||"Payment options","bill-review",r.id,"primary");
     if(!portal&&!r.stripeTest&&!r.stripeLive){
       if(outstanding(r))controls+=button("Record payment","paid",r.id,"primary");
       if(payable(r)&&data.clients.some(c=>c.id===r.clientId&&c.active))controls+=button("Copy billing link","link",r.id);
@@ -300,7 +299,7 @@ export function billingPage(ctx,view,portal,content,actions){
     group("Billing schedules",schedules.map(planRow).join(""),"Choose New bill to schedule a one-time or recurring invoice.");
   }else if(tab==="Past Due")group("Past due",overdue.map(invoiceRow).join(""),"No overdue invoices.");
   else if(tab==="Payment Methods"){
-    group("Payment methods","",live?"Autopay requires separate authorization for each service. Turn it off here before a payment starts.":online?"Stripe test mode. Authorize each service separately. Turn off autopay here before the next payment starts.":"Cards and bank payments are coming soon. No payment details are stored. Autopay requests do not authorize charges.");
+    group("Payment methods","",live?(online.autopay?"Choose autopay separately for each service. It starts with the next unissued bill. Paying that bill early skips its automatic charge. You can turn autopay off before a payment starts.":"Autopay is paused. You can still turn off existing authorizations."):online?"Stripe test mode. Authorize each service separately. Turn off autopay here before the next payment starts.":"Request a follow-up about autopay here. A request does not authorize charges. Continue paying manually.");
     group(online?"Service autopay":"Autopay requests",schedules.filter(p=>online?enrolled(p)||canEnroll(p):requested(data,p)||p.state==="active"&&p.allowAuto&&p.cycle!=="once").map(planRow).join(""),"No services eligible for autopay.");
   }else{
     const history=rows.filter(r=>r.state==="paid"||r.settlement).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));

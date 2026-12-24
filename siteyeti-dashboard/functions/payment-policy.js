@@ -1,11 +1,27 @@
-// Shared display terms and server policy. Values are integer minor units.
+// Shared invoice, consent and collection policy. Values are integer minor units.
 import {amounts} from "./amounts.js";
 import {paidItems} from "./invoice-items.js";
-import {cadence,charge,following,payable} from "./billing-core.js";
+import {cadence,charge,following,outstanding,payable,paymentState} from "./billing-core.js";
 
 const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
 export const supported=(amount,currency)=>currencies.includes(currency)&&Number.isSafeInteger(amount)&&amount>0&&amount<=99999999;
 export const methods=currency=>currency==="USD"?["card","us_bank_account"]:["card"];
+
+// Both invoice cards and Billing use this label. Eligibility is independently
+// checked against the stored invoice inside the payment transaction.
+export function checkoutAction(session,row){
+  if(!session||!outstanding(row)||!supported(row.amount,row.invoice.currency))return "";
+  const live=session.live===true;
+  if(row[live?"stripeTest":"stripeLive"])return "";
+  const linked=row[live?"stripeLive":"stripeTest"];
+  const state=paymentState(row);
+  if(state==="processing"||state==="action"){
+    if(!linked)return "";
+    return state==="action"&&(!live||session.manual)?"Authenticate":"Check payment";
+  }
+  if(live&&(!session.manual||row.settlement&&!(linked&&state==="failed")))return "";
+  return live?"Pay now":"Pay now · Test";
+}
 
 export function invoiceTerms(row){
   const invoice=JSON.parse(row.snapshot);

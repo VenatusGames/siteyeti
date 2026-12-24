@@ -27,7 +27,7 @@ export async function runBilling(db,date=businessDate()){
     if(!due(d.data(),date))continue;
     try{await generate(db,d.id,date);}catch{errors.push(d.id);}
   }
-  if(errors.length)throw Error("Billing failed for plans "+errors.join(", "));
+  if(errors.length)throw Error("Billing failed for "+errors.length+" plans");
 }
 
 // A daily delivery key survives function restarts. The provider deduplicates

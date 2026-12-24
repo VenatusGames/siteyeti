@@ -26,7 +26,7 @@ Only use synthetic clients, test methods and a dedicated Stripe sandbox. This co
 
 ## Remaining local setup
 
-1. Install the declared stripe dependency in the functions directory and regenerate its npm lockfile when installation is authorized. The source targets stripe ^23.4.0 with Node 22. The frontend uses the existing Firebase SDK and Stripe-hosted JavaScript.
+1. Use the Stripe SDK pinned by the functions lockfile with Node 22. See the [production checklist](STRIPE-RELEASE.md) for the separate release process. The frontend uses the existing Firebase SDK and Stripe-hosted JavaScript.
 2. Supply a dedicated sandbox's STRIPE_TEST_SECRET_KEY and STRIPE_TEST_PUBLISHABLE_KEY to the local Functions runtime. Set STRIPE_TEST_WEBHOOK_SECRET from the same sandbox's local forwarding session. Do not put values in the client bundle, Git, project notes or chat. No credential files are provided.
 3. Use project demo-siteyeti with Functions on port 5001, Firestore on 8787 and Authentication on 9099, all on loopback. Keep emulator ports private. These emulators intentionally lack production identity protections. The notification handlers skip emulator delivery.
 4. Build the dashboard with its existing --test option and serve test-build on localhost. Create a synthetic client with an active portal login. Open the local site with ?stripeTest=1 before the #client/<clientId>/billing fragment. This uses the Auth emulator instead of the mock administrator shortcut. The standard Pages build cannot enable checkout through this flag.

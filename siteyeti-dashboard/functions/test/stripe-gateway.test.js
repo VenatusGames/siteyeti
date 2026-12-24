@@ -6,16 +6,37 @@ const {productionPreflight,productionWebhookHint}=await import("../stripe-gatewa
 const {scheduleDefaults,businessDate,advance,scheduledBill}=await import("../billing-core.js");
 const {productionStore,mode}=await import("../stripe-mode.js");
 const {stripeBilling,stripeBillingWebhook,stripeBillingCycle,dispatch,permissions}=await import("../stripe-production.js");
-const {applyEvent,reconcile}=await import("../stripe-local.js");
+const {applyEvent,reconcile}=await import("../stripe-worker.js");
 const {pay}=await import("../stripe-payment.js");
-const {consentText}=await import("../test-payment-policy.js");
+const {consentText,checkoutAction}=await import("../payment-policy.js");
 const {syncSetup}=await import("../stripe-consent.js");
-const project="siteyeti-dev",clientId="A".repeat(20);
+const project="siteyeti-327f1",clientId="A".repeat(20);
 
 test("release is locked and environment values alone cannot register a live function",()=>{
   assert.deepEqual([stripeBilling,stripeBillingWebhook,stripeBillingCycle],[undefined,undefined,undefined]);
   assert.deepEqual(permissions({SITEYETI_AUTOPAY:"enabled"}),{manual:false,autopay:false});
   assert.throws(()=>productionStore({projectId:"demo-siteyeti"}));
+  assert.throws(()=>productionStore({projectId:"siteyeti-dev"}));
+});
+
+test("Billing and Documents only offer payment for an eligible invoice in the current mode",()=>{
+  const session={live:true,manual:true};
+  const row={state:"open",amount:800,invoice:{currency:"USD"},clientSignature:{},studioSignature:{}};
+  assert.equal(checkoutAction(session,row),"Pay now");
+  assert.equal(checkoutAction({},row),"Pay now · Test");
+  for(const patch of [{state:"paid"},{clientSignature:null},{stripeTest:true},{amount:0},
+    {settlement:{status:"processing"}},{settlement:{status:"failed"}}])
+    assert.equal(checkoutAction(session,{...row,...patch}),"");
+  assert.equal(checkoutAction(undefined,row),"");
+  assert.equal(checkoutAction({...session,manual:false},row),"");
+  const pending={...row,stripeLive:true,settlement:{status:"processing"}};
+  assert.equal(checkoutAction({},pending),"");
+  assert.equal(checkoutAction(session,pending),"Check payment");
+  pending.settlement.status="action";
+  assert.equal(checkoutAction(session,pending),"Authenticate");
+  assert.equal(checkoutAction({...session,manual:false},pending),"Check payment");
+  pending.settlement.status="failed";
+  assert.equal(checkoutAction(session,pending),"Pay now");
 });
 
 function fixture(){
@@ -50,7 +71,7 @@ test("preflight reads the signed price and cannot write, charge, or forward brow
 
 test("production preflight rejects wrong project, emulator, origin, revoked identity and reassignment",async()=>{
   const {ctx,request,storage}=fixture();
-  for(const patch of [{GCLOUD_PROJECT:"demo-siteyeti"},{FUNCTIONS_EMULATOR:"true"},
+  for(const patch of [{GCLOUD_PROJECT:"demo-siteyeti"},{GCLOUD_PROJECT:"siteyeti-dev"},{FUNCTIONS_EMULATOR:"true"},
     {FIRESTORE_EMULATOR_HOST:"localhost"},{FIREBASE_AUTH_EMULATOR_HOST:"localhost"}])
     await assert.rejects(productionPreflight({...ctx,env:{...ctx.env,...patch}},request));
   await assert.rejects(productionPreflight(ctx,{...request,rawRequest:{get:()=>"http://localhost"}}));

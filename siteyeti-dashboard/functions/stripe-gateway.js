@@ -1,10 +1,10 @@
 // Server-only preflight. No browser-supplied environment, amount or authority.
 import {HttpsError} from "firebase-functions/v2/https";
 import {actorFor,assertOwner,requireThat} from "./stripe-consent.js";
-import {invoiceTerms,eligible,terms} from "./test-payment-policy.js";
+import {invoiceTerms,eligible,terms} from "./payment-policy.js";
 import {payable} from "./billing-core.js";
 
-const project="siteyeti-dev";
+import {BILLING_PROJECT as project} from "./stripe-release.js";
 const validId=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]{1,140}$/.test(id);
 
 export function productionProject(db,env){
@@ -13,8 +13,7 @@ export function productionProject(db,env){
     !env.FIREBASE_EMULATOR_HUB,"Billing environment unavailable.");
 }
 
-// Internal return values are for the server only. A future writer must
-// re-read the source and reserve it transactionally at dispatch.
+// Dispatch rechecks the source and reserves it transactionally.
 export async function productionPreflight({db,auth,env},request){
   productionProject(db,env);
   const raw=request.rawRequest;
@@ -69,7 +68,7 @@ export function productionWebhookHint({db,env,verify},request){
   const refund=type.startsWith("refund.");
   requireThat(object.livemode===true||(refund&&object.livemode===undefined));
   // Shared Stripe accounts can deliver events for other applications.
-  // Only a future private mapping lookup can associate an ID with siteYeti.
+  // applyEvent checks private mappings before applying a payment.
   if(type.startsWith("payment_intent."))return {eventId:event.id,intent:object.id};
   if(type.startsWith("setup_intent."))return {eventId:event.id,setup:object.id};
   if(type.startsWith("charge.")||refund){

@@ -68,7 +68,7 @@ async function run(){
   const {default:Stripe}=await import("stripe");
   const {scheduleDefaults,businessDate,invoiceKey,following}=await import("../billing-core.js");
   const {generate}=await import("../billing-jobs.js");
-  const {consentText}=await import("../test-payment-policy.js");
+  const {consentText}=await import("../payment-policy.js");
   const {enroll,syncSetup,revoke}=await import("../stripe-consent.js");
   const {pay}=await import("../stripe-payment.js");
   const {syncPayment}=await import("../stripe-settlement.js");

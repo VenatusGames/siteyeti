@@ -23,6 +23,13 @@
       ".git",
       "*.log",
       "test",
+      "smoke",
+      "**/*firebase-adminsdk*.json",
+      "**/*service-account*.json",
+      "**/*serviceAccount*.json",
+      "**/*.pem",
+      "**/*.key",
+      "**/*.p12",
       ".env*",
       ".secret*"
     ]
