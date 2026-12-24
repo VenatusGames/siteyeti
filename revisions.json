@@ -4,8 +4,8 @@
     "subject": "remove dash"
   },
   "dev": {
-    "sha": "0e48c9e67bec44c18dfd3bdd51a519958b309c9a",
-    "subject": "contract"
+    "sha": "cfd79ab9235b523377bc8c68f431c6b679eb7869",
+    "subject": "dashboard improvements and other various things for clients"
   },
   "demo": {
     "sha": "8dee51d6d384456568f98c2f852f9f4b8afdba8f",
