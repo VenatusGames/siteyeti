@@ -5,17 +5,20 @@ SiteYeti's public studio website is a static site. Run `npm run build:pages` to 
 ## Publish on GitHub Pages
 
 1. In **Settings → Pages**, select **GitHub Actions** as the source and confirm `siteyeti.dev` is saved under **Custom domain**. The workflow uses that setting for the domain.
-2. If deployment branches are restricted under **Settings → Environments → github-pages**, allow both `main` and `dev`.
-3. Merge the workflow into `main` and wait for the first production deploy. Include the workflow and build script on `dev` before pushing its first preview.
+2. If deployment branches are restricted under **Settings → Environments → github-pages**, allow `main`, `dev` and `demo`.
+3. Keep the Pages workflow on each branch. The homepage must have one successful deployment before the other branches can publish.
 4. After GitHub issues the certificate, enable **Enforce HTTPS**. Check `https://siteyeti.dev/` and the redirect from `https://www.siteyeti.dev/`.
 
 ## Release from a branch
 
-1. Push to `dev` and look for the run titled `dev: <commit message>` in Actions. When it succeeds, test `https://siteyeti.dev/dev/`.
-2. Merge the tested changes into `main` to update `https://siteyeti.dev/`.
+| Branch | Owns | Published URL |
+| --- | --- | --- |
+| `main` | Homepage and client login link | https://siteyeti.dev/ |
+| `dev` | Dashboard source, Firebase backend and compiled portal | https://siteyeti.dev/dev/ |
+| `demo` | Numbered demos | https://siteyeti.dev/demo/ |
 
-Each run builds only the pushed branch. It copies the other path's files byte-for-byte from the last successful deployment snapshot. The workflow tracks snapshots with the internal `siteyeti-pages-state` Git tag and leaves Git branches untouched. Keep **GitHub Actions** as the Pages source and allow its token to update that tag.
+Each run builds only the pushed branch. Pages copies the other paths from the last successful deployment snapshot under the internal `siteyeti-pages-state` tag. Keep the dashboard exclusively on `dev`. Do not merge dashboard builds into `main`.
 
-Runs queue together because both paths share one Pages site. The workflow logs the source commit, snapshot selection, paths being replaced or reused, and asset checks. The Actions summary shows the outcome of each phase, including any deployment retry. On success it lists the URL, branch, commit subject, and SHA for each published path. Manually started runs use the selected commit SHA in the title. Production can launch before the first preview.
+Runs queue together because all three paths share one Pages site. Check the Actions summary for the source commit and asset checks for each published path.
 
 See `docs/github-pages-namecheap.md` and `docs/frontend-build.md` in `siteyeti-wiki` for domain setup and release checks.

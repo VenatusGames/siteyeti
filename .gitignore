@@ -1,2 +1,9 @@
 node_modules/
 /dist/
+# Pages restores these from their own branch snapshots.
+/dev/
+/siteyeti-dashboard/
+/demo/
+.env
+.env.*
+.secret*
