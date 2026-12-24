@@ -9,7 +9,7 @@ const validTime=n=>Number.isSafeInteger(n)&&n>0&&n<253402300800;
 
 // Never apply a partial list. Rows are private, keyed by provider ID, and
 // sorted so that reordering a list cannot generate a second ledger entry.
-async function list(api,charge,p,states,isRefund=false){
+async function list(api,charge,p,states,live,isRefund=false){
   const page=await api.list({charge:charge.id,limit:100});
   requireThat(page.has_more===false&&Array.isArray(page.data)&&page.data.length<=100,
     "Incomplete Stripe history. Manual review required.");
@@ -17,7 +17,7 @@ async function list(api,charge,p,states,isRefund=false){
   return page.data.map(item=>{
     requireThat(!reviewOnly.includes(item.status),"Dispute prevention or appeal requires manual review.");
     requireThat(typeof item.id==="string"&&item.id&&!ids.has(item.id)&&
-      (item.livemode===false||item.livemode===undefined&&isRefund)&&
+      (item.livemode===live||item.livemode===undefined&&isRefund)&&
       item.charge===charge.id&&(item.payment_intent==null||item.payment_intent===p.intent)&&
       item.currency===p.currency&&Number.isSafeInteger(item.amount)&&item.amount>0&&item.amount<=p.amount&&
       validTime(item.created)&&states.includes(item.status));
@@ -26,13 +26,13 @@ async function list(api,charge,p,states,isRefund=false){
   }).sort((a,b)=>a.id.localeCompare(b.id));
 }
 
-export async function outcome(stripe,p,charge,returned,inspect){
+export async function outcome(stripe,p,charge,returned,inspect,live=false){
   const previous=p.outcome;
   const observed=Math.floor(Date.now()/1000);
   const refunds=inspect||charge.amount_refunded||previous?.refunds.length||p.refunded?
-    await list(stripe.refunds,charge,p,["succeeded","failed","canceled","pending","requires_action"],true):[];
+    await list(stripe.refunds,charge,p,["succeeded","failed","canceled","pending","requires_action"],live,true):[];
   const disputes=inspect||charge.disputed||previous?.disputes.length||p.phase==="disputed"?
-    await list(stripe.disputes,charge,p,[...closed,...pending]):[];
+    await list(stripe.disputes,charge,p,[...closed,...pending],live):[];
   // A stale or incomplete read must never erase a posted adjustment or
   // reopen a closed dispute. Escalate conflicting final outcomes for review.
   for(const [prior,current,final] of [[previous?.refunds,refunds,["succeeded","failed","canceled"]],

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const unavailable='()=>{throw Error("Offline test only")}';
 const modules=new Map([
+  ["firebase-functions/params","export const defineSecret="+unavailable],
   ["firebase-admin/app","export const initializeApp="+unavailable+",deleteApp="+unavailable],
   ["firebase-admin/auth","export const getAuth="+unavailable],
   ["firebase-admin/firestore",`

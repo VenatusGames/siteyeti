@@ -1,7 +1,8 @@
 import {randomUUID,createHash} from "node:crypto";
 import {businessDate,payable} from "./billing-core.js";
 import {invoiceTerms,canCollect,matchesProfile} from "./test-payment-policy.js";
-import {scope,now,assertOwner,customerFor,requireThat,optionsFor} from "./stripe-consent.js";
+import {mode} from "./stripe-mode.js";
+import {now,assertOwner,customerFor,requireThat,optionsFor} from "./stripe-consent.js";
 import {checkIntent,paymentRef,stamp,syncPayment,verifyBill} from "./stripe-settlement.js";
 
 async function authority(tx,ctx,row,version){
@@ -12,7 +13,7 @@ async function authority(tx,ctx,row,version){
     return;
   }
   if(!row.planId)return;
-  const [plan,consent]=await tx.getAll(db.doc("billPlans/"+row.planId),db.doc("stripeTestConsents/"+row.planId));
+  const [plan,consent]=await tx.getAll(db.doc("billPlans/"+row.planId),db.doc(mode(db).prefix+"Consents/"+row.planId));
   const a=consent.data();
   if(!a||!a.method||a.clientId!==clientId||version&&version!==a.version||!matchesProfile(client,a.actor)||
     !canCollect(row,plan.data(),a,businessDate()))return;
@@ -28,6 +29,8 @@ async function reserve(ctx,input,customer){
   return db.runTransaction(async tx=>{
     const [bill,mapping]=await tx.getAll(invoice,ref);
     const row=bill.data(),prior=mapping.data();
+    requireThat(!row?.[mode(db).live?"stripeTest":"stripeLive"]&&
+      (!row?.[mode(db).prefix]||!!prior)&&(!mode(db).live||!!prior||!row?.settlement));
     if(!actor&&(!row||prior||row.clientId!==clientId||!payable(row)))return;
     requireThat(row?.clientId===clientId&&payable(row)&&(!prior||prior.phase==="failed"),
       "Payment is pending or the invoice has changed. Refresh Billing.");
@@ -36,13 +39,13 @@ async function reserve(ctx,input,customer){
     const terms=invoiceTerms(row);
     if(actor)requireThat(row.revision===input.revision);
     if(prior){
-      verifyBill(row,prior);
+      verifyBill(row,prior,db);
       requireThat(customer===prior.customer);
       requireThat(!prior.instance||prior.actorUid===actor.uid,"Previous attempt requires review.");
     }
     if(actor){
       const key=createHash("sha256").update(input.token).digest("hex");
-      const used=db.doc("stripeTestSubmissions/"+key);
+      const used=db.doc(mode(db).prefix+"Submissions/"+key);
       requireThat(!(await tx.get(used)).exists,"Use a fresh payment form.");
       tx.create(used,{updated:now()});
     }
@@ -51,14 +54,15 @@ async function reserve(ctx,input,customer){
       actorUid:(actor||a.actor).uid,auto:!actor,version:a?.version||"",attempt:randomUUID(),started:Date.now(),
       phase:"submitting",watch:true,updated:now()};
     tx.set(ref,entry);
-    tx.update(invoice,{stripeTest:true,revision:entry.revision,...stamp(),
-      settlement:{status:"processing",method:"Stripe test",changed:now()}});
+    tx.update(invoice,{[mode(db).prefix]:true,revision:entry.revision,...stamp(db),
+      settlement:{status:"processing",method:mode(db).label,changed:now()}});
     return entry;
   });
 }
 
 export async function pay(ctx,input){
   const {db,stripe,clientId,actor}=ctx;
+  if(mode(db).live)requireThat(actor?ctx.manual===true:ctx.autopay===true);
   const {id}=input;
   if(actor){
     const bill=(await db.doc("invoices/"+id).get()).data();
@@ -66,7 +70,7 @@ export async function pay(ctx,input){
   }else{
     const bill=(await db.doc("invoices/"+id).get()).data();
     if(!bill?.planId||bill.clientId!==clientId||id!==bill.planId+"_"+bill.period)return;
-    const a=(await db.doc("stripeTestConsents/"+bill.planId).get()).data();
+    const a=(await db.doc(mode(db).prefix+"Consents/"+bill.planId).get()).data();
     if(a?.status!=="active"||!await ctx.enabled(a.actor))return;
     ctx={...ctx,authorizedVersion:a.version};
   }
@@ -75,22 +79,22 @@ export async function pay(ctx,input){
   const ref=paymentRef(db,id);
   const pi=p.intent?await stripe.paymentIntents.retrieve(p.intent):
     await stripe.paymentIntents.create({amount:p.amount,currency:p.currency,customer:p.customer,
-      ...optionsFor(p.currency.toUpperCase()),metadata:{scope,clientId,invoiceId:id,instance:p.instance}},
+      ...optionsFor(p.currency.toUpperCase()),metadata:{scope:mode(db).scope,clientId,invoiceId:id,instance:p.instance}},
       {idempotencyKey:"sy-intent-"+p.instance});
   p.intent=pi.id;
-  checkIntent(pi,p,id);
+  checkIntent(pi,p,id,db);
   const result=await db.runTransaction(async tx=>{
     const invoice=db.doc("invoices/"+id);
     const [current,bill]=await tx.getAll(ref,invoice);
     const row=bill.data();
     requireThat(current.data()?.attempt===p.attempt&&current.data()?.phase==="submitting");
-    verifyBill(row,p);
+    verifyBill(row,p,db);
     // Re-check current ownership, price, plan and opt-in at the point of
     // dispatch. Revocation committed first cancels this attempt.
-    const a=await authority(tx,ctx,{...row,settlement:null,stripeTest:false},p.version);
+    const a=await authority(tx,ctx,{...row,settlement:null,[mode(db).prefix]:false},p.version);
     if(!actor&&(!a||a.customer!==p.customer)){
       tx.update(ref,{intent:pi.id,phase:"failed",revision:p.revision+1,watch:false});
-      tx.update(invoice,{revision:p.revision+1,...stamp(),settlement:{status:"open",method:"",changed:now()}});
+      tx.update(invoice,{revision:p.revision+1,...stamp(db),settlement:{status:mode(db).live?"failed":"open",method:"",changed:now()}});
       return;
     }
     tx.update(ref,{intent:pi.id,updated:now()});

@@ -2,6 +2,23 @@ import {connectFunctionsEmulator,getFunctions,httpsCallable} from "firebase/func
 import {onSnapshot,collection} from "firebase/firestore";
 import {consentText,methods} from "./functions/test-payment-policy.js";
 
+import {RELEASE} from "./functions/stripe-release.js";
+
+export async function productionPayments(app,clientId){
+  if(!RELEASE||EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||app.options.projectId!=="siteyeti-dev")return;
+  const call=httpsCallable(getFunctions(app,"us-central1"),"stripeBilling",{timeout:95000});
+  const {data}=await call({op:"config",clientId});
+  if(!/^pk_live_[a-zA-Z0-9]+$/.test(data.key))throw Error();
+  return {live:true,manual:data.manual===true,autopay:data.autopay===true,plans:new Map(),call};
+}
+
+export function canCheckout(session,row){
+  if(!session||row[session.live?"stripeTest":"stripeLive"])return false;
+  if(!session.live)return true;
+  if(row.stripeLive&&["processing","action"].includes(row.settlement?.status))return true;
+  return session.manual&&(!row.settlement||row.stripeLive&&row.settlement.status==="failed");
+}
+
 let client;
 export function localPayments(app){
   if(!EMULATOR_TEST||!app.options.projectId.startsWith("demo-")||!["localhost","127.0.0.1"].includes(location.hostname))return;
@@ -11,22 +28,22 @@ export function localPayments(app){
   }
   return {plans:new Map(),call:httpsCallable(client,"stripeSandbox",{timeout:95000})};
 }
-export function watchTestPlans(ctx,id,subscriptions){
-  const session=ctx.testPayments;
+export function watchPaymentPlans(ctx,id,subscriptions){
+  const session=ctx.payments;
   crypto.subtle.digest("SHA-256",new TextEncoder().encode(id+"/"+ctx.uid)).then(buffer=>{
     session.owner=Array.from(new Uint8Array(buffer),n=>n.toString(16).padStart(2,"0")).join("");
-    if(ctx.testPayments===session)ctx.render();
+    if(ctx.payments===session)ctx.render();
   });
-  subscriptions.push(onSnapshot(collection(ctx.db,"clients",id,"testAutopay"),snap=>{
+  subscriptions.push(onSnapshot(collection(ctx.db,"clients",id,session.live?"liveAutopay":"testAutopay"),snap=>{
     session.plans=new Map(snap.docs.map(d=>[d.id,d.data()]));
     ctx.render();
-  },()=>ctx.toast("Unable to check test autopay. Refresh Billing.")));
+  },()=>ctx.toast("Unable to check autopay. Refresh Billing.")));
 }
 
 let loading;
-async function stripeFor(call){
+async function stripeFor(call,live){
   const {key}=await call({op:"config"});
-  if(!/^pk_test_[a-zA-Z0-9]+$/.test(key))throw Error();
+  if(!(live?/^pk_live_[a-zA-Z0-9]+$/:/^pk_test_[a-zA-Z0-9]+$/).test(key))throw Error();
   if(!loading)loading=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
     script.src="https://js.stripe.com/endive/stripe.js";
@@ -40,20 +57,23 @@ async function stripeFor(call){
 }
 
 export function checkout(ctx,row,setup=false){
-  const {escapeText:h,price,testPayments:session}=ctx;
+  const {escapeText:h,price,payments:session}=ctx;
   const {clientId,id,revision}=row;
+  const live=session.live===true;
+  if(!setup&&!canCheckout(session,row))return ctx.toast("Check Billing before trying again.");
   const entry=setup&&session.plans.get(id);
   const manage=entry&&["active","pending"].includes(entry.status);
   const resume=!setup&&["action","processing"].includes(row.settlement?.status);
-  const text=setup&&!manage?consentText(row):"";
+  const text=setup&&!manage?consentText(row,live):"";
   const total=setup?"":price(row.amount,row.invoice.currency);
   const name=setup?row.name:row.invoice.number;
   const dialog=document.createElement("dialog");
   dialog.className="product-dialog billing-dialog stripe-dialog";
-  dialog.innerHTML='<div class="split"><h2>'+h(manage?"Manage autopay":setup?"Set up autopay":"Pay invoice")+'</h2><span class="tag">Test only</span></div>'+
+  dialog.innerHTML='<div class="split"><h2>'+h(manage?"Manage autopay":setup?"Set up autopay":"Pay invoice")+'</h2><span class="tag">'+(live?"Stripe":"Test only")+'</span></div>'+
     '<div class="billing-hint"><strong>'+h(name)+'</strong> '+h(total)+'</div>'+
     (manage?'<p>'+h(entry.label||"Setup pending")+' · Turning off autopay stops future attempts. A payment already underway can still finish.</p>':
       setup?'<label class="bill-check"><input type="checkbox">'+h(text)+'</label>':
+      live?'<p>This is a real payment. Paying this invoice does not enable autopay.</p>':
       '<p>Only use Stripe test details. No real money moves. A manual payment does not enroll you in autopay.</p>')+
     '<div class="stripe-element"></div><p role="status" aria-live="polite"></p>'+
     '<div class="tools"><button class="close">Close</button><button class="primary" disabled></button></div>';
@@ -102,7 +122,7 @@ export function checkout(ctx,row,setup=false){
     try{await fn();}
     catch(error){
       message.textContent=error.code==="functions/failed-precondition"?error.message:
-        "Could not verify the test payment. Close this window and check Billing before trying again.";
+        "Could not verify the payment. Close this window and check Billing before trying again.";
       primary.disabled=true;
     }finally{busy=false;}
   }
@@ -118,7 +138,7 @@ export function checkout(ctx,row,setup=false){
       result=await call({op:"refresh"});
       if(response.error||result.status==="action")return finish("Check Billing to finish authentication.");
     }
-    finish(({paid:"Test payment received",failed:"Payment failed. Review the invoice to retry.",refunded:"Payment refunded"})[result.status]||
+    finish(({paid:live?"Payment received":"Test payment received",failed:"Payment failed. Review the invoice to retry.",refunded:"Payment refunded"})[result.status]||
       "Payment submitted. Billing will update after verification.");
   }
   async function submit(){
@@ -126,16 +146,16 @@ export function checkout(ctx,row,setup=false){
     if(error){message.textContent="Review the payment details.";primary.disabled=false;return;}
     if(setup){
       const response=await stripe.confirmSetup({elements,redirect:"if_required"});
-      if(response.error){message.textContent="Check the test payment method and try again.";primary.disabled=false;return;}
+      if(response.error){message.textContent="Check the payment method and try again.";primary.disabled=false;return;}
       await call({op:"refreshSetup"});
       return finish("Setup submitted. Check Payment Methods for confirmation.");
     }
     const response=await stripe.createConfirmationToken({elements});
-    if(response.error){message.textContent="Check the test payment method and try again.";primary.disabled=false;return;}
+    if(response.error){message.textContent="Check the payment method and try again.";primary.disabled=false;return;}
     await check(await call({op:"pay",token:response.confirmationToken.id,revision}));
   }
   async function mount(){
-    stripe=await stripeFor(call);
+    stripe=await stripeFor(call,live);
     if(!dialog.open)return;
     if(resume){
       const result=await call({op:"refresh"});
@@ -158,7 +178,7 @@ export function checkout(ctx,row,setup=false){
     }
     elements=stripe.elements({...options,appearance:{theme:"stripe",variables:{colorPrimary:"#0871c5",borderRadius:"10px"}}});
     element=elements.create("payment",{layout:"tabs"});
-    element.on("ready",()=>{message.textContent="";action(setup?"Confirm test autopay":"Pay "+total+" · Test",submit);});
+    element.on("ready",()=>{message.textContent="";action(setup?(live?"Authorize autopay":"Confirm test autopay"):"Pay "+total+(live?"":" · Test"),submit);});
     element.on("loaderror",()=>{message.textContent="Could not load the Stripe form.";});
     element.mount(dialog.querySelector(".stripe-element"));
   }
@@ -171,13 +191,13 @@ export function checkout(ctx,row,setup=false){
     }
     action(entry.status==="active"?"Turn off autopay":"Cancel setup",async()=>{
       await call({op:"revoke"});
-      finish("Test autopay is off.");
+      finish(live?"Autopay is off.":"Test autopay is off.");
     });
   }else if(setup){
     box.onchange=()=>{primary.disabled=!box.checked;};
-    action("Continue to test method",mount);
+    action(live?"Continue to payment method":"Continue to test method",mount);
   }else{
-    primary.textContent=resume?"Checking payment…":"Loading test payment…";
+    primary.textContent=resume?"Checking payment…":"Loading payment…";
     run(mount);
   }
 }

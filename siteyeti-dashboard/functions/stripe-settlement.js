@@ -3,19 +3,20 @@ import {paidItems,renewalPlans} from "./invoice-items.js";
 import {invoiceTerms} from "./test-payment-policy.js";
 import {isDeepStrictEqual} from "node:util";
 import {outcome} from "./stripe-outcomes.js";
-import {assertOwner,now,requireThat,scope} from "./stripe-consent.js";
+import {mode} from "./stripe-mode.js";
+import {assertOwner,now,requireThat} from "./stripe-consent.js";
 
-export const paymentRef=(db,id)=>db.doc("stripeTestInvoices/"+id);
-export const stamp=()=>({by:"stripe-test",updated:now()});
-export function checkIntent(pi,p,id){
-  requireThat(pi.livemode===false&&pi.id===p.intent&&pi.customer===p.customer&&
-    pi.amount===p.amount&&pi.currency===p.currency&&pi.metadata.scope===scope&&
+export const paymentRef=(db,id)=>db.doc(mode(db).prefix+"Invoices/"+id);
+export const stamp=db=>({by:mode(db).live?"stripe-live":"stripe-test",updated:now()});
+export function checkIntent(pi,p,id,db){
+  requireThat(pi.livemode===mode(db).live&&pi.id===p.intent&&pi.customer===p.customer&&
+    pi.amount===p.amount&&pi.currency===p.currency&&pi.metadata.scope===mode(db).scope&&
     pi.metadata.invoiceId===id&&pi.metadata.clientId===p.clientId&&pi.metadata.instance===p.instance);
 }
 
-export function verifyBill(row,p){
+export function verifyBill(row,p,db){
   const terms=invoiceTerms(row);
-  requireThat(row.stripeTest===true&&row.clientId===p.clientId&&terms.amount===p.amount&&
+  requireThat(row[mode(db).prefix]===true&&!row[mode(db).live?"stripeTest":"stripeLive"]&&row.clientId===p.clientId&&terms.amount===p.amount&&
     terms.currency===p.currency&&terms.due===p.due&&row.revision===p.revision);
 }
 
@@ -38,12 +39,12 @@ function activate(tx,db,id,row,day){
       writes.push([db.doc("billPlans/"+entry.id),entry.plan]);
     }
   }
-  for(const [ref,fields] of writes)tx.create(ref,{...fields,...stamp()});
+  for(const [ref,fields] of writes)tx.create(ref,{...fields,...stamp(db)});
 }
 
 function log(tx,db,id,p,action,amount,fee=0){
   tx.create(db.collection("billingLog").doc(),{target:id,clientId:p.clientId,action,amount,fee,
-    currency:p.currency.toUpperCase(),reference:"Stripe test · "+(p.auto?"Autopay":"Manual")+" · "+p.intent,...stamp()});
+    currency:p.currency.toUpperCase(),reference:mode(db).label+" · "+(p.auto?"Autopay":"Manual")+" · "+p.intent,...stamp(db)});
 }
 
 // Both the webhook and recovery worker read the current Stripe object. No browser
@@ -56,7 +57,7 @@ export async function syncPayment(ctx,id,event,inspect=false){
   if(!p?.intent||event&&event.objectId!==p.intent)return;
   if(actor)requireThat(p.clientId===clientId);
   const pi=await stripe.paymentIntents.retrieve(p.intent,{expand:["latest_charge.balance_transaction"]});
-  checkIntent(pi,p,id);
+  checkIntent(pi,p,id,db);
   const historical=p.settled||["paid","refunded","disputed"].includes(p.phase);
   const charge=pi.latest_charge|| (historical&&p.chargeId?
     await stripe.charges.retrieve(p.chargeId,{expand:["balance_transaction"]}):null);
@@ -65,12 +66,12 @@ export async function syncPayment(ctx,id,event,inspect=false){
     ["requires_payment_method","canceled"].includes(pi.status));
   let status="processing",settled;
   if(pi.status==="succeeded"||returned&&(historical||pi.amount_received===p.amount)){
-    requireThat(charge?.id&&charge.livemode===false&&charge.customer===p.customer&&
+    requireThat(charge?.id&&charge.livemode===mode(db).live&&charge.customer===p.customer&&
       charge.payment_intent===p.intent&&charge.amount===p.amount&&charge.currency===p.currency&&
       (!p.chargeId||p.chargeId===charge.id));
     if(!returned)requireThat(pi.amount_received===p.amount&&charge.paid===true&&charge.status==="succeeded");
     else requireThat(historical||pi.amount_received===p.amount);
-    settled=await outcome(stripe,p,charge,returned,inspect||event?.inspect);
+    settled=await outcome(stripe,p,charge,returned,inspect||event?.inspect,mode(db).live);
     status=settled.status;
   }else if(pi.status==="requires_action")status="action";
   else if(["requires_payment_method","requires_confirmation","canceled"].includes(pi.status)){
@@ -85,7 +86,7 @@ export async function syncPayment(ctx,id,event,inspect=false){
     if(seen?.exists)return;
     if(!current.updateTime.isEqual(before.updateTime))throw Error("Settlement changed");
     const row=bill.data();
-    verifyBill(row,p);
+    verifyBill(row,p,db);
     // Never reopen a historical receipt, even on a stale or ambiguous response.
     requireThat(row.state==="paid"?!!settled:row.state==="open"&&!p.settled);
     if(actor)assertOwner((await tx.get(db.doc("clients/"+clientId))).data(),actor);
@@ -111,13 +112,13 @@ export async function syncPayment(ctx,id,event,inspect=false){
       if(settled.disputed&&settled.disputed!==p.disputed)log(tx,db,id,p,"disputed",settled.disputed);
       if(p.phase==="disputed"&&!settled.disputed&&!loss)log(tx,db,id,p,"resolved",p.disputed||p.amount);
     }else if(status!==p.phase)log(tx,db,id,p,status,p.amount);
-    const method="Stripe test · "+(bank?"ACH":"Card");
+    const method=mode(db).label+" · "+(bank?"ACH":"Card");
     const revision=row.revision+1;
-    tx.update(invoice,{revision,...stamp(),state:settled?"paid":"open",
+    tx.update(invoice,{revision,...stamp(db),state:settled?"paid":"open",
       ...(first?{paidAt:now()}:{}),
       ...(settled?{stripeRefunded:settled.refunded,stripeReversed:settled.reversed,
         stripeDisputed:settled.disputed,stripeAdjustments:settled.adjustments}:{}),
-      settlement:{status,method:settled?method:"Stripe test",changed:now()}});
+      settlement:{status,method:settled?method:mode(db).label,changed:now()}});
     tx.update(ref,{revision,phase:status,...bookkeeping,
       ...(settled?{settled:true,chargeId:charge.id,outcome:settled.snapshot,refunded:settled.refunded,
         reversed:settled.reversed,disputed:settled.disputed}:{}),
@@ -136,12 +137,12 @@ export async function cancelAction(ctx,id,revision){
   const p=(await ref.get()).data();
   requireThat(p?.phase==="action"&&!p.settled&&p.attempt&&p.actorUid===actor.uid&&p.clientId===clientId&&p.revision===revision);
   const pi=await stripe.paymentIntents.retrieve(p.intent);
-  checkIntent(pi,p,id);
+  checkIntent(pi,p,id,db);
   if(pi.status==="requires_action"){
     requireThat(pi.amount_received===0);
     const [link,bill,client]=await db.getAll(ref,db.doc("invoices/"+id),db.doc("clients/"+clientId));
     assertOwner(client.data(),actor);
-    verifyBill(bill.data(),p);
+    verifyBill(bill.data(),p,db);
     requireThat(link.data()?.attempt===p.attempt&&link.data().phase==="action"&&bill.data().state==="open");
     await stripe.paymentIntents.cancel(pi.id,{}, {idempotencyKey:"sy-cancel-"+p.attempt});
   }
@@ -151,7 +152,8 @@ export async function cancelAction(ctx,id,revision){
 // A timeout during creation cannot charge an unconfirmed intent. After the
 // lease expires allow a manual retry with the original creation key.
 export async function recover(ctx,id){
-  const ref=paymentRef(ctx.db,id);
+  const {db}=ctx;
+  const ref=paymentRef(db,id);
   const snap=await ref.get();
   const p=snap.data();
   if(!p||!p.intent&&p.phase!=="submitting")return;
@@ -162,9 +164,9 @@ export async function recover(ctx,id){
     const [current,bill]=await tx.getAll(ref,invoice);
     if(!snap.updateTime.isEqual(current.updateTime))return;
     const row=bill.data();
-    verifyBill(row,p);
+    verifyBill(row,p,db);
     const revision=p.revision+1;
     tx.update(ref,{phase:"failed",watch:false,revision});
-    tx.update(invoice,{revision,...stamp(),settlement:{status:"failed",method:"Stripe test",changed:now()}});
+    tx.update(invoice,{revision,...stamp(db),settlement:{status:"failed",method:mode(db).label,changed:now()}});
   });
 }

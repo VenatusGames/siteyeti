@@ -5,7 +5,8 @@ import {onCall,onRequest,HttpsError} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {businessDate} from "./billing-core.js";
 import {runBilling} from "./billing-jobs.js";
-import {scope,actorFor,assertOwner,enroll,revoke,syncSetup,requireThat} from "./stripe-consent.js";
+import {mode} from "./stripe-mode.js";
+import {actorFor,assertOwner,enroll,revoke,syncSetup,requireThat} from "./stripe-consent.js";
 import {pay} from "./stripe-payment.js";
 import {cancelAction,paymentRef,recover,syncPayment} from "./stripe-settlement.js";
 
@@ -19,7 +20,7 @@ export function localOnly(env){
     local.test(env.FIRESTORE_EMULATOR_HOST)&&local.test(env.FIREBASE_AUTH_EMULATOR_HOST);
 }
 
-async function enabled(actor){
+export async function enabled(actor){
   const account=await getAuth().getUser(actor.uid);
   return !account.disabled&&account.uid===actor.uid&&
     (actor.provider==="password"||actor.provider==="google.com"&&account.emailVerified&&account.email===actor.email);
@@ -77,12 +78,13 @@ export const stripeSandbox=onCall({region,cors:origin,timeoutSeconds:90},async r
 });
 
 export async function applyEvent(ctx,event){
-  if(event.livemode!==false||!validId(event.id)||event.account)return;
+  const {live,prefix,scope}=mode(ctx.db);
+  if(event.livemode!==live||!validId(event.id)||event.account)return;
   const object=event.data.object;
   // Refunds may omit livemode. A signed test event is only a hint to
   // re-fetch the locally mapped test intent and its own charge history.
-  if(!object||object.livemode!==false&&!(event.type.startsWith("refund.")&&object.livemode===undefined))return;
-  const ref=ctx.db.doc("stripeTestEvents/"+event.id);
+  if(!object||object.livemode!==live&&!(event.type.startsWith("refund.")&&object.livemode===undefined))return;
+  const ref=ctx.db.doc(prefix+"Events/"+event.id);
   if((await ref.get()).exists)return;
   if(event.type.startsWith("setup_intent.")){
     const id=object.metadata?.planId;
@@ -94,7 +96,7 @@ export async function applyEvent(ctx,event){
     // A sandbox may be shared. Don't fetch an unrelated app's charge or intent.
     const intent=object.payment_intent,charge=object.charge||object.id;
     if(!validId(intent)&&!validId(charge))return;
-    const links=await ctx.db.collection("stripeTestInvoices").where(validId(intent)?"intent":"chargeId",
+    const links=await ctx.db.collection(mode(ctx.db).prefix+"Invoices").where(validId(intent)?"intent":"chargeId",
       "==",validId(intent)?intent:charge).limit(2).get();
     if(links.docs.length===1){
       const link=links.docs[0];
@@ -142,17 +144,17 @@ function reportFailure(operation,collection,id,error){
 // Read-only at Stripe. Sweep the full history (including legacy watch=false)
 // alongside high-priority queues. Advance past failures and retry next lap.
 export async function reconcile(ctx){
-  const {db}=ctx,links=db.collection("stripeTestInvoices");
+  const {db}=ctx,links=db.collection(mode(ctx.db).prefix+"Invoices");
   const deadline=Date.now()+300000,limit=4,seen=new Set();
   const lanes=[
     ["history",links,recover],
     ["watch",links.where("watch","==",true),recover],
-    ["setup",db.collection("stripeTestConsents").where("status","==","pending"),syncSetup]
+    ["setup",db.collection(mode(db).prefix+"Consents").where("status","==","pending"),syncSetup]
   ];
   let failures=0;
   const queues=[];
   for(const [name,source,fn] of lanes){
-    const cursor=db.doc("stripeTestCursors/"+name);
+    const cursor=db.doc(mode(db).prefix+"Cursors/"+name);
     const {last,end}=(await cursor.get()).data()||{};
     // Freeze the upper bound for this lap so appended documents cannot
     // postpone the next visit to the oldest records indefinitely.
@@ -170,8 +172,8 @@ export async function reconcile(ctx){
       if(fn===recover)seen.add(row.id);
       try{await fn(ctx,row.id);}catch(error){
         failures++;
-        if(fn===recover)reportFailure("payment-recovery","stripeTestInvoices",row.id,error);
-        else reportFailure("setup-recovery","stripeTestConsents",row.id,error);
+        if(fn===recover)reportFailure("payment-recovery",mode(db).prefix+"Invoices",row.id,error);
+        else reportFailure("setup-recovery",mode(db).prefix+"Consents",row.id,error);
       }
     }
     const done=row.id===through||i===docs.length-1&&docs.length<limit;
@@ -180,7 +182,7 @@ export async function reconcile(ctx){
   if(failures)throw Error("Test reconciliation incomplete. Review the next sweep.");
 }
 
-// Only run in the isolated demo emulator. No catch-up debits for missed days.
+// Production already has its own invoice issuer. Never run it twice.
 export async function cycle(ctx){
   const {db}=ctx;
   const today=businessDate();
@@ -191,15 +193,19 @@ export async function cycle(ctx){
       if(invoiceId)reportFailure("scheduled-payment","invoices",invoiceId,error);
     }
   };
-  await attempt(()=>runBilling(db,today));
+  if(!mode(db).live)await attempt(()=>runBilling(db,today));
   await attempt(()=>reconcile(ctx));
+  if(mode(db).live&&!ctx.autopay){
+    if(failures.length)throw Error("Payment recovery incomplete.");
+    return;
+  }
   const due=await db.collection("invoices").where("period","==",today).get();
   for(const row of due.docs){
     const r=row.data();
-    if(!r.planId||r.state!=="open"||r.stripeTest||r.settlement)continue;
+    if(!r.planId||r.state!=="open"||r.stripeTest||r.stripeLive||r.settlement)continue;
     await attempt(()=>pay({...ctx,clientId:r.clientId},{id:row.id}),row.id);
   }
-  if(failures.length)throw Error("Some test payments need reconciliation.");
+  if(failures.length)throw Error("Some payments need reconciliation.");
 }
 export const stripeTestCycle=onSchedule({region,schedule:"every 15 minutes",timeZone:"America/New_York",
   maxInstances:1,timeoutSeconds:540},async()=>{

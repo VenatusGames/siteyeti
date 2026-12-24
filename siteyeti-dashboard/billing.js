@@ -1,5 +1,5 @@
 import {form} from "./clients.js";
-import {checkout} from "./stripe-checkout.js";
+import {checkout,canCheckout} from "./stripe-checkout.js";
 import {authorizedNext,eligible,supported} from "./functions/test-payment-policy.js";
 import {renewalPlans} from "./invoice-work.js";
 import {matchesQuery} from "./list-search.js";
@@ -107,7 +107,7 @@ function planEditor(ctx,view,p){
 }
 
 export function recordPayment(ctx,row,action){
-  if(row.stripeTest)return ctx.toast("Stripe test payments are reconciled by the server.");
+  if(row.stripeTest||row.stripeLive)return ctx.toast("Stripe payments are reconciled by the server.");
   const {price,escapeText:h,today,changeInvoice}=ctx;
   const i=row.invoice,prior=paymentState(row);
   const paying=action==="paid"&&prior!=="disputed";
@@ -141,7 +141,7 @@ export function recordPayment(ctx,row,action){
   }
 }
 export function reviewPayment(ctx,row){
-  if(ctx.testPayments&&payable(row)&&supported(row.amount,row.invoice.currency))return checkout(ctx,row);
+  if(canCheckout(ctx.payments,row)&&payable(row)&&supported(row.amount,row.invoice.currency))return checkout(ctx,row);
   if(!payable(row))return ctx.toast("This balance is no longer payable.");
   const {price,btn,escapeText:h}=ctx,i=row.invoice;
   const dialog=document.createElement("dialog");
@@ -235,14 +235,16 @@ export function billingPage(ctx,view,portal,content,actions){
   const nav='<div class="finance-tabs bill-tabs">'+tabs.map(label=>'<button data-bill="tab" data-key="'+label+'" aria-pressed="'+(tab===label)+'">'+label+'</button>').join("")+'</div>';
   const amounts=rs=>fmt(sum(rs,r=>r.amount));
   const count=active.filter(p=>requested(data,p)).length;
-  const test=portal&&ctx.testPayments;
-  const setup=p=>test?.plans?.get(p.id);
-  const authorized=p=>authorizedNext(p,setup(p),test?.owner);
+  const online=portal&&ctx.payments;
+  const live=online?.live;
+  const canEnroll=p=>eligible(p)&&(!live||online.autopay);
+  const setup=p=>online?.plans?.get(p.id);
+  const authorized=p=>authorizedNext(p,setup(p),online?.owner);
   const enrolled=p=>["active","pending"].includes(setup(p)?.status);
   const summary='<section class="panel billing-overview"><div class="split"><h2>'+h(portal?"Your balance":view.client?owner(view.client):"Billing overview")+'</h2>'+flag(currency)+'</div>'+
     '<div class="billing-numbers">'+stat("Outstanding",amounts(open.filter(payable)))+stat("Past due",amounts(overdue))+
-    stat("Due this month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay requests",portal?(test?active.filter(authorized).length+" active":"Off"):String(count))+'</div>'+
-    (test?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Online payments are not connected yet. Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
+    stat("Due this month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay requests",portal?(online?active.filter(authorized).length+" active":"Off"):String(count))+'</div>'+
+    (live?'<small>'+ (online.manual?"Payments processed by Stripe.":"Online payments are paused.")+'</small>':online?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Online payments are not connected yet. Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
   const groups=[];
   const entries=[];
   const row=(search,html)=>{
@@ -251,13 +253,13 @@ export function billingPage(ctx,view,portal,content,actions){
   };
   const group=(title,html,none)=>groups.push('<section class="panel ledger"><h2>'+title+'</h2>'+(html||empty(none))+'</section>');
   const planRow=p=>{
-    const req=!test&&requested(data,p);
+    const req=!online&&requested(data,p);
     const autoLabel=!enrolled(p)?"":setup(p).status==="pending"?"Setup pending":
-      !setup(p).owner||setup(p).owner!==test.owner?"Review autopay enrollment":
-      authorized(p)?"Autopay · Test":"Autopay inactive";
+      !setup(p).owner||setup(p).owner!==online.owner?"Review autopay enrollment":
+      authorized(p)?(live?(online.autopay?"Autopay":"Autopay paused"):"Autopay · Test"):"Autopay inactive";
     const enabled=p.allowAuto&&p.cycle!=="once"&&p.state==="active";
     const pending=due(p,today);
-    const controls=portal?(test?(enrolled(p)||eligible(p)?button(enrolled(p)?"Manage autopay":"Set up autopay","auto",p.id):""):(req||enabled?button(req?"Manage request":"Set up autopay","auto",p.id):"")):
+    const controls=portal?(online?(enrolled(p)||canEnroll(p)?button(enrolled(p)?"Manage autopay":"Set up autopay","auto",p.id):""):(req||enabled?button(req?"Manage request":"Set up autopay","auto",p.id):"")):
       (["active","paused"].includes(p.state)?button("Edit","edit",p.id)+button(p.state==="paused"?"Resume":"Pause",p.state==="paused"?"active":"paused",p.id)+
       (p.state==="active"&&p.cycle!=="once"?button("Skip next","skipped",p.id):"")+
       (pending?button("Issue","issue",p.id):"")+button("Cancel","canceled",p.id,"danger"):"");
@@ -274,10 +276,10 @@ export function billingPage(ctx,view,portal,content,actions){
     const label=i.items.map(x=>x.name).join(", ");
     let controls=btn("View","edit",r.id);
     if(r.state==="paid")controls+=btn("Receipt","bill-receipt",r.id);
-    if(test&&supported(r.amount,i.currency)&&(payable(r)||r.stripeTest&&s==="processing"))
-      controls+=btn(s==="processing"?"Check payment":s==="action"?"Authenticate":"Pay now · Test","test-pay",r.id,"primary");
+    if(canCheckout(online,r)&&supported(r.amount,i.currency)&&(payable(r)||(r.stripeTest||r.stripeLive)&&s==="processing"))
+      controls+=btn(s==="processing"?"Check payment":s==="action"?"Authenticate":live?"Pay now":"Pay now · Test","stripe-pay",r.id,"primary");
     else if(portal&&payable(r))controls+=btn("Payment options","bill-review",r.id,"primary");
-    if(!portal&&!r.stripeTest){
+    if(!portal&&!r.stripeTest&&!r.stripeLive){
       if(outstanding(r))controls+=button("Record payment","paid",r.id,"primary");
       if(payable(r)&&data.clients.some(c=>c.id===r.clientId&&c.active))controls+=button("Copy billing link","link",r.id);
       if(!["refunded","void"].includes(s))controls+=button("Manage","manage",r.id);
@@ -298,8 +300,8 @@ export function billingPage(ctx,view,portal,content,actions){
     group("Billing schedules",schedules.map(planRow).join(""),"Choose New bill to schedule a one-time or recurring invoice.");
   }else if(tab==="Past Due")group("Past due",overdue.map(invoiceRow).join(""),"No overdue invoices.");
   else if(tab==="Payment Methods"){
-    group("Payment methods","",test?"Stripe test mode. Authorize each service separately. Turn off autopay here before the next payment starts.":"Cards and bank payments are coming soon. No payment details are stored. Autopay requests do not authorize charges.");
-    group(test?"Service autopay":"Autopay requests",schedules.filter(p=>test?enrolled(p)||eligible(p):requested(data,p)||p.state==="active"&&p.allowAuto&&p.cycle!=="once").map(planRow).join(""),"No services eligible for autopay.");
+    group("Payment methods","",live?"Autopay requires separate authorization for each service. Turn it off here before a payment starts.":online?"Stripe test mode. Authorize each service separately. Turn off autopay here before the next payment starts.":"Cards and bank payments are coming soon. No payment details are stored. Autopay requests do not authorize charges.");
+    group(online?"Service autopay":"Autopay requests",schedules.filter(p=>online?enrolled(p)||canEnroll(p):requested(data,p)||p.state==="active"&&p.allowAuto&&p.cycle!=="once").map(planRow).join(""),"No services eligible for autopay.");
   }else{
     const history=rows.filter(r=>r.state==="paid"||r.settlement).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
     group("Payment history",history.map(invoiceRow).join(""),"No recorded payments yet.");
@@ -334,7 +336,7 @@ export function billingPage(ctx,view,portal,content,actions){
     const plan=schedules.find(p=>p.id===id);
     if(portal){
       if(action==="auto"&&plan){
-        if(test)checkout(ctx,plan,true);
+        if(online)checkout(ctx,plan,true);
         else autoDialog(ctx,plan);
       }
       return;

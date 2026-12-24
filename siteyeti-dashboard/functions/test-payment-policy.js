@@ -28,9 +28,10 @@ export function eligible(p){
     supported(charge(p),p.currency)&&supported(p.cents+p.tax,p.currency);
 }
 
-export function consentText(p){
+export function consentText(p,live=false){
   const money=cents=>p.currency+" "+(cents/100).toFixed(2);
-  return "Test only. I authorize VGDev LLC (siteYeti) to save this test payment method and charge it for "+
+  return (live?"I authorize VGDev LLC (siteYeti) to save this payment method and charge it for ":
+    "Test only. I authorize VGDev LLC (siteYeti) to save this test payment method and charge it for ")+
     p.name+" on each invoice due date (New York time). "+cadence(p)+" starting "+p.next+
     " at "+money(charge(p))+", then "+money(p.cents+p.tax)+" per period"+
     (p.end?" through "+p.end:" until canceled")+
@@ -61,7 +62,7 @@ export function authorizedNext(p,a,owner){
 // Never collect arrears, pre-existing bills, changed terms or an unapproved interval.
 export function canCollect(r,p,a,today){
   if(!r||!p||a?.status!=="active"||!p.allowAuto||!sameAgreement(p,a.terms)||
-    !["active","ended"].includes(p.state)||!payable(r)||r.settlement||r.stripeTest||
+    !["active","ended"].includes(p.state)||!payable(r)||r.settlement||r.stripeTest||r.stripeLive||
     !r.planId||r.period!==today||r.clientId!==p.clientId||r.cycle!==p.cycle||r.step!==p.step||
     r.period<a.terms.next||r.period>p.last||!r.updated||!a.accepted||r.updated.toMillis()<a.accepted.toMillis())return false;
   const bill=invoiceTerms(r);

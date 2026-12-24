@@ -1,5 +1,5 @@
 import {initializeApp} from "firebase/app";
-import {localPayments,watchTestPlans,checkout} from "./stripe-checkout.js";
+import {localPayments,productionPayments,watchPaymentPlans,checkout} from "./stripe-checkout.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
 import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
 import {trackUnread,observeThread} from "./unread.js";
@@ -60,7 +60,7 @@ let replyName="",unread,selectedSite="",stopPlanning,stopDemos,siteDirectory,cli
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
 let financeTab="Revenue",expenseError=false;
 let billing=billingState();
-let testPayments;
+let payments;
 const testCheckout=EMULATOR_TEST&&new URLSearchParams(location.search).has("stripeTest");
 const reportView={range:"all",chart:"compare",month:""};
 const filters={search:"",client:"",billing:""};
@@ -83,7 +83,7 @@ function selectSection(target){
 let proposalId=null,clientId=null,notifications=null;
 function showClient(id){section="Clients";clientId=id;roomId=id;render();}
 const arrowOut='<svg class="arrow arrow-out" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
-const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,testPayments,reviewer:replyName||user.email,invoiceList,showClient,changeInvoice,render,editorQuery,billingSummary,open:id=>{
+const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,review,blocked,uid:user.uid,payments,reviewer:replyName||user.email,invoiceList,showClient,changeInvoice,render,editorQuery,billingSummary,open:id=>{
   documentTab="Proposals";section="Documents";proposalId=id;render();window.scrollTo(0,0);
 }});
 const subscriptions=[];
@@ -200,7 +200,7 @@ function setupDrawer(){
   };
 }
 function reset(){
-  testPayments=undefined;
+  payments=undefined;
   clientPanels?.stop();
   clientPanels=null;
   siteDirectory?.stop();
@@ -367,8 +367,15 @@ async function authorize(account){
     unread.sync([portal]);
     data.clients=[{...permit.data(),id:portal}];
     if(testCheckout){
-      testPayments=localPayments(auth.app);
-      if(testPayments)watchTestPlans(context(),portal,subscriptions);
+      payments=localPayments(auth.app);
+      if(payments)watchPaymentPlans(context(),portal,subscriptions);
+    }else if(!EMULATOR_TEST){
+      productionPayments(auth.app,portal).then(session=>{
+        if(!session||auth.currentUser!==account||clientId!==portal||user!==account)return;
+        payments=session;
+        watchPaymentPlans(context(),portal,subscriptions);
+        render();
+      }).catch(()=>toast("Online payments are unavailable. Refresh Billing or contact siteYeti."));
     }
     watchPortal(context(),portal,subscriptions,render);
     const preference=doc(db,"clients",portal,"preferences","notifications");
@@ -959,7 +966,7 @@ document.addEventListener("click",async e=>{
   try{
     if(action==="bill-receipt"&&invoice?.state==="paid")return await downloadReceipt(context(),invoice);
     if(portal&&action==="bill-review"&&invoice)return reviewPayment(context(),invoice);
-    if(portal&&action==="test-pay"&&testPayments&&invoice)return checkout(context(),invoice);
+    if(portal&&action==="stripe-pay"&&payments&&invoice)return checkout(context(),invoice);
     if(action==="bill-contact"&&portal&&invoice){
       section="Messages";render();
       const input=$("#compose textarea");
