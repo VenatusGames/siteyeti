@@ -4,7 +4,7 @@ import {accountId,createSitePortal} from "./site-portal.mjs";
 
 const site="abcde12345abcde12345",scope="aaaabbbb-1234-abcd-9999-111122223333";
 const key="eeeebbbb-1234-abcd-9999-111122223333";
-const config="siteyeti-dev:"+site+":"+scope+":test-key";
+const config="siteyeti-327f1:"+site+":"+scope+":test-key";
 const portal=createSitePortal(config);
 
 test("connection and token validation fails closed",async()=>{

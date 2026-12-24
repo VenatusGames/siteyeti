@@ -135,14 +135,19 @@ export async function cycle(ctx){
   const {db}=ctx;
   const today=businessDate();
   const failures=[];
-  const attempt=async(fn,invoiceId)=>{
+  const attempt=async(operation,fn,invoiceId)=>{
     try{await fn();}catch(error){
       failures.push(true);
-      if(invoiceId)reportFailure("scheduled-payment","invoices",invoiceId,error);
+      if(invoiceId)reportFailure(operation,"invoices",invoiceId,error);
+      else{
+        const reason=error.code===9&&/requires an index/i.test(error.message)?"missing-index":
+          error.code===7?"permission-denied":"incomplete";
+        console.warn({operation,reason});
+      }
     }
   };
-  await attempt(()=>issueScheduled(ctx,today));
-  await attempt(()=>reconcile(ctx));
+  await attempt("invoice-issuance",()=>issueScheduled(ctx,today));
+  await attempt("payment-reconciliation",()=>reconcile(ctx));
   if(mode(db).live&&(!ctx.manual||!ctx.autopay)){
     if(failures.length)throw Error("Invoice issuance or payment recovery incomplete.");
     return;
@@ -151,7 +156,7 @@ export async function cycle(ctx){
   for(const row of due.docs){
     const r=row.data();
     if(!r.planId||r.state!=="open"||r.stripeTest||r.stripeLive||r.settlement)continue;
-    await attempt(()=>pay({...ctx,clientId:r.clientId},{id:row.id}),row.id);
+    await attempt("scheduled-payment",()=>pay({...ctx,clientId:r.clientId},{id:row.id}),row.id);
   }
   if(failures.length)throw Error("Some payments need reconciliation.");
 }

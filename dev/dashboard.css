@@ -579,6 +579,12 @@ textarea{flex:1;resize:vertical}
 .billing-dialog textarea{font-weight:400;resize:vertical}
 .billing-dialog .billing-hint{background:var(--ice);padding:12px 14px;border-radius:10px;color:#315771}
 .billing-dialog label{min-width:0}
+.stripe-dialog{width:min(490px,94vw);max-height:92dvh;overflow:auto}
+.stripe-dialog[open]{display:grid;gap:16px}
+.stripe-dialog .stripe-element:empty,.stripe-dialog [role=status]:empty{display:none}
+.stripe-dialog .tools{justify-content:flex-end;flex-wrap:wrap}
+.stripe-dialog .bill-check input{margin-top:4px}
+.stripe-dialog [role=status]{color:var(--muted);font-size:14px}
 @media(max-width:540px){
  .billing-overview select{width:100%;max-width:none}
  .billing-numbers{grid-template-columns:1fr;gap:10px;margin-top:14px}

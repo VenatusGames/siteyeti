@@ -6,7 +6,7 @@ const {productionPreflight,productionWebhookHint}=await import("../stripe-gatewa
 const {scheduleDefaults,businessDate,advance,scheduledBill}=await import("../billing-core.js");
 const {productionStore,mode}=await import("../stripe-mode.js");
 const {stripeBilling,stripeBillingWebhook,stripeBillingCycle,dispatch,permissions}=await import("../stripe-production.js");
-const {applyEvent,reconcile}=await import("../stripe-worker.js");
+const {applyEvent,cycle,reconcile}=await import("../stripe-worker.js");
 const {pay}=await import("../stripe-payment.js");
 const {consentText,checkoutAction}=await import("../payment-policy.js");
 const {syncSetup}=await import("../stripe-consent.js");
@@ -17,6 +17,22 @@ test("release is locked and environment values alone cannot register a live func
   assert.deepEqual(permissions({SITEYETI_AUTOPAY:"enabled"}),{manual:false,autopay:false});
   assert.throws(()=>productionStore({projectId:"demo-siteyeti"}));
   assert.throws(()=>productionStore({projectId:"siteyeti-dev"}));
+});
+
+test("a missing history index produces a safe diagnostic while collection is locked",async t=>{
+  const store=memory();
+  const db=productionStore({...store,projectId:project,collection(name){
+    const source=store.collection(name);
+    if(name==="stripeLiveInvoices")source.orderBy=()=>{
+      throw Object.assign(Error("The query requires an index. Private URL"),{code:9});
+    };
+    return source;
+  }});
+  const warning=t.mock.method(console,"warn",()=>{});
+  await assert.rejects(cycle({db,manual:false,autopay:false}),/incomplete/);
+  assert.deepEqual(warning.mock.calls.map(c=>c.arguments),[
+    [{operation:"payment-reconciliation",reason:"missing-index"}]
+  ]);
 });
 
 test("Billing and Documents only offer payment for an eligible invoice in the current mode",()=>{

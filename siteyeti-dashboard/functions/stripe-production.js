@@ -12,7 +12,7 @@ import {applyEvent,cycle,enabled} from "./stripe-worker.js";
 
 // Code review is required to register live functions. A key, environment
 // variable, client flag or Pages publish alone cannot turn on collection.
-import {RELEASE} from "./stripe-release.js";
+import {BILLING_PROJECT,RELEASE} from "./stripe-release.js";
 const region="us-central1";
 export function permissions(env){
   const manual=env.SITEYETI_MANUAL_PAYMENTS==="enabled";
@@ -51,23 +51,26 @@ export async function dispatch(ctx,request,approved){
 
 function register(){
   const api=defineSecret("SITEYETI_STRIPE_SECRET");
+  const config=defineSecret("SITEYETI_STRIPE_CONFIG");
   const signing=defineSecret("SITEYETI_STRIPE_WEBHOOK_SECRET");
-  const options={region,secrets:[api],timeoutSeconds:90};
+  const options={region,secrets:[api,config],timeoutSeconds:90,maxInstances:3,
+    serviceAccount:"siteyeti-billing@"+BILLING_PROJECT+".iam.gserviceaccount.com"};
   const base=()=>{
     const db=getFirestore(),env=process.env;
     productionProject(db,env);
     return {db:productionStore(db),env};
   };
   async function runtime({db,env}){
-    const key=api.value(),account=env.SITEYETI_STRIPE_ACCOUNT;
-    requireThat(/^[rs]k_live_[A-Za-z0-9]+$/.test(key)&&/^acct_[A-Za-z0-9]+$/.test(account));
+    const key=api.value(),{account,publishable}=JSON.parse(config.value());
+    requireThat(/^rk_live_[A-Za-z0-9]+$/.test(key)&&/^acct_[A-Za-z0-9]+$/.test(account));
+    requireThat(/^pk_live_[A-Za-z0-9]+$/.test(publishable));
     const {default:Stripe}=await import("stripe");
     const stripe=new Stripe(key,{apiVersion:"2026-12-16.endive",maxNetworkRetries:1,timeout:15000,telemetry:false});
     const current=await stripe.accounts.retrieve(null);
     requireThat(current.id===account);
     const access=permissions(env);
     if(!current.charges_enabled)access.manual=access.autopay=false;
-    return {db,stripe,enabled,...access};
+    return {db,stripe,enabled,publishable,...access};
   }
   const stripeBilling=onCall({...options,cors:"https://siteyeti.dev"},async request=>{
     try{
@@ -78,9 +81,7 @@ function register(){
       if(op==="revoke")return await revoke({...services,actor,clientId},approved.id);
       const ctx=await runtime(services);
       if(op==="config"){
-        const key=services.env.SITEYETI_STRIPE_PUBLISHABLE;
-        requireThat(/^pk_live_[A-Za-z0-9]+$/.test(key));
-        return {key,manual:ctx.manual,autopay:ctx.autopay};
+        return {key:ctx.publishable,manual:ctx.manual,autopay:ctx.autopay};
       }
       return await dispatch({...ctx,actor,clientId},request,approved);
     }catch(error){
@@ -88,7 +89,7 @@ function register(){
       throw new HttpsError("unavailable","Check Billing before retrying.");
     }
   });
-  const stripeBillingWebhook=onRequest({...options,secrets:[api,signing]},async(req,res)=>{
+  const stripeBillingWebhook=onRequest({...options,secrets:[api,config,signing]},async(req,res)=>{
     if(req.method!=="POST")return res.sendStatus(405);
     let services,event,hint;
     try{services=base();}catch{return res.sendStatus(503);}
