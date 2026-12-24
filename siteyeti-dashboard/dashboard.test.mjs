@@ -296,24 +296,28 @@ test("only unsigned drafts or shared proposals can refresh from their own templa
   assert.equal(sent.contract.body,"Original");
 });
 
-test("default cancellation terms distinguish client notice, renewal fees and provider termination",()=>{
+test("the default agreement uses a single client notice period and separates invoice deadlines",()=>{
   const {body}=terms(templates({})[0]);
   assert.match(body,/at least 30 calendar days’ written notice under Section 9/);
   assert.match(body,/30 calendar days after VGDev LLC receives the notice/);
-  assert.match(body,/full unpaid balance for the billing cycle in progress/);
-  assert.match(body,/each additional billing cycle that begins during the 30-day notice period.*at its discretion.*full fee for that cycle/);
-  assert.match(body,/No renewal fee is due for a cycle beginning on or after the effective cancellation date/);
-  assert.match(body,/VGDev LLC may end the engagement for convenience on 14 days/);
-  assert.doesNotMatch(body,/Either party may end the engagement for convenience|cancelled by written notice before the next renewal/);
+  assert.match(body,/full fee for the billing cycle in progress when notice is received, less any amount already paid/);
+  assert.match(body,/each additional cycle that starts in the 30 calendar days immediately before cancellation takes effect, VGDev LLC may require the full renewal fee without proration/);
+  assert.match(body,/cycles starting before that final window are billed as usual/);
+  assert.match(body,/Invoices are payable by the due date shown on each invoice unless the approved proposal specifies a different deadline/);
+  assert.doesNotMatch(body,/\b(?:10|14|ten|fourteen)[ -](?:calendar |business )?days?\b/i);
+  const preview=templateSheet(String,templates({})[0]);
+  const sections=[...preview.matchAll(/<h3>(\d+)\. /g)].map(m=>Number(m[1]));
+  assert.deepEqual(sections,[1,2,3,4,5,6,7,8,9,10]);
+  assert.match(preview,/4\. Client Cancellation.*5\. Suspension and Termination.*9\. Notices and Disputes/s);
 });
 
 test("default terms distinguish overdue suspension from termination and preserve signed copies",()=>{
   const standard=terms(templates({})[0]);
-  assert.match(standard.body,/undisputed amount remains unpaid after its due date.*written notice under Section 9, immediately suspend or terminate/s);
-  assert.match(standard.body,/During suspension for nonpayment, VGDev LLC may continue to invoice .*monthly and other recurring fees/);
-  assert.match(standard.body,/No new recurring fees accrue .*after its cancellation or termination takes effect/);
-  assert.match(standard.body,/client remains liable for all unpaid fees accrued/);
-  assert.match(standard.body,/does not authorize automatic withdrawals/);
+  assert.match(standard.body,/undisputed amount remains unpaid after its due date, VGDev LLC may immediately suspend or terminate any or all services by written notice/);
+  assert.match(standard.body,/During suspension for nonpayment, VGDev LLC may continue to bill monthly and other recurring fees/);
+  assert.match(standard.body,/no renewal fee is due for a cycle beginning on or after its effective end date, even if invoiced in advance/);
+  assert.match(standard.body,/client remains responsible for fees already incurred/);
+  assert.match(standard.body,/Autopay is optional and requires separate authorization.*does not authorize automatic withdrawals/);
   const previous={state:"sent",contract:{...standard,body:"Previous agreement"}};
   assert.deepEqual(latestContract(previous,{}),standard);
   assert.equal(latestContract({...previous,clientSignature:{}},{}),null);
@@ -323,9 +327,9 @@ test("default terms distinguish overdue suspension from termination and preserve
 test("contracts default to VGDev LLC and saved copies remain independent of the library",()=>{
   const starter=templates({})[0];
   assert.equal(starter.id,"default");
-  assert.match(starter.body,/VGDev LLC.*termination.*Limitation of liability.*disputes/s);
-  assert.match(starter.body,/All payments to VGDev LLC are final and non-refundable under any circumstances unless .*approved proposal.*applicable law requires a refund/);
-  assert.match(starter.body,/Section 3 applies regardless of which party ends the engagement/);
+  assert.match(starter.body,/VGDev LLC.*Termination.*Liability Limits.*Notices and Disputes/s);
+  assert.match(starter.body,/All payments to VGDev LLC are final and non-refundable.*Exceptions apply only when expressly stated.*approved proposal.*when required by law/);
+  assert.match(starter.body,/This policy applies regardless of which party ends the engagement/);
   assert.doesNotMatch(starter.body,/will refund unused advances/);
   const custom={id:"default",title:"Support",body:"Initial terms",revision:1};
   const saved=terms(templates({contractTemplates:[custom]})[0]);

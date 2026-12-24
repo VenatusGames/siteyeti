@@ -1,49 +1,57 @@
 import {doc,runTransaction,serverTimestamp} from "firebase/firestore";
 import {documentBanner,agreementSheet,agreementParts} from "./document-cards.js";
 
-const standard={id:"default",revision:0,title:"Web services agreement",body:`1. Parties and scope
-VGDev LLC, operating as siteYeti, and the client named in the attached proposal agree to the approved items, prices, billing periods and project notes. Declined items are excluded. The proposal controls scope and price. This agreement controls other terms and takes effect when VGDev LLC countersigns. Either party may withdraw before that point by written notice.
+const standard={id:"default",revision:0,title:"Web services agreement",body:`1. Parties and Scope
+VGDev LLC, operating as siteYeti, and the client named in the attached proposal agree to the work the client approved. The approved proposal sets the scope, prices, billing intervals and project notes. It controls payment deadlines and refund exceptions only where expressly stated. Declined items are excluded. This agreement governs all other matters.
 
-2. Project responsibilities
-VGDev LLC will perform the agreed work with reasonable care. The client will supply accurate content, permissions, access and timely feedback, and will review deliverables promptly. Dates are estimates unless expressly guaranteed in writing. Delayed feedback or access may shift delivery. Changes to scope, timing or cost require written agreement before extra work begins.
+The agreement takes effect when VGDev LLC countersigns the contract after the client signs both the proposal and the contract. Before then, either party may withdraw by written notice.
 
-3. Fees, cancellation and non-refundable payments
-All payments to VGDev LLC are final and non-refundable under any circumstances unless this agreement, the approved proposal or a written amendment accepted by both parties expressly states otherwise, or applicable law requires a refund. This policy covers deposits, advance payments, one-time charges and recurring fees, including payments for unused services or partial billing periods.
+2. Project Responsibilities
+VGDev LLC will perform the agreed work with reasonable care. The client will provide accurate content, permissions, access and timely feedback. Delivery dates are estimates unless expressly guaranteed in writing. Delays in client input may affect delivery. Both parties must agree in writing to any changes in scope, timing or price before additional work begins.
 
-The initial invoice is due within 14 days of issue unless the approved proposal says otherwise. Work may be scheduled after payment. Recurring services renew at the price and interval stated in the approved proposal, subject to the cancellation terms below. Applicable taxes and third-party costs require disclosure and approval. The client should promptly identify disputed charges and pay undisputed amounts when due.
+3. Fees and Payments
+Invoices are payable by the due date shown on each invoice unless the approved proposal specifies a different deadline. VGDev LLC may wait for payment before scheduling work. Recurring services renew at the rates and intervals in the approved proposal until they end under Section 4 or 5. Applicable taxes and third-party costs must be disclosed and approved. The client should promptly report disputed charges and pay undisputed amounts when due.
 
-To cancel any recurring service or end the entire engagement for convenience, the client must give VGDev LLC at least 30 calendar days’ written notice under Section 9. Cancellation takes effect 30 calendar days after VGDev LLC receives the notice or on a later date specified by the client.
+All payments to VGDev LLC are final and non-refundable, including deposits, advance payments, one-time charges and recurring fees for unused or partial periods. Exceptions apply only when expressly stated in this agreement, the approved proposal or a written amendment accepted by both parties, or when required by law. This policy applies regardless of which party ends the engagement.
 
-The client owes the full unpaid balance for the billing cycle in progress when VGDev LLC receives the notice. For each additional billing cycle that begins during the 30-day notice period and before cancellation takes effect, VGDev LLC may, at its discretion, require the client to pay the full fee for that cycle at the approved rate, even if the cycle extends beyond the cancellation date. These fees are not prorated. VGDev LLC will credit amounts already paid for each cycle. No renewal fee is due for a cycle beginning on or after the effective cancellation date.
+Autopay is optional and requires separate authorization. Signing this agreement does not authorize automatic withdrawals. The client may revoke autopay without canceling the service. Revoking autopay does not discharge amounts owed.
 
-This agreement does not authorize automatic withdrawals. The client may revoke autopay separately. Revoking autopay does not cancel a service or discharge amounts owed. Any cancellation, refund or payment rights required by applicable law take precedence over these terms.
+4. Client Cancellation
+To cancel a recurring service or end the entire engagement for convenience, the client must give VGDev LLC at least 30 calendar days’ written notice under Section 9. The notice must identify the services to be canceled. Cancellation takes effect 30 calendar days after VGDev LLC receives the notice, or on a later date the client requests.
 
-4. Suspension and termination
-If any undisputed amount remains unpaid after its due date, VGDev LLC may, by written notice under Section 9, immediately suspend or terminate any or all services under this agreement, including by taking a hosted website offline or disabling access to hosted tools. VGDev LLC need not suspend service before terminating it. Any notice or opportunity to cure required by applicable law still applies.
+For each canceled service, the client owes the full fee for the billing cycle in progress when notice is received, less any amount already paid. For each additional cycle that starts in the 30 calendar days immediately before cancellation takes effect, VGDev LLC may require the full renewal fee without proration, even if that cycle extends beyond the cancellation date. If the client gives notice early, cycles starting before that final window are billed as usual.
 
-Suspension does not cancel a service or pause its billing cycle. During suspension for nonpayment, VGDev LLC may continue to invoice the client for monthly and other recurring fees at the rates and intervals in the approved proposal. The client remains responsible for those fees and may cancel under Section 3. No new recurring fees accrue for a service after its cancellation or termination takes effect.
+5. Suspension and Termination
+If an undisputed amount remains unpaid after its due date, VGDev LLC may immediately suspend or terminate any or all services by written notice. This may include taking a hosted website offline or disabling access to hosted tools. VGDev LLC may also suspend services immediately to address unlawful use or an urgent security risk.
 
-The client may end the engagement for convenience under Section 3. VGDev LLC may end the engagement for convenience on 14 days’ written notice. For a material breach other than nonpayment, either party may terminate the engagement if the breach remains uncured 10 days after written notice. These notice periods do not apply to suspension or termination for nonpayment. VGDev LLC may also suspend services immediately to address unlawful use or an urgent security risk.
+Suspension keeps the service agreement in effect. During suspension for nonpayment, VGDev LLC may continue to bill monthly and other recurring fees at the approved rates and intervals. The client remains responsible for those fees and may cancel under Section 4.
 
-On termination, the client remains liable for all unpaid fees accrued through the effective date, including fees for work performed and recurring fees billed during suspension. The client also owes any approved noncancelable costs. VGDev LLC will credit all payments already made. The non-refundable payment policy in Section 3 applies regardless of which party ends the engagement. VGDev LLC will provide paid deliverables and return client-owned materials. The parties will coordinate a reasonable hosting handoff. VGDev LLC need not keep a suspended or terminated service online during the handoff.
+VGDev LLC may end the engagement for convenience by written notice stating the effective date. For a material breach other than nonpayment, the affected party may terminate by written notice identifying the breach. The client cancellation period in Section 4 does not delay termination under this section. Any notice or opportunity to cure required by law still applies.
 
-5. Ownership and third parties
-The client retains its content and grants VGDev LLC permission to use it for this project. The client confirms it has the necessary rights. After full payment, VGDev LLC assigns its copyright in final custom deliverables created specifically for the client, excluding pre-existing tools, reusable code, methods and third-party materials. VGDev LLC grants the client a perpetual, nonexclusive license to use and maintain included VGDev LLC tools as part of those deliverables. Third-party services and assets remain subject to their providers’ terms.
+Whether a service ends by cancellation or termination, no renewal fee is due for a cycle beginning on or after its effective end date, even if invoiced in advance. The client remains responsible for fees already incurred, including work performed, applicable fees under Section 4 and approved noncancelable costs. VGDev LLC will credit all amounts already paid toward those charges. The refund policy in Section 3 applies.
 
-6. Confidentiality and security
-Each party will protect the other’s nonpublic information with reasonable safeguards, use it only for this engagement and share it only as needed with personnel and providers bound by confidentiality, or as legally required. These duties continue after termination. Each party will promptly notify the other of known unauthorized access affecting the project. Do not supply regulated or sensitive personal data without separate written safeguards.
+6. Handoff, Ownership and Third Parties
+When the engagement ends, VGDev LLC will return client-owned materials and provide completed deliverables the client has paid for. The parties will coordinate a reasonable hosting handoff. VGDev LLC need not keep suspended or ended services online during the handoff.
 
-7. Service limits
+The client retains its content, confirms it has the necessary rights and authorizes VGDev LLC to use it for this project. After full payment, VGDev LLC assigns its copyright in final custom deliverables created specifically for the client. This excludes pre-existing tools, reusable code, methods and third-party materials. VGDev LLC grants the client a perpetual, nonexclusive license to use and maintain included VGDev LLC tools as part of those deliverables. Third-party services and assets remain subject to their providers’ terms.
+
+7. Confidentiality and Security
+Each party will protect the other’s nonpublic information with reasonable safeguards and use it only for this engagement. Disclosure is limited to personnel and providers who need the information and are bound by confidentiality, or as required by law. These duties continue after termination. Each party will promptly notify the other of known unauthorized access affecting the project. The client must not supply regulated or sensitive personal data without separate written safeguards.
+
+8. Service and Liability Limits
 Maintenance, backups, security monitoring and hosting apply only when included in the approved scope. VGDev LLC cannot guarantee uninterrupted third-party services, search rankings, traffic, revenue or complete immunity from attacks. Neither party is responsible for delays beyond its reasonable control if it promptly gives notice and takes reasonable steps to resume performance.
 
-8. Limitation of liability
-To the extent permitted by law, neither party is liable for indirect, incidental, special or consequential damages or lost profits. VGDev LLC’s aggregate liability for claims arising from this engagement is limited to the fees paid or payable under the approved proposal during the 12 months preceding the event giving rise to the claim. These limits do not apply to fraud, gross negligence, intentional misconduct or any liability that cannot lawfully be limited. These limits do not affect the client’s payment obligations or any refund due under Section 3.
+To the extent permitted by law, neither party is liable for indirect, incidental, special or consequential damages or lost profits. VGDev LLC’s aggregate liability for claims arising from this engagement is limited to the fees paid or payable under the approved proposal during the 12 months preceding the event giving rise to the claim. These limits do not apply to fraud, gross negligence, intentional misconduct or liability that cannot lawfully be limited. They do not affect the client’s payment obligations or any refund due under Section 3.
 
-9. Notices and disputes
-Send written notices by email to the other party’s project contact or through the siteYeti support conversation. Describe any dispute and the requested remedy. Representatives will try in good faith to resolve it within 30 days of notice. They may agree to mediation and share the mediator’s fees equally. Either party may then pursue remedies in a court with jurisdiction. This process does not prevent urgent relief or filings needed to preserve a deadline.
+9. Notices and Disputes
+Send written notices by email to the other party’s project contact or through the siteYeti support conversation. Notice is given when received.
 
-10. General terms and signatures
-The parties are independent contractors. This agreement and the approved proposal form the entire agreement for this work. Amendments require written acceptance by both parties. If a provision is unenforceable, the remaining terms continue. Each signer confirms authority to bind the named party and agrees to electronic signatures and records for this transaction. Each party may print or save a copy. Contact siteYeti before signing to request a paper process.`};
+A party raising a dispute must describe the issue and the remedy requested. The parties will try in good faith to resolve it directly. They may agree to mediation and share the mediator’s fees equally. If the dispute remains unresolved, either party may seek relief in a court with jurisdiction. Either party may seek urgent relief or file a claim to preserve a deadline at any time.
+
+10. General Terms and Signatures
+The parties are independent contractors. This agreement and the approved proposal form the entire agreement for this work. Amendments require written acceptance by both parties. Rights that cannot be waived under applicable law take precedence. If a provision is unenforceable, the remaining terms continue.
+
+Each signer confirms authority to bind the named party and agrees to electronic signatures and records for this transaction. Each party may print or save a copy. Contact siteYeti before signing to request a paper process.`};
 
 export function templates(data){
   const list=data.contractTemplates||[];
