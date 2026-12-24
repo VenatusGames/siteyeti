@@ -7,17 +7,23 @@ VGDev LLC, operating as siteYeti, and the client named in the attached proposal 
 2. Project responsibilities
 VGDev LLC will perform the agreed work with reasonable care. The client will supply accurate content, permissions, access and timely feedback, and will review deliverables promptly. Dates are estimates unless expressly guaranteed in writing. Delayed feedback or access may shift delivery. Changes to scope, timing or cost require written agreement before extra work begins.
 
-3. Fees and non-refundable payments
+3. Fees, cancellation and non-refundable payments
 All payments to VGDev LLC are final and non-refundable under any circumstances unless this agreement, the approved proposal or a written amendment accepted by both parties expressly states otherwise, or applicable law requires a refund. This policy covers deposits, advance payments, one-time charges and recurring fees, including payments for unused services or partial billing periods.
 
-The initial invoice is due within 14 days of issue unless the approved proposal says otherwise. Work may be scheduled after payment. Recurring services renew at the approved price and interval until cancelled by written notice before the next renewal. Cancellation stops future renewals. This agreement does not authorize automatic withdrawals. Applicable taxes and third-party costs require disclosure and approval. The client should promptly identify disputed charges and pay undisputed amounts when due.
+The initial invoice is due within 14 days of issue unless the approved proposal says otherwise. Work may be scheduled after payment. Recurring services renew at the price and interval stated in the approved proposal, subject to the cancellation terms below. Applicable taxes and third-party costs require disclosure and approval. The client should promptly identify disputed charges and pay undisputed amounts when due.
+
+To cancel any recurring service or end the entire engagement for convenience, the client must give VGDev LLC at least 30 calendar days’ written notice under Section 9. Cancellation takes effect 30 calendar days after VGDev LLC receives the notice or on a later date specified by the client.
+
+The client owes the full unpaid balance for the billing cycle in progress when VGDev LLC receives the notice. For each additional billing cycle that begins during the 30-day notice period and before cancellation takes effect, VGDev LLC may, at its discretion, require the client to pay the full fee for that cycle at the approved rate, even if the cycle extends beyond the cancellation date. These fees are not prorated. VGDev LLC will credit amounts already paid for each cycle. No renewal fee is due for a cycle beginning on or after the effective cancellation date.
+
+This agreement does not authorize automatic withdrawals. The client may revoke autopay separately. Revoking autopay does not cancel a service or discharge amounts owed. Any cancellation, refund or payment rights required by applicable law take precedence over these terms.
 
 4. Suspension and termination
 If any undisputed amount remains unpaid after its due date, VGDev LLC may, by written notice under Section 9, immediately suspend or terminate any or all services under this agreement, including by taking a hosted website offline or disabling access to hosted tools. VGDev LLC need not suspend service before terminating it. Any notice or opportunity to cure required by applicable law still applies.
 
 Suspension does not cancel a service or pause its billing cycle. During suspension for nonpayment, VGDev LLC may continue to invoice the client for monthly and other recurring fees at the rates and intervals in the approved proposal. The client remains responsible for those fees and may cancel under Section 3. No new recurring fees accrue for a service after its cancellation or termination takes effect.
 
-Either party may end the engagement for convenience on 14 days’ written notice or for any other material breach that remains uncured 10 days after written notice. Those notice periods do not apply to overdue payments. VGDev LLC may also suspend services immediately to address unlawful use or an urgent security risk.
+The client may end the engagement for convenience under Section 3. VGDev LLC may end the engagement for convenience on 14 days’ written notice. For a material breach other than nonpayment, either party may terminate the engagement if the breach remains uncured 10 days after written notice. These notice periods do not apply to suspension or termination for nonpayment. VGDev LLC may also suspend services immediately to address unlawful use or an urgent security risk.
 
 On termination, the client remains liable for all unpaid fees accrued through the effective date, including fees for work performed and recurring fees billed during suspension. The client also owes any approved noncancelable costs. VGDev LLC will credit all payments already made. The non-refundable payment policy in Section 3 applies regardless of which party ends the engagement. VGDev LLC will provide paid deliverables and return client-owned materials. The parties will coordinate a reasonable hosting handoff. VGDev LLC need not keep a suspended or terminated service online during the handoff.
 

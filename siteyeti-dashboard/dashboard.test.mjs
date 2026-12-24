@@ -4,7 +4,7 @@ import {amounts} from "./amounts.js";
 import {clientBalances,isOverdue} from "./client-balances.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentTabs,clientDocumentTabs,documentQueue} from "./portal.js";
-import {loginError} from "./credentials.js";
+import {loginError,validateNewPassword,changeOwnPassword} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
@@ -246,6 +246,17 @@ test("only unsigned drafts or shared proposals can refresh from their own templa
   assert.equal(sent.contract.body,"Original");
 });
 
+test("default cancellation terms distinguish client notice, renewal fees and provider termination",()=>{
+  const {body}=terms(templates({})[0]);
+  assert.match(body,/at least 30 calendar days’ written notice under Section 9/);
+  assert.match(body,/30 calendar days after VGDev LLC receives the notice/);
+  assert.match(body,/full unpaid balance for the billing cycle in progress/);
+  assert.match(body,/each additional billing cycle that begins during the 30-day notice period.*at its discretion.*full fee for that cycle/);
+  assert.match(body,/No renewal fee is due for a cycle beginning on or after the effective cancellation date/);
+  assert.match(body,/VGDev LLC may end the engagement for convenience on 14 days/);
+  assert.doesNotMatch(body,/Either party may end the engagement for convenience|cancelled by written notice before the next renewal/);
+});
+
 test("default terms distinguish overdue suspension from termination and preserve signed copies",()=>{
   const standard=terms(templates({})[0]);
   assert.match(standard.body,/undisputed amount remains unpaid after its due date.*written notice under Section 9, immediately suspend or terminate/s);
@@ -358,7 +369,7 @@ test("client services snapshot product terms and total active charges by currenc
   assert.deepEqual(profileItems([service,free,{...service,status:"paused"},{...service,status:"ended"},
     {...service,currency:"EUR"},{...service,billing:"annual"},{...service,productId:"",units:1000}],"services").totals,[
     {currency:"EUR",billing:"monthly",cents:1949},
-    {currency:"USD",billing:"monthly",cents:3248},
+    {currency:"USD",billing:"monthly",cents:5197},
     {currency:"USD",billing:"annual",cents:1949}
   ]);
 });
@@ -793,6 +804,34 @@ test("status checks distinguish confirmed HTTP codes from hidden and failed resp
   assert.deepEqual(await probe(async()=>{throw new TypeError("connection failed")}),["Unreachable","bad"]);
   assert.deepEqual(await probe(async()=>{throw new DOMException("timeout","TimeoutError")}),["Timed out","bad"]);
   assert.deepEqual(await probe(async(_,options)=>({status:options.method==="HEAD"?405:200})),["Online · 200","ok"]);
+});
+
+test("client settings limit password changes to a matching active username login",()=>{
+  const client={username:"sample",active:true,passwordUid:"uid"};
+  const ctx={data:{clients:[client]},uid:"uid",passwordSession:true,escapeText:String};
+  const page=()=>portalPage(ctx,"Settings");
+  assert.match(page(),/data-action="change-password"/);
+  client.passwordUid="different";
+  assert.doesNotMatch(page(),/data-action="change-password"/);
+  client.passwordUid="uid";
+  ctx.passwordSession=false;
+  assert.doesNotMatch(page(),/data-action="change-password"/);
+  assert.match(page(),/sign back in with your siteYeti username/);
+  client.username="";
+  assert.match(page(),/Google Account/);
+});
+
+test("password changes reject invalid input or a different session before accessing Firebase",async()=>{
+  const password="a".repeat(16),currentPassword="b".repeat(16);
+  const fields={password,confirmPassword:password,currentPassword};
+  assert.doesNotThrow(()=>validateNewPassword(fields));
+  for(const bad of ["","short"," "+password,password+" ",currentPassword,"a".repeat(129)])
+    assert.throws(()=>validateNewPassword({...fields,password:bad,confirmPassword:bad}));
+  assert.throws(()=>validateNewPassword({...fields,confirmPassword:"wrong"}));
+  const client={username:"sample",active:true,passwordUid:"uid"};
+  const account={uid:"uid",email:"sample@example.invalid",getIdTokenResult:async()=>({signInProvider:"google.com"})};
+  await assert.rejects(changeOwnPassword({auth:{currentUser:{}},client,account},fields),/Sign in again/);
+  await assert.rejects(changeOwnPassword({auth:{currentUser:account},client,account},fields),/Could not change/);
 });
 
 test("client notification settings show the saved state and never offer a recipient override",()=>{

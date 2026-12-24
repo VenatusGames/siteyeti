@@ -4,8 +4,11 @@ import {form} from "./clients.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {currencies,matching} from "./products.js";
 import {freePriceMarkup,paidPriceMarkup} from "./price-markup.js";
+import {canCancel,changeServiceStatus,serviceSchedule} from "./service-status.js";
+import {cadence,charge} from "./functions/billing-core.js";
 
-const statuses={active:"Active",paused:"Paused",ended:"Ended"};
+// Existing work statuses are independent of the schedule's own pause switch.
+const statuses={active:"Active",paused:"Suspended",ended:"Terminated"};
 // Classify the saved terms, not today's catalog entry. Keeping the original
 // document ID and kind preserves existing task links across frequency edits.
 const tabFor=item=>item.billing==="once"?"purchases":"services";
@@ -24,8 +27,9 @@ const amount=s=>s.paidCents??Math.round(s.rate*s.units/1000);
 export function profileItems(items,tab){
   const rows=items.filter(item=>tabFor(item)===tab);
   if(tab==="purchases")rows.sort((a,b)=>b.started.localeCompare(a.started));
-  const active=rows.filter(s=>s.status==="active");
-  const past=rows.filter(s=>s.status!=="active");
+  const current=s=>s.status==="active"||(tab==="services"&&s.status==="paused");
+  const active=rows.filter(current);
+  const past=rows.filter(s=>!current(s));
   return {active,past,totals:itemTotals(active)};
 }
 function itemTotals(items){
@@ -144,12 +148,12 @@ function editWork(ctx,old,kind,items){
       const record={kind:priced?"service":"responsibility",name:v.name.trim(),details:v.details.trim()};
       if(!record.name)throw Error("Enter a name.");
       if(item.invoiceId){
-        record.status=v.status;
+        if(isPurchase(item))record.status=v.status;
       }else if(priced){
         const rate=Math.round(Number(v.rate)*100);
         if(!v.free&&rate<=0)throw Error("Enter a positive unit price or mark the item free.");
         Object.assign(record,{productId:old?.productId||"",currency:v.currency,rate,units:Math.round(Number(v.qty)*1000),
-          free:!!v.free,billing:v.billing,status:v.status,started:v.started});
+          free:!!v.free,billing:v.billing,status:v.billing==="once"?v.status:old&&!isPurchase(old)?old.status:"active",started:v.started});
         if(v.billing!=="once"&&old?.fulfilled!==undefined)record.fulfilled=deleteField();
       }else Object.assign(record,{serviceId:v.serviceId,owner:v.owner.trim(),due:v.due,done:old?.done||false});
       await save(ctx,old,record);
@@ -162,6 +166,8 @@ function editWork(ctx,old,kind,items){
     const frequency=box.querySelector("[name=billing]"),status=box.querySelector("[name=status]");
     const updateFields=()=>{
       const once=(frequency?.value??item.billing)==="once";
+      status.closest("label").hidden=!once;
+      status.disabled=!once;
       const selected=status.value||item.status;
       const choices=once?{active:"Recorded",[item.status==="paused"?"paused":"ended"]:"Archived"}:statuses;
       status.innerHTML=Object.entries(choices).map(([k,v])=>option(k,v,selected,h)).join("");
@@ -184,7 +190,8 @@ function editWork(ctx,old,kind,items){
   remove.textContent="Delete";
   box.querySelector("footer").prepend(remove);
   remove.onclick=async()=>{
-    if(!await confirmRemoval(noun,old.name,"This removes it from "+client.name+" for all admins."+(priced?" Linked responsibilities, products and invoices will remain.":"")))return;
+    if(!await confirmRemoval(noun,old.name,"This removes it from "+client.name+" for all admins."+(priced?" Linked responsibilities, products and invoices will remain.":"")+
+      (noun==="service"?" Deleting a record does not stop billing. Use Terminate to stop future bills.":"")))return;
     const submit=box.querySelector(".primary");
     submit.disabled=remove.disabled=true;
     try{await save(ctx,old,null);box.close();toast("Removed from client profile");}
@@ -193,11 +200,55 @@ function editWork(ctx,old,kind,items){
   };
 }
 
+function statusDialog(ctx,item,status,plan,available){
+  const {client,price,escapeText:h,toast}=ctx;
+  const ending=status==="ended";
+  const action=ending?"Terminate":status==="paused"?"Suspend":"Resume";
+  const label=p=>p.name+" · "+p.currency+" "+price(charge(p),p.currency)+" · "+cadence(p)+" · "+dateLabel(p.next)+(p.state==="paused"?" (billing paused)":"");
+  const choices=ending&&!item.invoiceId?available:[];
+  const message=ending?
+    (canCancel(plan)?"Future invoices for this schedule will stop.":"There is no linked schedule to cancel.")+
+    " Existing balances remain due. Payments in progress are unaffected. Issued invoices that include this service may require manual payment.":
+    (plan?.state==="active"?"Billing will continue on the existing schedule, including any authorized autopay.":
+    plan?"This billing schedule is already inactive. Changing service status will not restart billing.":"No schedule is linked. Separate billing schedules will continue unchanged.");
+  const box=form(action+" Service",
+    '<p>'+h(client.name)+' · <strong>'+h(item.name)+'</strong></p>'+
+    (canCancel(plan)?'<p>Billing schedule · '+h(label(plan))+'</p>':"")+
+    '<p>'+message+'</p>'+
+    (choices.length?'<label>Separate billing schedule to cancel<select name="manual" required><option value="">Choose a schedule or confirm none</option>'+
+      '<option value="-">None · Only mark this service terminated</option>'+
+      choices.map(p=>option(p.id,label(p)+" · "+p.id,"",h)).join("")+'</select></label>':"")+
+    '<small>This records the service status. It does not disable hosting, change portal access or send notice to the client.</small>',
+    async values=>{
+      const manual=choices.find(p=>p.id===values.manual);
+      if(choices.length&&!manual&&values.manual!=="-")throw Error("Review which schedule to cancel.");
+      await changeServiceStatus(ctx,item,status,plan,manual);
+      toast(ending&&(canCancel(plan)||manual)?"Service terminated and future billing canceled":status==="active"?"Service resumed":"Service "+statuses[status].toLowerCase());
+    });
+  box.querySelector(".primary").textContent=action+" service";
+  if(ending)box.querySelector(".primary").classList.add("terminate-service");
+}
+
 export function mountClientWork(context,client,panel){
   const work=collection(context.db,"clients",client.id,"work");
   const ctx={...context,work,client,showTab};
   const {escapeText:h,price,today,toast}=ctx;
   let items=[],tasks=[],tab="services";
+  let links=new Map(),loaded=false;
+  function readLinks(){
+    const result=new Map();
+    for(const s of items){
+      if(isPurchase(s))continue;
+      try{result.set(s.id,serviceSchedule(ctx.data,client.id,s));}
+      catch{result.set(s.id,undefined);}
+    }
+    return result;
+  }
+  function refresh(){
+    if(!loaded)return;
+    const latest=readLinks();
+    if([...latest].some(([id,p])=>p!==links.get(id)))draw();
+  }
   function showTab(next){
     tab=next;
     draw();
@@ -206,8 +257,11 @@ export function mountClientWork(context,client,panel){
   const heading=(name,controls)=>'<div class="split"><h2>'+name+'</h2><div class="tools">'+controls+'</div></div>';
   panel.innerHTML='<p>Loading services, purchases and responsibilities…</p>';
   function draw(){
+    links=readLinks();
     const purchases=tab==="purchases";
     const {active,past,totals}=profileItems(items,tab);
+    const stillBilled=s=>!purchases&&s.status==="ended"&&canCancel(links.get(s.id));
+    const visible=[...active,...past.filter(stillBilled)];
     const open=tasks.filter(t=>!t.done);
     const names=new Map(items.map(s=>[s.id,s.name+(isPurchase(s)?" (purchase)":"")]));
     const summary=totals.map(g=>'<span><small>'+(purchases?"Purchase total":frequencyLabel(g.billing))+'</small> <b>'+g.currency+" "+price(g.cents,g.currency)+'</b></span>').join("");
@@ -215,11 +269,26 @@ export function mountClientWork(context,client,panel){
     const badge=s=>purchases&&s.status==="active"?
       `<select class="tag fulfillment ${s.fulfilled?"paid":"open"}" aria-label="Fulfillment for ${h(s.name)}">
         <option value="ongoing">Ongoing</option><option value="fulfilled" ${s.fulfilled?"selected":""}>Fulfilled</option>
-      </select>`:'<span class="tag '+(s.status==="active"?"paid":"")+'">'+itemStatus(s)+'</span>';
+      </select>`:'<span class="tag '+(s.status==="active"?"paid":s.status==="paused"?"service-suspended":"bad")+'">'+itemStatus(s)+'</span>';
+    const billingInfo=s=>{
+      const plan=links.get(s.id);
+      if(plan===undefined)return '<small class="danger">Check the invoice and schedule in Billing before changing status.</small>';
+      if(!plan)return '<small>No linked billing schedule</small>';
+      if(plan.state==="paused")return '<small>Billing paused separately</small>';
+      if(plan.state!=="active")return '<small>Future billing stopped</small>';
+      return '<small class="'+(stillBilled(s)?"danger":"")+'">'+(stillBilled(s)?"Billing still active":s.status==="paused"?"Billing continues":"Next bill")+
+        ' · '+dateLabel(plan.next)+' · '+h(plan.currency+" "+price(charge(plan),plan.currency))+'</small>';
+    };
+    const controls=s=>{
+      if(purchases||links.get(s.id)===undefined)return edit;
+      const state=s.status==="ended"?"":s.status==="paused"?button("resume","Resume"):button("suspend","Suspend");
+      const terminate=(state||stillBilled(s))?button("terminate",state?"Terminate":"Stop billing","link danger"):"";
+      return '<div class="tools service-actions">'+edit+state+terminate+'</div>';
+    };
     const itemRow=s=>`<div class="row work-row" data-record="${h(s.id)}">
       <div class="work-copy"><strong>${h(s.name)}</strong> ${badge(s)}
       <small>${frequencyLabel(s.billing)} · Qty ${s.units/1000} · ${s.invoiceId?"Paid":purchases?"Purchased":"Since"} ${dateLabel(s.started)}${s.invoiceId?" · Invoice "+h(s.invoiceNumber):""}</small>
-      ${s.details?"<p>"+h(s.details)+"</p>":""}</div><strong class="work-price">${servicePrice(ctx,s)}</strong>${edit}</div>`;
+      ${purchases?"":billingInfo(s)}${s.details?"<p>"+h(s.details)+"</p>":""}</div><strong class="work-price">${servicePrice(ctx,s)}</strong>${controls(s)}</div>`;
     const taskRow=t=>{
       const meta=[t.serviceId?names.get(t.serviceId)||"Removed item":"",t.owner].filter(Boolean);
       return `<div class="row work-row" data-record="${h(t.id)}">
@@ -234,9 +303,9 @@ export function mountClientWork(context,client,panel){
       '<button data-work="purchases" aria-pressed="'+purchases+'">Purchases</button></div>';
     const add=purchases?button("purchase","+ Add purchase","primary"):button("service","+ Add service","primary");
     panel.innerHTML='<div class="split">'+tabs+'<div class="tools">'+button("import","Import products")+add+'</div></div>'+
-      (summary?'<div class="work-totals" aria-label="'+(purchases?"Purchase totals":"Active service totals")+'">'+summary+'</div>':"")+
-      (active.map(itemRow).join("")||(purchases?"<p>No purchases yet. Import a one-time product or add a purchase.</p>":"<p>No active services. Import a recurring product or add a service.</p>"))+
-      archive(tab,purchases?"Archived Purchases":"Paused and Ended",past,itemRow)+
+      (summary?'<div class="work-totals" aria-label="'+(purchases?"Purchase totals":"Active and suspended service totals")+'">'+summary+'</div>':"")+
+      (visible.map(itemRow).join("")||(purchases?"<p>No purchases yet. Import a one-time product or add a purchase.</p>":"<p>No current services. Import a recurring product or add a service.</p>"))+
+      archive(tab,purchases?"Archived Purchases":"Terminated Services",past.filter(s=>!stillBilled(s)),itemRow)+
       '<div class="work-tasks">'+heading("Responsibilities",button("responsibility","+ Add responsibility"))+
       (open.map(taskRow).join("")||"<p>No open responsibilities.</p>")+
       archive("done","Completed",tasks.filter(t=>t.done),taskRow)+'</div>';
@@ -265,14 +334,23 @@ export function mountClientWork(context,client,panel){
     const old=[...items,...tasks].find(x=>x.id===id);
     if(!old)return;
     if(action==="edit")return editWork(ctx,old,old.kind,items);
+    if(["suspend","resume","terminate"].includes(action)){
+      const plan=links.get(id);
+      if(plan===undefined)return;
+      const assigned=new Set([...links.values()].map(p=>p?.id));
+      const available=ctx.data.billPlans.filter(p=>p.clientId===client.id&&!p.source&&p.cycle!=="once"&&canCancel(p)&&!assigned.has(p.id));
+      return statusDialog(ctx,old,{suspend:"paused",resume:"active",terminate:"ended"}[action],plan,available);
+    }
     control.disabled=true;
     try{await save(ctx,old,{done:control.checked});}
     catch(err){toast(err.message);draw();}
   };
-  return onSnapshot(work,snap=>{
+  const stop=onSnapshot(work,snap=>{
+    loaded=true;
     const records=snap.docs.map(d=>({...d.data(),id:d.id}));
     items=records.filter(r=>r.kind==="service").sort((a,b)=>a.name.localeCompare(b.name));
     tasks=records.filter(r=>r.kind==="responsibility").sort((a,b)=>Number(!a.due)-Number(!b.due)||a.due.localeCompare(b.due)||a.name.localeCompare(b.name));
     draw();
   },()=>{panel.textContent="Couldn’t load services, purchases and responsibilities. Reopen the profile to retry.";});
+  return {stop,refresh};
 }

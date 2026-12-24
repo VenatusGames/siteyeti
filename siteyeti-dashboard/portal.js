@@ -104,7 +104,17 @@ export function portalPage(ctx,section,selectedSite){
     const state=ctx.notifications;
     const status=!state?"Loading…":state.error?"Settings unavailable. Reload to try again.":state.pending?"Saving…":state.enabled?"On":"Off";
     const address=client.email?"Email on file · <strong>"+h(client.email)+"</strong>.":"No email address is linked. Contact siteYeti to add one.";
+    const login=ctx.passwordSession&&client.active&&client.username&&client.passwordUid===ctx.uid;
+    const note=login?"Use your current password to choose a new one. If you forgot it, contact siteYeti for a reset.":
+      client.username?"To change your portal password, sign out and sign back in with your siteYeti username instead of Google.":
+      "You sign in with Google. Manage your password in your Google Account.";
     return `<section class="panel notification-settings">
+      <div class="split"><h2>Login &amp; Security</h2>
+        ${login?'<button class="primary" data-action="change-password">Change password</button>':""}
+      </div>
+      ${client.username?'<p>Username · <strong>@'+h(client.username)+'</strong></p>':""}
+      <p>${note}</p>
+    </section><section class="panel notification-settings">
       <div class="notification-row">
         <h2 id="email-title">Email Notifications</h2>
         <button type="button" role="switch" aria-labelledby="email-title" aria-describedby="email-info"

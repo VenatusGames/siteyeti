@@ -1,7 +1,7 @@
 import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setDoc,serverTimestamp} from "firebase/firestore";
 import {amounts} from "./amounts.js";
 import {clientBalances} from "./client-balances.js";
-import {changeCredentials} from "./credentials.js";
+import {changeCredentials,changeOwnPassword} from "./credentials.js";
 import {proposalList} from "./proposals.js";
 import {signedCards,signedFor} from "./signed-contracts.js";
 import {confirmRemoval} from "./confirm-removal.js";
@@ -125,7 +125,7 @@ export function profile(ctx,c,view="Overview"){
   }else if(current==="Access"){
     body='<section class="panel profile-pane">'+head("Portal Access",btn("Edit profile","client-edit",c.id))+
       '<div class="tools">'+(!c.email?btn("Add login email","client-add-email",c.id):"")+
-      btn(c.username?"Manage username":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
+      btn(c.username?"Manage login & reset password":"Set username & password","client-credentials",c.id,c.username?"":"primary")+
       (c.active?btn("Copy portal link","client-link",c.id):"")+
       (c.email||c.username?btn(c.active?"Disable access":"Enable access","client-toggle",c.id,"link"):"")+'</div>'+
       '<div class="row">'+btn("Delete client","client-delete",c.id,"link danger")+'</div></section>';
@@ -210,10 +210,36 @@ function clientForm(ctx,c,focus="name"){
   };
   box.querySelector(focus==="photo"?".picture-choose":'[name="'+focus+'"]').focus({preventScroll:true});
 }
+export function passwordDialog(ctx){
+  const box=form("Change Password",
+    '<label>Username<input name="username" readonly autocomplete="username" value="'+ctx.escapeText(ctx.client.username)+'"></label>'+
+    '<label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required></label>'+
+    '<label>New password<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="128" aria-describedby="password-help"></label>'+
+    '<small id="password-help">Use 12 to 128 characters with no leading or trailing spaces.</small>'+
+    '<label>Confirm new password<input type="password" name="confirmPassword" autocomplete="new-password" required minlength="12" maxlength="128"></label>',
+    async fields=>{
+      const cancel=box.querySelector(".cancel");
+      cancel.disabled=true;
+      submit.textContent="Updating…";
+      try{
+        await changeOwnPassword(ctx,fields);
+        if(box.open)ctx.toast("Password changed. Use your new password next time you sign in.");
+      }finally{
+        cancel.disabled=false;
+        submit.textContent="Change password";
+      }
+    });
+  const submit=box.querySelector(".primary");
+  submit.textContent="Change password";
+  box.oncancel=e=>{if(submit.disabled)e.preventDefault();};
+  box.addEventListener("close",()=>box.querySelector("form").reset());
+  box.querySelector("[name=currentPassword]").focus();
+}
+
 function credentialForm(ctx,c){
   const h=ctx.escapeText;
   const box=form(c.username?"Manage Client Login":"Set Client Login",
-    '<p>Set a login for '+h(c.name)+'. Share the credentials privately. Passwords cannot be viewed after saving.</p>'+
+    '<p>Set a login for '+h(c.name)+'. Share it privately. Clients can change their password in Settings. You can reset it here, but saved passwords are never visible.</p>'+
     '<label>Username<input name="username" required minlength="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+h(c.username)+'"></label>'+
     '<label>New password<input name="password" type="password" required minlength="12" maxlength="128" placeholder="At least 12 characters" autocomplete="new-password"></label>'+
     '<label>Confirm password<input name="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>'+

@@ -1,5 +1,6 @@
 import {initializeApp,deleteApp} from "firebase/app";
-import {initializeAuth,inMemoryPersistence,connectAuthEmulator,createUserWithEmailAndPassword,signInWithEmailAndPassword,deleteUser} from "firebase/auth";
+import {initializeAuth,inMemoryPersistence,connectAuthEmulator,createUserWithEmailAndPassword,signInWithEmailAndPassword,deleteUser,
+  EmailAuthProvider,reauthenticateWithCredential,updatePassword} from "firebase/auth";
 import {doc,getDocFromServer,runTransaction,serverTimestamp} from "firebase/firestore";
 
 const handlePattern=/^[a-z0-9][a-z0-9._-]{2,39}$/;
@@ -32,6 +33,39 @@ export async function loginWithUsername(db,auth,username,password){
   return signInWithEmailAndPassword(auth,alias(key),password);
 }
 
+export function validateNewPassword({password,confirmPassword,currentPassword}){
+  if(!password||password.length<12||password.length>128||!password.trim())throw Error("Use a password of 12 to 128 characters.");
+  if(password.trim()!==password)throw Error("Remove the space at the beginning or end of the new password.");
+  if(password!==confirmPassword)throw Error("The passwords do not match.");
+  if(password===currentPassword)throw Error("Choose a new password different from your current password.");
+}
+
+// Keep the client's UID (including account and billing links). The password
+// goes only to Firebase Auth. Never copy it to a profile or an audit record.
+export async function changeOwnPassword({db,auth,account,client},fields){
+  validateNewPassword(fields);
+  const linked=c=>account&&auth?.currentUser===account&&account.email&&c?.active&&c.username&&
+    c.passwordUid===account.uid&&c.username===client.username;
+  if(!linked(client)||!fields.currentPassword)throw Error("Sign in again with your client username and password.");
+  try{
+    if((await account.getIdTokenResult()).signInProvider!=="password")throw {code:"auth/user-mismatch"};
+    const proof=EmailAuthProvider.credential(account.email,fields.currentPassword);
+    await reauthenticateWithCredential(account,proof);
+    const latest=await getDocFromServer(doc(db,"clients",client.id));
+    if(!linked(latest.data()))throw {code:"auth/user-mismatch"};
+    await updatePassword(account,fields.password);
+  }catch(error){
+    if(["auth/invalid-credential","auth/wrong-password","auth/invalid-login-credentials"].includes(error.code))
+      throw Error("Your current password is incorrect. Try again or ask siteYeti to reset your login.");
+    if(["auth/weak-password","auth/password-does-not-meet-requirements"].includes(error.code))
+      throw Error("Choose a stronger password with a mix of letters, numbers and symbols.");
+    if(error.code==="auth/too-many-requests")throw Error("Too many attempts. Wait before trying again.");
+    if(["auth/network-request-failed","unavailable","deadline-exceeded"].includes(error.code))
+      throw Error("Could not confirm the change. Check your connection and try signing in again.");
+    throw Error("Could not change your password. Sign in again with your username or contact siteYeti.");
+  }
+}
+
 // A fresh Firebase identity on every reset invalidates the previous UID at the
 // profile boundary. No password is persisted in Firestore or in the admin session.
 export async function changeCredentials(ctx,client,fields){
@@ -40,9 +74,7 @@ export async function changeCredentials(ctx,client,fields){
   if(fields){
     if(!handlePattern.test(username))throw Error("Use 3–40 letters, digits, dots, underscores or hyphens. Start with a letter or digit.");
     if(ctx.data.clients.some(c=>c.id!==client.id&&c.username===username))throw Error("That username is already assigned.");
-    if(fields.password.length<12||!fields.password.trim())throw Error("Use a password of at least 12 characters.");
-    if(fields.password.trim()!==fields.password)throw Error("Remove the space at the beginning or end of the new password.");
-    if(fields.password!==fields.confirmPassword)throw Error("The passwords do not match.");
+    validateNewPassword(fields);
   }
   const active=fields?!!fields.active:!!client.email&&client.active;
   const key=crypto.randomUUID();

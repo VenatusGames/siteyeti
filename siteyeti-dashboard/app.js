@@ -25,7 +25,7 @@ import {createListSearch} from "./list-search.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
-import {clientAction,directory,profile,ownProfile,watchPortal} from "./clients.js";
+import {clientAction,directory,profile,ownProfile,watchPortal,passwordDialog} from "./clients.js";
 import {clientAvatar} from "./client-picture.js";
 import {editAdminAccount} from "./admin-account.js";
 import {productPage,productAction,pickProducts,productForm} from "./products.js";
@@ -85,7 +85,7 @@ function selectSection(target){
   section=isTab?"Documents":target;
   documentTab=isTab?target:target==="Documents"?documentQueue(data,portal).firstTab:"Proposals";
 }
-let proposalId=null,clientId=null,notifications=null;
+let proposalId=null,clientId=null,notifications=null,passwordSession=false;
 let clientTab="Overview",clientDraft="";
 function showClient(id,tab="Overview"){
   if(clientId!==id)clientDraft="";
@@ -214,6 +214,7 @@ function setupDrawer(){
   };
 }
 function reset(){
+  passwordSession=false;
   clientTab="Overview";clientDraft="";
   archiveOpen=false;
   payments=undefined;
@@ -377,6 +378,7 @@ async function authorize(account){
   if(!review)unread=trackUnread(db,account.uid,!!(portal||invite),showPreview,toast);
   if(portal){
     if(!permit.data()?.active||(password?permit.data().passwordUid!==account.uid:permit.data().email!==account.email))return blocked();
+    passwordSession=password;
     document.body.classList.add("portal");
     document.title="siteYeti · Client Portal";
     $("#who").textContent=password?"@"+permit.data().username:user.email;
@@ -635,7 +637,7 @@ function render(){
   }
   if(portal){
     if(section==="Overview")$("#title").textContent="Client Portal";
-    html=portalPage({...context(),sites,notifications},list,selectedSite);
+    html=portalPage({...context(),sites,notifications,passwordSession},list,selectedSite);
   }else if(section==="Revenue"||section==="Overview"){
     $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):
       section==="Revenue"&&!expenseError?btn("+ Add expense","expense-new","","primary"):"");
@@ -708,11 +710,14 @@ function render(){
   renderContent(html);
   const panel=activeClient&&$(".client-notes,.client-work");
   if(panel){
-    if(clientPanels)panel.replaceWith(clientPanels.panel);
+    if(clientPanels){
+      panel.replaceWith(clientPanels.panel);
+      clientPanels.refresh?.();
+    }
     else{
-      const stop=clientTab==="Notes"?mountClientNotes({...context(),editor:()=>replyName||user.email},activeClient,panel):
+      const watcher=clientTab==="Notes"?{stop:mountClientNotes({...context(),editor:()=>replyName||user.email},activeClient,panel)}:
         mountClientWork({...context(),money},activeClient,panel);
-      clientPanels={id:activeClient.id,name:activeClient.name,tab:clientTab,panel,stop};
+      clientPanels={id:activeClient.id,name:activeClient.name,tab:clientTab,panel,...watcher};
     }
   }
   if(searchable)listSearch.bind(list,data,!!portal);
@@ -1063,6 +1068,10 @@ document.addEventListener("click",async e=>{
       return;
     }
     if(portal){
+      if(action==="change-password"&&section==="Settings"&&passwordSession){
+        const client=data.clients.find(c=>c.id===portal&&c.active&&c.passwordUid===user.uid);
+        if(client?.username)return passwordDialog({db,auth,account:user,client,escapeText,toast});
+      }
       if(action==="toggle-notifications" && notifications && !notifications.error && !notifications.pending){
         const emailEnabled=!notifications.enabled;
         try{

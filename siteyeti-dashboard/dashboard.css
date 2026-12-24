@@ -240,6 +240,10 @@ dialog.contract-dialog{width:min(680px,95%);max-height:90dvh;overflow:auto;overf
 .work-totals b{color:#095994;font:560 20px/1.2 Fredoka,sans-serif}
 .work-copy{flex:1 1 200px;min-width:0}
 .work-copy .tag{margin-left:4px}
+.service-suspended{background:#fff0c7;color:#854909}
+.service-actions button{padding:6px 9px}
+button.primary.terminate-service{background:#ab3239}
+button.primary.terminate-service:hover{background:#8c242c}
 .work-copy .fulfillment{cursor:pointer;padding:4px 6px;max-width:100%;border-color:currentColor}
 .paid-price{color:#13735f}
 .work-copy small{margin-top:3px}
@@ -263,6 +267,7 @@ dialog.contract-dialog{width:min(680px,95%);max-height:90dvh;overflow:auto;overf
  .work-copy{grid-column:1/-1}
  .work-tasks .work-copy{grid-column:2/-1}
  .work-price{text-align:left}
+ .work-row .service-actions{grid-column:1/-1;gap:6px}
  .work-row .link{grid-column:-2}
  .work-tasks .work-row>.tag{grid-column:2;justify-self:start}
  .work-totals span{flex:1 1 130px;min-width:0;padding:10px}
