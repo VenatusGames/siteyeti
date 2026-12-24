@@ -60,7 +60,7 @@ export const paymentLabel=r=>paymentState(r)==="paid"&&r.stripeRefunded?"Partial
   ({processing:"Processing",action:"Authentication needed",failed:"Failed",refunded:"Refunded",disputed:"Disputed",
     returned:"Bank return",lost:"Dispute lost",void:"Waived"}[paymentState(r)]);
 
-export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),payments},list,clientView){
+export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),payments,compact},list,clientView){
   const visible=clientView?list.filter(r=>r.state==="open"||r.state==="paid"):list;
   const cards=visible.map(record=>{
     const {invoice:i,state,id,paidAt}=record;
@@ -72,6 +72,13 @@ export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),p
     const dateText=date?(paid?"Paid ":late?"Overdue · ":"Due ")+shortDate(date):"";
     const billing=amounts(i);
     const money=n=>price(n,i.currency);
+    if(compact){
+      const detail=[i.number,dateText,state==="open"?label:""].filter(Boolean).join(" · ");
+      return '<button class="recent-row" data-action="edit" data-id="'+h(id)+'" title="'+h(detail)+'">'+
+        '<span><strong>'+h(i.client||"No client")+'</strong><small>'+h(detail)+'</small></span>'+
+        '<span><strong>'+priceMarkup(money,billing.total,billing.originalTotal)+'</strong>'+
+        '<span class="tag '+(late?"overdue":status==="Paid"?"paid":draft?"":"unpaid")+'">'+(late&&status==="Unpaid"?"Overdue":status)+'</span></span></button>';
+    }
     const renewals=billing.cycles.map(c=>money(c.renewal)+"/"+c.unit+" thereafter").join(" · ");
     const renewalPrices=billing.cycles.map(c=>priceMarkup(money,c.renewal,c.originalRenewal,"/"+c.unit)+" thereafter").join(" · ");
     const action=clientView&&checkoutAction(payments,record);
@@ -95,5 +102,6 @@ export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),p
       <div class="invoice-actions">${open}${manage}</div>
     </article>`;
   });
+  if(compact)return cards.join("");
   return cards.length?'<div class="offer-grid invoice-grid">'+cards.join("")+'</div>':"";
 }

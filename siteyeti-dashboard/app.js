@@ -477,9 +477,9 @@ async function authorize(account){
 }
 start().catch(blocked);
 
-function invoiceList(list){
+function invoiceList(list,compact=false){
   if(!list.length)return empty("No Invoices Yet","Create an invoice to start tracking payments.");
-  return invoiceCards({escapeText,price,btn,today,payments},list,!!portal);
+  return invoiceCards({escapeText,price,btn,today,payments,compact},list,!!portal);
 }
 function finance(){
   const overview=section==="Overview";
@@ -668,8 +668,10 @@ function render(){
     if(section==="Overview")$("#title").textContent="Client Portal";
     html=portalPage({...context(),sites,notifications,passwordSession},list,selectedSite);
   }else if(section==="Revenue"||section==="Overview"){
-    $("#actions").innerHTML=currency+(section==="Overview"?btn("+ New proposal","proposal-new","","primary"):
-      section==="Revenue"&&!expenseError?btn("+ Add expense","expense-new","","primary"):"");
+    $("#actions").innerHTML=showOverview?
+      '<time class="overview-clock"><strong></strong><span></span></time>'+currency+
+      btn("+ New Client","client-new")+btn("+ New Proposal","proposal-new","","primary"):
+      currency+(expenseError?"":btn("+ Add expense","expense-new","","primary"));
     $("#money").onchange=e=>{money=e.target.value;render()};
     if(section==="Revenue"){
       const tabs='<div class="finance-tabs" role="group" aria-label="Financial reports">'+["Revenue","Expenses"].map(name=>

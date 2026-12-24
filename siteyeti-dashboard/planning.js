@@ -64,7 +64,7 @@ export function mountPlanningWidget(ctx,panel){
   const {db,escapeText:h,btn}=ctx;
   const notes=collection(db,"planning");
   panel.innerHTML='<div class="split"><h2>Planning Notes</h2><div class="tools">'+
-    btn("View all","nav","Planning","link")+'<button class="primary" id="note-new" disabled>+ New note</button></div></div>'+
+    btn("View all","nav","Planning","link")+'<button id="note-new" disabled>+ New note</button></div></div>'+
     '<div class="planning-preview">Loading notes…</div>';
   const create=panel.querySelector("#note-new"),grid=panel.querySelector(".planning-preview");
   const editor={...ctx,notes};
@@ -74,9 +74,9 @@ export function mountPlanningWidget(ctx,panel){
     if(failed||!pinned||!recent)return;
     create.disabled=false;
     const preview=planningPreview(pinned,recent);
-    grid.innerHTML=preview.map(note=>'<button class="planning-entry" data-note="'+h(note.id)+'">'+
+    grid.innerHTML=preview.map(note=>'<button class="planning-entry" data-note="'+h(note.id)+'" title="'+h(note.title+" · "+note.editor)+'">'+
       '<span class="split"><strong>'+h(note.title)+'</strong>'+(note.pinned?'<span class="tag">Pinned</span>':"")+'</span>'+
-      '<span class="note-body">'+h(note.body.slice(0,250))+'</span><small>'+h(note.editor)+'</small></button>').join("")||
+      '<span class="note-body">'+h(note.body.slice(0,160))+'</span></button>').join("")||
       '<p>Share plans and follow-ups with the admin team. Pinned notes appear first.</p>';
     grid.onclick=e=>{
       const card=e.target.closest("[data-note]");

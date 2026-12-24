@@ -149,9 +149,10 @@ export function proposalList({btn,escapeText:h,price},list,cards=false){
         '<div class="offer-bottom"><small>'+label+'</small><strong>'+displayTotal+'</strong></div>'+
         '<div class="invoice-actions">'+btn("Open","proposal-open",p.id,"primary")+(editable?btn("Edit","proposal-edit",p.id):"")+btn("Reuse","proposal-reuse",p.id)+btn("Delete","proposal-delete",p.id,"danger")+'</div></article>';
     }
-    return '<div class="row"><div><strong>'+h(offer.number)+' · '+h(offer.client||"No client")+'</strong><small>'+h(p.email)+'</small></div>'+
-      '<div class="tools"><strong>'+displayTotal+'</strong>'+proposalBadges(p)+
-      btn("Open","proposal-open",p.id)+'</div></div>';
+    const detail=[offer.number,p.email].filter(Boolean).join(" · ");
+    return '<button class="recent-row" data-action="proposal-open" data-id="'+h(p.id)+'" title="'+h(detail)+'">'+
+      '<span><strong>'+h(offer.client||"No client")+'</strong><small>'+h(detail)+'</small></span>'+
+      '<span><strong>'+displayTotal+'</strong>'+proposalBadges(p)+'</span></button>';
   }).join("");
   return cards?'<section class="offer-grid">'+entries+'</section>':entries;
 }
@@ -258,21 +259,28 @@ export function proposalPage(ctx,p){
       '<footer>'+(choosing?'<button id="decline" class="danger">Decline proposal</button>':"")+'<button class="primary" id="accept" disabled>Sign and approve</button></footer>':
       signatureRecord(p,h))+'</section>'+contractSection(ctx,p,offer);
 }
-export function signatureFields(label,consent,drawFirst=false){
+export function signatureFields(label,consent,drawFirst=false,previous=""){
   return '<fieldset class="proposal-sign"><legend>'+label+'</legend>'+
+      (previous?'<label class="sign-consent reuse-mark"><input type="checkbox">Use my proposal signature</label>'+
+        '<img class="previous-mark" alt="Your drawn proposal signature" src="'+previous+'" hidden>':"")+
+      '<div class="signature-entry">'+
       '<div class="signature-tools"><div class="finance-tabs" role="group" aria-label="Signature method">'+
       '<button type="button" id="proposal-draw" aria-pressed="'+drawFirst+'">Draw</button><button type="button" id="proposal-type" aria-pressed="'+!drawFirst+'">Type</button></div>'+
       '<button type="button" class="link" id="proposal-clear">Clear</button></div>'+
       '<canvas id="proposal-ink" width="1200" height="360" aria-label="Draw your signature"'+(drawFirst?"":" hidden")+'></canvas>'+
       '<input id="proposal-name" autocomplete="name" maxlength="120" aria-label="Type your full name to sign" placeholder="Type your full name to sign"'+(drawFirst?" hidden":"")+'>'+
-      '<label class="sign-consent"><input type="checkbox" id="proposal-consent" required>'+consent+'</label></fieldset>';
+      '</div><label class="sign-consent"><input type="checkbox" id="proposal-consent" required>'+consent+'</label></fieldset>';
 }
-function contractForm(studio){
+function contractForm(studio,previous=""){
   const label=studio?"VGDev LLC signature":"Client contract signature";
   const consent="I am authorized to sign for "+(studio?"VGDev LLC":"the client named above")+". I agree to this contract and the approved proposal, and consent to sign electronically.";
-  return '<form class="contract-sign">'+signatureFields(label,consent,!studio)+
+  return '<form class="contract-sign">'+signatureFields(label,consent,!studio,previous)+
     '<p class="danger" role="alert"></p><footer>'+(studio?'<button type="button" class="cancel">Cancel</button>':"")+
     '<button class="primary" type="submit" disabled>'+(studio?"Countersign and issue invoice":"Sign contract")+'</button></footer></form>';
+}
+function reusableDrawing(ctx,p){
+  const mark=p.clientSignature;
+  return ctx.review&&ctx.uid&&mark?.uid===ctx.uid&&mark.image?mark.image:"";
 }
 function contractSection(ctx,p,offer){
   const {escapeText:h,review,data,btn}=ctx;
@@ -282,20 +290,27 @@ function contractSection(ctx,p,offer){
   const signing='<div class="agreement-marks">'+(p.clientContractSignature?signatureRecord(p,h,p.clientContractSignature,"Client contract signature"):"")+
     (p.studioContractSignature?signatureRecord(p,h,p.studioContractSignature,"VGDev LLC signature"):"")+
     '</div>'+(review&&p.state==="sent"?'<button id="go-proposal" type="button">Back to proposal</button>':"")+
-    (review&&needsContract(p)?contractForm(false):"")+
+    (review&&needsContract(p)?contractForm(false,h(reusableDrawing(ctx,p))):"")+
     (!review&&needsStudio(p)?btn("Countersign contract","proposal-sign-contract",p.id,"primary"):"");
   return agreementSheet(h,agreement,{number:offer.number,client:offer.client,status,signing,signed:!!p.studioContractSignature,
     tools:review?'<button id="print-contract" class="link" type="button">Print / PDF</button>':""});
 }
-function bindContract(form,submit){
+function bindContract(form,submit,previous=""){
   const find=s=>form.querySelector(s);
   const name=find("#proposal-name"),consent=find("#proposal-consent"),save=find('[type="submit"]');
   const fieldset=find("fieldset");
-  const refresh=()=>{save.disabled=fieldset.disabled||!consent.checked||!(name.hidden?pad.hasInk:/\p{L}/u.test(name.value));};
+  const reuse=find(".reuse-mark input"),preview=find(".previous-mark");
+  const refresh=()=>{save.disabled=fieldset.disabled||!consent.checked||!(reuse?.checked||(name.hidden?pad.hasInk:/\p{L}/u.test(name.value)));};
   const pad=signaturePad({
     canvas:find("#proposal-ink"),typed:name,draw:find("#proposal-draw"),type:find("#proposal-type"),clear:find("#proposal-clear"),
     changed(){consent.checked=false;refresh();}
   });
+  if(reuse)reuse.onchange=()=>{
+    find(".signature-entry").hidden=reuse.checked;
+    preview.hidden=!reuse.checked;
+    consent.checked=false;
+    refresh();
+  };
   consent.onchange=refresh;
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -304,7 +319,8 @@ function bindContract(form,submit){
     const cancel=find(".cancel");
     if(cancel)cancel.disabled=true;
     try{
-      await submit(name.hidden?{image:pad.image()}:{name:name.value.trim()});
+      const mark=reuse?.checked?{image:previous}:name.hidden?{image:pad.image()}:{name:name.value.trim()};
+      await submit(mark);
     }catch(error){
       find('[role="alert"]').textContent="Signature could not be saved. "+error.message;
       if(cancel)cancel.disabled=false;
@@ -375,7 +391,7 @@ export function watchProposal(ctx,openContract=false){
       const form=content.querySelector(".contract-sign");
       bindContract(form,async mark=>{
         await updateDoc(ref,{clientContractSignature:{...mark,uid:ctx.uid,signedAt:serverTimestamp()},...stamp(p.revision)});
-      });
+      },reusableDrawing(ctx,p));
     }
     if(!needsSignature(p))return;
     const offer=JSON.parse(p.snapshot);

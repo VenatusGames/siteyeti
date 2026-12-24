@@ -50,6 +50,15 @@ test("company sites are searchable and failures beyond the four recent sites sur
   assert.deepEqual(warnings(),["5"]);
 });
 
+test("Overview invoice rows open the right document and preserve payment status",()=>{
+  const invoice={client:"A & B",number:"I-1",currency:"USD",due:"2026-04-01",items:[{name:"Test",qty:2,rate:10}]};
+  const record={id:"bill",invoice,state:"open",planId:"plan"};
+  const view=r=>invoiceCards({compact:true,escapeText:s=>String(s).replaceAll("&","&amp;"),price:String,billingDay:"2026-04-02"},[r],false);
+  assert.match(view(record),/data-action="edit" data-id="bill".*A &amp; B.*2000.*Overdue/s);
+  assert.match(view({...record,settlement:{status:"processing"}}),/>Processing</);
+  assert.match(view({...record,state:"paid"}),/>Paid</);
+});
+
 test("Call Support is labeled as coming soon and has no call action",()=>{
   const page=portalPage({data:{clients:[{}]}},"Messages");
   assert.match(page,/<button type="button" class="call-support" disabled>.*Call Support .*Coming Soon/);
@@ -333,6 +342,18 @@ function assertDrawFirst(html){
   assert.doesNotMatch(html,/<canvas id="proposal-ink"[^>]*hidden/);
   assert.match(html,/<input id="proposal-name"[^>]*hidden/);
 }
+
+test("contract reuse is limited to a drawing from the same proposal and client account",()=>{
+  const snapshot=JSON.stringify({number:"P1",client:"Client",currency:"USD",items:[{name:"Site",qty:1,rate:50,required:true}]});
+  const p={state:"accepted",active:true,contract:terms(templates({})[0]),snapshot,choices:"",optional:0,count:1};
+  const ctx={uid:"client",review:"proposal-id",escapeText:String,price:String,btn:String,data:{}};
+  const image="data:image/png;base64,iVBORw0KGgoAAA==";
+  const view=clientSignature=>proposalPage(ctx,{...p,clientSignature});
+  assert.match(view({uid:"client",image}),/Use my proposal signature.*previous-mark.*proposal-consent.*Sign contract/s);
+  for(const mark of [{uid:"other",image},{image},{uid:"client",name:"Client"}]){
+    assert.doesNotMatch(view(mark),/reuse-mark|previous-mark/);
+  }
+});
 
 test("contract signatures follow proposal approval and replace duplicate invoice signing",()=>{
   const snapshot=JSON.stringify({number:"PRO-4",client:"Client",currency:"USD",items:[{name:"Design",qty:1,rate:100,required:true}]});

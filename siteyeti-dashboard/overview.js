@@ -44,9 +44,9 @@ function task(h,action,id,title,detail,verb){
     '</strong><small>'+h(detail)+'</small></span><b>'+verb+'</b></button>';
 }
 function taskPanel(ctx,type,title,icon,destination,count,body){
-  return '<section class="panel task-panel '+type+'"><div class="task-header"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+ctx.paths[icon]+'"/></svg>'+
-    '<h3>'+title+'</h3><span class="task-count">'+count+'</span></div><div class="task-rows">'+body+'</div>'+
-    ctx.btn("View "+destination.toLowerCase(),"nav",destination,"link")+'</section>';
+  return '<div class="task-panel '+type+'"><button class="task-header" data-action="nav" data-id="'+destination+'" title="View '+destination+'">'+
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+ctx.paths[icon]+'"/></svg>'+
+    title+'<span class="task-count">'+count+'</span></button><div class="task-rows">'+body+'</div></div>';
 }
 export function paintSupport(data,inbox,failed,h){
   const widget=document.querySelector(".task-panel.replies");
@@ -74,18 +74,17 @@ export function adminOverview(ctx,queue,metrics,checks,online){
     task(h,"edit",r.id,names.get(r.clientId)||r.invoice.client,"Invoice · "+r.invoice.number,"Review")));
   const warnings=siteWarnings(data.sites,checks);
   const issues=warnings.map(({site,label,checking})=>
-    task(h,"check-warning",site.id,site.label||new URL(site.url).host,label,checking?"Checking…":"Check")).join("");
+    task(h,"check-warning",site.id,site.label||new URL(site.url).host,online?label:"Offline · Saved "+label,checking?"Checking…":"Check")).join("");
   const heading=(title,action,destination)=>'<div class="split"><h2>'+title+'</h2>'+btn(action,"nav",destination,"link")+'</div>';
-  return '<div class="overview-today"><time class="overview-clock"><strong></strong><span></span></time>'+
-    '<div class="tools">'+btn("+ New client","client-new")+btn("+ New invoice","create","","primary")+'</div></div>'+
-    metrics+'<section class="task-grid" aria-label="Needs attention">'+
+  return '<div class="overview-summary"><section class="panel overview-finance">'+heading("Financial Summary","Revenue","Revenue")+metrics+'</section>'+
+    '<section class="panel task-grid"><h2>Needs Attention</h2>'+
     taskPanel(ctx,"replies","Unanswered Support","Messages","Messages","…","<p>Checking messages…</p>")+
     taskPanel(ctx,"approvals","Awaiting Signature","Documents","Documents",approvals.length,approvals.join("")||"<p>No documents need your signature.</p>")+
     taskPanel(ctx,"warnings","Site Warnings","Sites","Sites",warnings.length,
-      (!online?"<p>Offline · Showing saved checks.</p>":"")+(issues||(data.sites.length?"<p>No warnings in the latest checks.</p>":"<p>No sites monitored yet.</p>")))+
-    '</section><section class="panel planning-widget" aria-label="Planning Notes"></section>'+
+      issues||(!online?"<p>Offline · No saved warnings.</p>":data.sites.length?"<p>No warnings in the latest checks.</p>":"<p>No sites monitored yet.</p>"))+
+    '</section></div><section class="panel planning-widget" aria-label="Planning Notes"></section>'+
     '<div class="overview-lists"><section class="panel">'+heading("Recent Proposals","View all","Proposals")+
-    proposalList(ctx,data.proposals.slice(0,3))+'</section><section class="panel">'+heading("Site Health","Manage","Sites")+
-    sites(data.sites.slice(0,4))+'</section></div>'+
-    '<section class="offer-group">'+heading("Recent Invoices","View all","Invoices")+invoiceList(data.invoices.slice(0,4))+'</section>';
+    proposalList(ctx,data.proposals.slice(0,4))+'</section><section class="panel">'+heading("Recent Invoices","View all","Invoices")+
+    invoiceList(data.invoices.slice(0,4),true)+'</section><section class="panel">'+heading("Site Health","Manage","Sites")+
+    sites(data.sites.slice(0,4))+'</section></div>';
 }
