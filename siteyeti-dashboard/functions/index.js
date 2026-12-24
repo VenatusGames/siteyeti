@@ -12,6 +12,7 @@ const key = defineSecret("RESEND_API_KEY");
 const options = {region:"us-central1",secrets:[key],retry:true,maxInstances:3};
 
 function deliver(event,kind,before,after) {
+  if(process.env.FUNCTIONS_EMULATOR==="true"||process.env.FIRESTORE_EMULATOR_HOST)return;
   const clientId = kind === "messages" ? event.params.clientId : (after.data() || before.data()).clientId;
   return processChange({
     kind,clientId,before:before?.data(),after:after.data(),eventId:event.id,
@@ -42,5 +43,9 @@ export const notifySite = watch("sites");
 
 const daily={region:"us-central1",timeZone:"America/New_York",maxInstances:1,timeoutSeconds:540,retryCount:2};
 export const issueBills=onSchedule({...daily,schedule:"10 6 * * *"},()=>runBilling(db));
-export const remindBills=onSchedule({...daily,schedule:"0 10 * * *",secrets:[key]},()=>
-  runReminders(db,(email,id)=>sendEmail(email,id,key.value())));
+export const remindBills=onSchedule({...daily,schedule:"0 10 * * *",secrets:[key]},()=>{
+  if(process.env.FUNCTIONS_EMULATOR==="true"||process.env.FIRESTORE_EMULATOR_HOST)return;
+  return runReminders(db,(email,id)=>sendEmail(email,id,key.value()));
+});
+
+export {stripeSandbox,stripeTestWebhook,stripeTestCycle} from "./stripe-local.js";

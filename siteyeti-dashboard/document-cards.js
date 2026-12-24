@@ -50,7 +50,9 @@ export function invoiceProgress(record,clientView){
   return {label,canSign,ready,side};
 }
 
-export const paymentLabel=r=>({processing:"Processing",failed:"Failed",refunded:"Refunded",disputed:"Disputed",void:"Waived"}[paymentState(r)]);
+export const paymentLabel=r=>paymentState(r)==="paid"&&r.stripeRefunded?"Partially refunded":
+  ({processing:"Processing",action:"Authentication needed",failed:"Failed",refunded:"Refunded",disputed:"Disputed",
+    returned:"Bank return",lost:"Dispute lost",void:"Waived"}[paymentState(r)]);
 
 export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
   const visible=clientView?list.filter(r=>r.state==="open"||r.state==="paid"):list;
@@ -70,6 +72,7 @@ export function invoiceCards({escapeText:h,price,btn,today},list,clientView){
     const next=draft?btn("Issue","issue",id):paid?btn("Mark unpaid","reopen",id):
       ready?btn("Mark paid","pay",id):btn("Edit","withdraw-invoice",id);
     const manage=clientView?(paid?btn("Receipt","bill-receipt",id):ready?btn("Payment options","bill-review",id):""):
+      record.stripeTest?btn("Billing","billing-client",record.clientId):
       (paymentLabel(record)?btn("Billing","billing-client",record.clientId):next)+
       (record.planId||record.settlement&&record.settlement.status!=="open"?"":btn("Delete","delete",id,"danger"));
     const client=h(i.client||"No client");

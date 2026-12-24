@@ -1,4 +1,6 @@
 import {form} from "./clients.js";
+import {checkout} from "./stripe-checkout.js";
+import {authorizedNext,eligible,supported} from "./functions/test-payment-policy.js";
 import {renewalPlans} from "./invoice-work.js";
 import {matchesQuery} from "./list-search.js";
 import {writePlan,issuePlan,settlementChanges,requestAutopay} from "./billing-store.js";
@@ -14,7 +16,9 @@ const stat=(name,value)=>'<div><small>'+name+'</small><strong>'+value+'</strong>
 const button=(label,action,id="",cls="")=>'<button type="button" class="'+cls+'" data-bill="'+action+'" data-key="'+id+'">'+label+'</button>';
 const flag=(text,type="open")=>'<span class="tag '+type+'">'+text+'</span>';
 const empty=text=>'<p class="ledger-empty">'+text+'</p>';
-const statuses={paid:"Paid",open:"Awaiting payment",failed:"Failed",processing:"Processing",void:"Waived",refunded:"Refunded",disputed:"Disputed",paused:"Paused",active:"Active",ended:"Completed",canceled:"Canceled",created:"Created",updated:"Updated",resolved:"Resolved",issued:"Issued",skipped:"Skipped"};
+const statuses={paid:"Paid",open:"Awaiting payment",failed:"Failed",processing:"Processing",void:"Waived",refunded:"Refunded",disputed:"Disputed",
+  returned:"Bank return",lost:"Dispute lost",action:"Authentication needed",
+  paused:"Paused",active:"Active",ended:"Completed",canceled:"Canceled",created:"Created",updated:"Updated",resolved:"Resolved",issued:"Issued",skipped:"Skipped"};
 const requested=(data,p)=>data.autopayRequests?.some(a=>a.id===p.id&&a.requested);
 const late=(r,date)=>payable(r)&&r.invoice.due&&r.invoice.due<date;
 const byDate=(a,b)=>a.next.localeCompare(b.next);
@@ -103,6 +107,7 @@ function planEditor(ctx,view,p){
 }
 
 export function recordPayment(ctx,row,action){
+  if(row.stripeTest)return ctx.toast("Stripe test payments are reconciled by the server.");
   const {price,escapeText:h,today,changeInvoice}=ctx;
   const i=row.invoice,prior=paymentState(row);
   const paying=action==="paid"&&prior!=="disputed";
@@ -136,6 +141,7 @@ export function recordPayment(ctx,row,action){
   }
 }
 export function reviewPayment(ctx,row){
+  if(ctx.testPayments&&payable(row)&&supported(row.amount,row.invoice.currency))return checkout(ctx,row);
   if(!payable(row))return ctx.toast("This balance is no longer payable.");
   const {price,btn,escapeText:h}=ctx,i=row.invoice;
   const dialog=document.createElement("dialog");
@@ -151,7 +157,8 @@ export async function downloadReceipt(ctx,row){
   const i=row.invoice;
   if(!row.paidAt)return ctx.toast("Receipt is still being saved.");
   await receiptPDF({number:i.number,client:i.client,date:timeLabel(row.paidAt),amount:ctx.price(row.amount,i.currency),
-    currency:i.currency,method:row.settlement?.method||"External payment",status:statuses[paymentState(row)],
+    currency:i.currency,method:row.settlement?.method||"External payment",
+    status:paymentState(row)==="paid"&&row.stripeRefunded?"Partially refunded":statuses[paymentState(row)],
     names:i.items.map(x=>x.name||"Service")},()=>ctx.data.invoices.some(x=>x.id===row.id&&x.revision===row.revision));
 }
 function currenciesOf(rows,plans){
@@ -168,7 +175,7 @@ export function billingSummary(ctx,clientId,portal){
     const open=invoices.filter(payable).sort((a,b)=>(a.invoice.due||"").localeCompare(b.invoice.due||""));
     const failed=open.filter(r=>paymentState(r)==="failed").length;
     const pending=invoices.some(r=>paymentState(r)==="processing");
-    const lifetime=sum(invoices.filter(r=>r.state==="paid"&&paymentState(r)!=="refunded"),r=>r.amount);
+    const lifetime=sum(invoices.filter(r=>r.state==="paid"&&paymentState(r)!=="refunded"),r=>r.amount-(r.stripeRefunded||0)-(r.stripeReversed||0));
     const stats=recurringStats(active,currency,businessDate());
     const money=n=>price(n,currency);
     return '<div class="billing-numbers">'+stat("Outstanding · "+currency,money(sum(open,r=>r.amount)))+
@@ -228,10 +235,14 @@ export function billingPage(ctx,view,portal,content,actions){
   const nav='<div class="finance-tabs bill-tabs">'+tabs.map(label=>'<button data-bill="tab" data-key="'+label+'" aria-pressed="'+(tab===label)+'">'+label+'</button>').join("")+'</div>';
   const amounts=rs=>fmt(sum(rs,r=>r.amount));
   const count=active.filter(p=>requested(data,p)).length;
+  const test=portal&&ctx.testPayments;
+  const setup=p=>test?.plans?.get(p.id);
+  const authorized=p=>authorizedNext(p,setup(p),test?.owner);
+  const enrolled=p=>["active","pending"].includes(setup(p)?.status);
   const summary='<section class="panel billing-overview"><div class="split"><h2>'+h(portal?"Your balance":view.client?owner(view.client):"Billing overview")+'</h2>'+flag(currency)+'</div>'+
     '<div class="billing-numbers">'+stat("Outstanding",amounts(open.filter(payable)))+stat("Past due",amounts(overdue))+
-    stat("Due this month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay requests",portal?"Off":String(count))+'</div>'+
-    (portal?'<small>Online payments are not connected yet. Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
+    stat("Due this month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay requests",portal?(test?active.filter(authorized).length+" active":"Off"):String(count))+'</div>'+
+    (test?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Online payments are not connected yet. Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
   const groups=[];
   const entries=[];
   const row=(search,html)=>{
@@ -240,27 +251,33 @@ export function billingPage(ctx,view,portal,content,actions){
   };
   const group=(title,html,none)=>groups.push('<section class="panel ledger"><h2>'+title+'</h2>'+(html||empty(none))+'</section>');
   const planRow=p=>{
-    const req=requested(data,p);
+    const req=!test&&requested(data,p);
+    const autoLabel=!enrolled(p)?"":setup(p).status==="pending"?"Setup pending":
+      !setup(p).owner||setup(p).owner!==test.owner?"Review autopay enrollment":
+      authorized(p)?"Autopay · Test":"Autopay inactive";
     const enabled=p.allowAuto&&p.cycle!=="once"&&p.state==="active";
     const pending=due(p,today);
-    const controls=portal?(req||enabled?button(req?"Manage request":"Set up autopay","auto",p.id):""):
+    const controls=portal?(test?(enrolled(p)||eligible(p)?button(enrolled(p)?"Manage autopay":"Set up autopay","auto",p.id):""):(req||enabled?button(req?"Manage request":"Set up autopay","auto",p.id):"")):
       (["active","paused"].includes(p.state)?button("Edit","edit",p.id)+button(p.state==="paused"?"Resume":"Pause",p.state==="paused"?"active":"paused",p.id)+
       (p.state==="active"&&p.cycle!=="once"?button("Skip next","skipped",p.id):"")+
       (pending?button("Issue","issue",p.id):"")+button("Cancel","canceled",p.id,"danger"):"");
     const dates=(p.next&&["active","paused"].includes(p.state)?"Next due "+dateLabel(p.next):p.last?"Last period "+dateLabel(p.last):"")+(p.end?" · Ends "+dateLabel(p.end):"");
     return row([p.name,p.description,owner(p.clientId),cadence(p),p.state,p.next,req?"autopay requested":""].join(" "),
-      '<div><strong>'+h(p.name)+'</strong><small>'+h((portal?"":owner(p.clientId)+" · ")+cadence(p))+'</small><small>'+h(dates)+'</small></div>'+
+      '<div><strong>'+h(p.name)+'</strong><small>'+h((portal?"":owner(p.clientId)+" · ")+cadence(p))+'</small><small>'+h(dates)+'</small>'+
+      (autoLabel?'<small>'+h([autoLabel,setup(p).label].filter(Boolean).join(" · "))+'</small>':"")+'</div>'+
       '<div><strong>'+(p.discount?'<span class="price-pair"><del>'+fmt(p.cents+p.tax)+'</del> <ins>'+fmt(charge(p))+'</ins></span>':fmt(charge(p)))+'</strong>'+flag(statuses[p.state],p.state==="active"?"paid":"open")+(req?flag("Autopay requested"):"")+'</div><div class="tools">'+controls+'</div>');
   };
   const invoiceRow=r=>{
     const i=r.invoice,s=paymentState(r),isLate=late(r,today),plan=schedules.find(p=>p.id===r.planId);
     const grace=plan?.grace??5;
-    const state=isLate&&s==="open"?"Overdue":statuses[s];
+    const state=s==="action"?"Authentication needed":s==="paid"&&r.stripeRefunded?"Partially refunded":isLate&&s==="open"?"Overdue":statuses[s];
     const label=i.items.map(x=>x.name).join(", ");
     let controls=btn("View","edit",r.id);
     if(r.state==="paid")controls+=btn("Receipt","bill-receipt",r.id);
-    if(portal&&payable(r))controls+=btn("Payment options","bill-review",r.id,"primary");
-    if(!portal){
+    if(test&&supported(r.amount,i.currency)&&(payable(r)||r.stripeTest&&s==="processing"))
+      controls+=btn(s==="processing"?"Check payment":s==="action"?"Authenticate":"Pay now · Test","test-pay",r.id,"primary");
+    else if(portal&&payable(r))controls+=btn("Payment options","bill-review",r.id,"primary");
+    if(!portal&&!r.stripeTest){
       if(outstanding(r))controls+=button("Record payment","paid",r.id,"primary");
       if(payable(r)&&data.clients.some(c=>c.id===r.clientId&&c.active))controls+=button("Copy billing link","link",r.id);
       if(!["refunded","void"].includes(s))controls+=button("Manage","manage",r.id);
@@ -269,7 +286,8 @@ export function billingPage(ctx,view,portal,content,actions){
       '<div><strong>'+h(i.number+(portal?"":" · "+i.client))+'</strong><small>'+h(label)+'</small><small>'+
       (r.state==="paid"?timeLabel(r.paidAt)+" · "+h(r.settlement?.method||"External payment"):"Due "+dateLabel(i.due))+'</small>'+
       (isLate&&shift(i.due,grace)<today&&!portal?'<small class="danger">Grace period ended · Review service</small>':"")+'</div>'+
-      '<div><strong>'+fmt(r.amount)+'</strong>'+flag(state,isLate||s==="failed"||s==="disputed"?"bad":s==="paid"?"paid":"open")+'</div><div class="tools">'+controls+'</div>');
+      '<div><strong>'+fmt(r.amount)+'</strong>'+flag(state,isLate||["failed","disputed","lost","returned"].includes(s)?"bad":s==="paid"?"paid":"open")+
+      (r.stripeReversed||r.stripeRefunded?'<small>Net '+fmt(r.amount-(r.stripeReversed||0)-(r.stripeRefunded||0))+'</small>':"")+'</div><div class="tools">'+controls+'</div>');
   };
   if(tab==="Overview"){
     group("Open invoices",open.map(invoiceRow).join(""),"No outstanding payments.");
@@ -280,8 +298,8 @@ export function billingPage(ctx,view,portal,content,actions){
     group("Billing schedules",schedules.map(planRow).join(""),"Choose New bill to schedule a one-time or recurring invoice.");
   }else if(tab==="Past Due")group("Past due",overdue.map(invoiceRow).join(""),"No overdue invoices.");
   else if(tab==="Payment Methods"){
-    group("Payment methods","", "Cards and bank payments are coming soon. No payment details are stored. Autopay requests do not authorize charges.");
-    group("Autopay requests",schedules.filter(p=>requested(data,p)||p.state==="active"&&p.allowAuto&&p.cycle!=="once").map(planRow).join(""),"No services eligible for autopay.");
+    group("Payment methods","",test?"Stripe test mode. Authorize each service separately. Turn off autopay here before the next payment starts.":"Cards and bank payments are coming soon. No payment details are stored. Autopay requests do not authorize charges.");
+    group(test?"Service autopay":"Autopay requests",schedules.filter(p=>test?enrolled(p)||eligible(p):requested(data,p)||p.state==="active"&&p.allowAuto&&p.cycle!=="once").map(planRow).join(""),"No services eligible for autopay.");
   }else{
     const history=rows.filter(r=>r.state==="paid"||r.settlement).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
     group("Payment history",history.map(invoiceRow).join(""),"No recorded payments yet.");
@@ -314,7 +332,13 @@ export function billingPage(ctx,view,portal,content,actions){
     const {bill:action,key:id}=b.dataset;
     if(action==="tab"){view.tab=id;render();return;}
     const plan=schedules.find(p=>p.id===id);
-    if(portal){if(action==="auto"&&plan)autoDialog(ctx,plan);return;}
+    if(portal){
+      if(action==="auto"&&plan){
+        if(test)checkout(ctx,plan,true);
+        else autoDialog(ctx,plan);
+      }
+      return;
+    }
     const invoice=rows.find(r=>r.id===id);
     b.disabled=true;
     try{

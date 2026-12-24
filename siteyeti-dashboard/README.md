@@ -121,6 +121,8 @@ Drag the dotted handle left to close the sidebar or right to open it. On mobile,
 
 ### Billing
 
+The [local Stripe sandbox](STRIPE-LOCAL.md) adds an opt-in test checkout to the emulator build. Standard builds keep external payment recording and autopay follow-up requests. Test charges and client authorizations stay separate from real accounts.
+
 Use **Billing** in the admin sidebar or open Billing from a client profile. The portal and Documents use the same invoices. Balances include signed open invoices and scheduled bills. Unsigned, processing, waived and refunded amounts are excluded. Switch currencies to review each balance separately.
 
 1. For a new agreement, use the proposal and contract workflow. Confirm receipt in **Documents → Invoices** or **Billing → Overview**. Check the service start date and next bills before saving. Renewals create separate invoices and keep the original service entry. Prior payments are not backfilled. Review existing arrangements before adding any schedule manually.

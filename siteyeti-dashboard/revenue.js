@@ -21,7 +21,7 @@ export function revenueReport(data,money,today,range){
   const clients=new Map(),categories=new Map();
   const totals={revenue:0,cost:0,net:0};
   const invoices={paid:0,open:0,outstanding:0,overdue:0,pastDue:0,drafts:0};
-  let collected=0,expenseCount=0,fees=0,refunds=0,taxCollected=0,disputed=0;
+  let collected=0,expenseCount=0,fees=0,refunds=0,reversals=0,taxCollected=0,disputed=0;
   const payments=[];
   function add(key,clientId,field,cents){
     const id=clientId||(field==="cost"?"overhead":"unlinked");
@@ -49,18 +49,29 @@ export function revenueReport(data,money,today,range){
       continue;
     }
     if(x.state!=="paid"||!x.paidAt)continue;
-    if(status==="disputed")disputed+=x.amount;
+    if(status==="disputed")disputed+=x.stripeDisputed??x.amount;
     const date=x.paidAt.toDate(),key=monthKey(date);
     if(key+"-"+String(date.getDate()).padStart(2,"0")>today)continue;
     const tax=x.taxCents??amounts(x.invoice).tax;
-    if(status==="refunded"){
-      const month=monthKey(x.settlement.changed?.toDate()||date);
-      if(month>=start&&month<=today.slice(0,7)){
-        refunds+=x.amount;
-        add(month,x.clientId,"revenue",tax-x.amount);
-        taxCollected-=tax;
-      }
-    }else invoices.paid+=x.amount;
+    const refund=x.stripeRefunded??(status==="refunded"?x.amount:0);
+    const adjustments=x.stripeAdjustments??(refund?[{kind:"refund",amount:refund}]:[]);
+    // Apply the existing proportional tax split cumulatively to avoid
+    // rounding the same cent twice when refunds span different months.
+    let adjusted=0,allocated=0;
+    for(const item of adjustments){
+      const when=item.at?new Date(item.at*1000):x.stripeRefundDate?.toDate()||x.settlement?.changed?.toDate()||date;
+      const month=monthKey(when);
+      if(month+"-"+String(when.getDate()).padStart(2,"0")>today)continue;
+      adjusted+=item.amount;
+      const part=x.amount?Math.round(tax*adjusted/x.amount)-allocated:0;
+      allocated+=part;
+      if(month<start)continue;
+      if(item.kind==="refund")refunds+=item.amount;
+      else reversals+=item.amount;
+      add(month,x.clientId,"revenue",part-item.amount);
+      taxCollected-=part;
+    }
+    invoices.paid+=x.amount-adjusted;
     if(key<start)continue;
     payments.push(x);
     collected+=x.amount;
@@ -88,7 +99,7 @@ export function revenueReport(data,money,today,range){
     categories.set(x.category,(categories.get(x.category)||0)+x.cents);
     expenseCount++;
   }
-  return {...totals,invoices,months,collected,expenseCount,fees,refunds,disputed,taxCollected,payments:payments.sort((a,b)=>b.paidAt.toMillis()-a.paidAt.toMillis()),
+  return {...totals,invoices,months,collected,expenseCount,fees,refunds,reversals,disputed,taxCollected,payments:payments.sort((a,b)=>b.paidAt.toMillis()-a.paidAt.toMillis()),
     categories:[...categories].sort((a,b)=>b[1]-a[1]),clients:[...clients.values()].sort((a,b)=>a.net-b.net)};
 }
 
@@ -100,7 +111,7 @@ function netMetric(net,price,label){
 function monthlyChart({price,escapeText:h},report,view){
   const net=view.chart==="net",months=report.months;
   const high=Math.max(0,...months.map(m=>net?m.net:Math.max(m.revenue,m.cost)));
-  const low=net?Math.min(0,...months.map(m=>m.net)):0;
+  const low=Math.min(0,...months.map(m=>net?m.net:m.revenue));
   const span=high-low||1;
   const baseline=100*(-low)/span;
   const bar=(v,cls)=>'<span class="chart-bar '+cls+'" style="height:'+100*Math.abs(v)/span+'%;bottom:'+(baseline+100*Math.min(0,v)/span)+'%"></span>';
@@ -179,11 +190,13 @@ function invoiceAnalytics({price},report,view){
   const row=(label,value)=>'<div class="row">'+label+'<strong>'+value+'</strong></div>';
   const period=ranges.find(([id])=>id===view.range)[1];
   return '<div class="invoice-analytics"><section class="panel"><div class="split"><h2>Billing analytics</h2><small>'+period+'</small></div>'+
-    row("Collected incl. tax",price(collected))+
+    row("Gross receipts incl. tax",price(collected))+
     row("Average payment",payments.length?price(collected/payments.length):"—")+
     row("Tax collected",price(report.taxCollected))+
     row("Processing fees",price(report.fees))+
     row("Refunds",price(report.refunds))+
+    row("Bank returns and lost disputes",price(report.reversals))+
+    row("Net receipts incl. tax",price(collected-report.refunds-report.reversals))+
     row("Paid invoices",payments.length)+'</section>'+
     '<section class="panel"><div class="split"><h2>Invoice status</h2><small>All time</small></div>'+
     row("Paid share of billed amount",billed?percentage(i.paid/billed):"—")+

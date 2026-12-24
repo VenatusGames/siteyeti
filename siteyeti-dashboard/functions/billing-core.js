@@ -60,7 +60,7 @@ export function paymentState(r){
   return r.settlement?.status||r.state;
 }
 export const signed=r=>!!(r.planId||r.contractId||(r.studioSignature&&r.clientSignature));
-export const outstanding=r=>r.state==="open"&&["open","failed","processing"].includes(paymentState(r))&&signed(r);
+export const outstanding=r=>r.state==="open"&&["open","failed","processing","action"].includes(paymentState(r))&&signed(r);
 export const payable=r=>outstanding(r)&&paymentState(r)!=="processing";
 export function noticeFor(r,p,date){
   if(!payable(r))return;
