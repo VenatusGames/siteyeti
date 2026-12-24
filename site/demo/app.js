@@ -5,7 +5,7 @@ const $ = selector => document.querySelector(selector);
 const catalog = JSON.parse($("#catalog").textContent);
 const demos = [];
 async function access({number,version}, signal) {
-  const url = "https://firestore.googleapis.com/v1/projects/siteyeti-dev/databases/(default)/documents/demoAccess/" + number;
+  const url = "https://firestore.googleapis.com/v1/projects/siteyeti-327f1/databases/(default)/documents/demoAccess/" + number;
   const res = await fetch(url, {cache:"no-store",signal});
   if (res.status === 404) return null;
   if (!res.ok) throw Error("Demo service unavailable");
