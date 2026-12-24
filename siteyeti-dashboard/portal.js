@@ -18,15 +18,16 @@ export function documentQueue({proposals,invoices},clientId){
   const waiting=proposals.filter(p=>client
     ?p.clientId===clientId&&p.active&&needsClientReview(p)
     :needsStudio(p));
-  let bills=0;
+  const invoiceActions=[];
   for(const r of invoices){
     if(r.state!=="open"||(client&&r.clientId!==clientId))continue;
     const status=r.settlement?.status||"open";
     if(!["open","failed","action"].includes(status))continue;
     const {canSign,ready}=invoiceProgress(r,client);
-    if(canSign||(client&&ready&&r.amount>0))bills++;
+    if(canSign||(client&&ready&&r.amount>0))invoiceActions.push(r);
   }
-  return {waiting,counts:{Proposals:waiting.length,Invoices:bills},total:waiting.length+bills,
+  const bills=invoiceActions.length;
+  return {waiting,invoiceActions,counts:{Proposals:waiting.length,Invoices:bills},total:waiting.length+bills,
     firstTab:!waiting.length&&bills?"Invoices":"Proposals"};
 }
 export function clientDestination(path){
@@ -130,7 +131,8 @@ export function portalPage(ctx,section,selectedSite){
   if(section==="Sites")return data.sites.length?projects(data.sites):panel("Sites & Tools",projects([]));
   if(section==="Analytics")return analytics(ctx,selectedSite);
   if(section==="Signed Documents")return '<section class="offer-group"><h2>Signed Proposals &amp; Contracts</h2>'+signedCards(ctx,client.id,true)+'</section>';
-  if(section==="Messages")return '<section class="panel support"><h2>Message siteYeti</h2><p>Chat directly with the team managing your sites.</p>'+
+  if(section==="Messages")return '<section class="panel support"><div class="split"><div><h2>Message siteYeti</h2><p>Chat directly with the team managing your sites.</p></div>'+
+    '<button type="button" class="call-support" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a15 15 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2Z"/></svg>Call Support <span class="tag">Coming Soon</span></button></div>'+
     '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
   const pending=data.proposals.filter(needsClientReview);
   const open=data.invoices.filter(payable);

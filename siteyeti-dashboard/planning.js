@@ -1,4 +1,4 @@
-import {collection,doc,onSnapshot,runTransaction,serverTimestamp} from "firebase/firestore";
+import {collection,doc,onSnapshot,runTransaction,serverTimestamp,query,where,orderBy,limit} from "firebase/firestore";
 import {form} from "./clients.js";
 
 export function filterNotes(notes,search){
@@ -55,12 +55,55 @@ function editNote(ctx,note){
   };
 }
 
+export function planningPreview(pinned,recent){
+  const unique=new Map([...recent,...pinned].map(note=>[note.id,note]));
+  return filterNotes([...unique.values()],"").slice(0,3);
+}
+
+export function mountPlanningWidget(ctx,panel){
+  const {db,escapeText:h,btn}=ctx;
+  const notes=collection(db,"planning");
+  panel.innerHTML='<div class="split"><h2>Planning Notes</h2><div class="tools">'+
+    btn("View all","nav","Planning","link")+'<button class="primary" id="note-new" disabled>+ New note</button></div></div>'+
+    '<div class="planning-preview">Loading notes…</div>';
+  const create=panel.querySelector("#note-new"),grid=panel.querySelector(".planning-preview");
+  const editor={...ctx,notes};
+  create.onclick=()=>editNote(editor,null);
+  let pinned,recent,failed=false;
+  function draw(){
+    if(failed||!pinned||!recent)return;
+    create.disabled=false;
+    const preview=planningPreview(pinned,recent);
+    grid.innerHTML=preview.map(note=>'<button class="planning-entry" data-note="'+h(note.id)+'">'+
+      '<span class="split"><strong>'+h(note.title)+'</strong>'+(note.pinned?'<span class="tag">Pinned</span>':"")+'</span>'+
+      '<span class="note-body">'+h(note.body.slice(0,250))+'</span><small>'+h(note.editor)+'</small></button>').join("")||
+      '<p>Share plans and follow-ups with the admin team. Pinned notes appear first.</p>';
+    grid.onclick=e=>{
+      const card=e.target.closest("[data-note]");
+      if(card)editNote(editor,preview.find(n=>n.id===card.dataset.note));
+    };
+  }
+  // Include older pinned notes without loading the entire planning history
+  // or requiring a composite index for the overview.
+  const watch=(ref,assign)=>onSnapshot(ref,snapshot=>{
+    assign(snapshot.docs.map(d=>({...d.data(),id:d.id})));
+    draw();
+  },()=>{
+    failed=true;
+    create.disabled=true;
+    grid.textContent="Couldn’t load the preview. Select View all to open Planning.";
+  });
+  const stopPins=watch(query(notes,where("pinned","==",true)),rows=>{pinned=rows;});
+  const stopRecent=watch(query(notes,orderBy("updated","desc"),limit(3)),rows=>{recent=rows;});
+  return ()=>{stopPins();stopRecent();};
+}
+
 export function mountPlanning(ctx,container,actions){
-  actions.innerHTML='<button class="primary" id="note-new" disabled>+ New note</button>';
+  actions.innerHTML=ctx.btn("Back to overview","nav","Overview")+'<button class="primary" id="note-new" disabled>+ New note</button>';
   container.innerHTML='<div class="split planning-tools"><div><h2>Team Notes</h2><p>Shared with siteYeti admins only</p></div>'+
     '<input type="search" id="note-search" aria-label="Search planning notes" placeholder="Search notes or editors…"></div>'+
     '<div class="note-grid">Loading notes…</div>';
-  return watchNotes({...ctx,notes:collection(ctx.db,"planning")},container,actions.querySelector("button"));
+  return watchNotes({...ctx,notes:collection(ctx.db,"planning")},container,actions.querySelector("#note-new"));
 }
 
 export function mountClientNotes(ctx,client,container){

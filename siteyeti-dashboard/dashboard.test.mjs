@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
 import {clientBalances,isOverdue} from "./client-balances.js";
 import {probeSite,siteStatus} from "./site-health.js";
+import {pendingSupport,siteWarnings} from "./overview.js";
 import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentTabs,clientDocumentTabs,documentQueue} from "./portal.js";
 import {loginError,validateNewPassword,changeOwnPassword} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
-import {filterNotes} from "./planning.js";
+import {filterNotes,planningPreview} from "./planning.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount,chatFolders} from "./unread.js";
 import {profileItems,serviceFromProduct} from "./client-work.js";
@@ -17,6 +18,44 @@ import {templates,terms,contractLibrary,templateSheet} from "./contracts.js";
 import {needsContract,needsStudio,latestContract} from "./proposals.js";
 import {templateRecord,reusableContent,proposalLibrary,templateAction} from "./proposal-templates.js";
 import {signedCards,contractDocument,signedFor,allSigned,signedArchive} from "./signed-contracts.js";
+
+test("overview tracks conversations waiting for any staff reply independently of read receipts",()=>{
+  const clients=["first","second","third","closed","archived"].map(id=>({id,name:id}));
+  const rooms=clients.map(({id})=>({id,clientId:id,active:id!=="closed",archived:id==="archived"}));
+  const data={clients,rooms};
+  const inbox=new Map(rooms.map(({id},i)=>[id,{count:0,latest:{staff:false,updated:{toMillis:()=>100-i}}}]));
+  inbox.get("third").latest.staff=true;
+  const status=()=>pendingSupport(data,inbox);
+  assert.deepEqual(status().pending.map(row=>row.id),["second","first"]);
+  inbox.get("second").latest.staff=true;
+  assert.deepEqual(status().pending.map(row=>row.id),["first"]);
+  inbox.delete("first");
+  assert.equal(status().loading,true);
+  inbox.set("first",{latest:null});
+  assert.equal(status().loading,false);
+  assert.equal(status().pending.length,0);
+});
+
+test("company sites are searchable and failures beyond the four recent sites surface on Overview",()=>{
+  const sites=["Checking…","HTTP 200","Response · status hidden","HTTP 204","HTTP 503","Timed out"].map((result,i)=>
+    ({id:String(i),url:"https://example.org/"+i,result,companyOwned:i===4}));
+  const index=searchIndex("Sites",{clients:[],sites});
+  assert.equal(matchesQuery("VGDev LLC")(index.get("4")),true);
+  assert.equal(matchesQuery("Unassigned")(index.get("4")),false);
+  const checks=new Map();
+  const warnings=()=>siteWarnings(sites,checks).map(x=>x.site.id);
+  assert.deepEqual(warnings(),["4","5"]);
+  checks.set("4",{url:sites[4].url,unsaved:"HTTP 200"});
+  checks.set("5",{url:sites[4].url,unsaved:"HTTP 200"});
+  assert.deepEqual(warnings(),["5"]);
+});
+
+test("Call Support is labeled as coming soon and has no call action",()=>{
+  const page=portalPage({data:{clients:[{}]}},"Messages");
+  assert.match(page,/<button type="button" class="call-support" disabled>.*Call Support .*Coming Soon/);
+  assert.doesNotMatch(page,/tel:/);
+  assert.match(page,/id="compose"/);
+});
 
 test("only former client chats can move between the inbox and archive",()=>{
   const clients=[{id:"current",active:false}];
@@ -61,11 +100,13 @@ test("invoice notifications go to missing signers, then the payer, and clear on 
   const data={proposals:[],invoices:[bill]};
   const client=()=>documentQueue(data,"one"),admin=()=>documentQueue(data);
   assert.equal(client().firstTab,"Invoices");
+  assert.deepEqual(admin().invoiceActions,[bill]);
   assert.equal(admin().counts.Invoices,1);
   bill.clientSignature={};
   assert.equal(client().total,0);
   assert.equal(admin().total,1);
   bill.studioSignature={};
+  assert.deepEqual(admin().invoiceActions,[]);
   assert.equal(admin().total,0);
   assert.equal(client().total,1);
   for(const status of ["processing","void","disputed","refunded","returned","lost","failed","action"]){
@@ -285,6 +326,14 @@ test("contracts default to VGDev LLC and saved copies remain independent of the 
   assert.throws(()=>terms({...custom,body:"a".repeat(30001)}));
 });
 
+function assertDrawFirst(html){
+  assert.match(html,/id="proposal-draw" aria-pressed="true"/);
+  assert.match(html,/id="proposal-type" aria-pressed="false"/);
+  assert.match(html,/<canvas id="proposal-ink"[^>]*>/);
+  assert.doesNotMatch(html,/<canvas id="proposal-ink"[^>]*hidden/);
+  assert.match(html,/<input id="proposal-name"[^>]*hidden/);
+}
+
 test("contract signatures follow proposal approval and replace duplicate invoice signing",()=>{
   const snapshot=JSON.stringify({number:"PRO-4",client:"Client",currency:"USD",items:[{name:"Design",qty:1,rate:100,required:true}]});
   const p={id:"p",state:"sent",active:true,contract:terms(templates({})[0]),choices:"",snapshot,optional:0,count:1};
@@ -297,6 +346,7 @@ test("contract signatures follow proposal approval and replace duplicate invoice
   assert.equal(needsStudio(p),false);
   assert.match(portalPage(ctx,"Proposals"),/Ready for Review.*Sign contract/s);
   assert.match(client(),/Client signature.*Client contract signature.*Sign contract/s);
+  assertDrawFirst(client());
   assert.doesNotMatch(proposalPage(ctx,p),/Countersign contract|Create invoice/);
   p.clientContractSignature={name:"Client"};
   assert.equal(needsStudio(p),true);
@@ -505,7 +555,8 @@ test("proposal signatures gate approval and legacy conversion, with separate bad
     assert.equal(needsSignature(p),true);
     assert.match(proposalBadges(p),/Awaiting signature/);
     assert.match(proposalPage({...ctx,review:true},p),/proposal-name.*proposal-consent.*Sign and approve/s);
-    assert.match(proposalPage({...ctx,review:true},p),/proposal-draw.*proposal-type.*proposal-clear.*proposal-ink/s);
+    assertDrawFirst(proposalPage({...ctx,review:true},p));
+    assert.match(proposalPage({...ctx,review:true},p),/proposal-clear/);
   }
   for(const state of ["draft","declined"])assert.doesNotMatch(proposalBadges({state}),/signature|Signed/);
   assert.doesNotMatch(proposalPage(ctx,legacy),/Create invoice/);
@@ -519,6 +570,14 @@ test("proposal signatures gate approval and legacy conversion, with separate bad
   }
   assert.doesNotMatch(proposalPage({...ctx,review:true},signed),/proposal-name|Awaiting signature/);
   assert.match(proposalBadges({...signed,state:"converted"}),/Invoiced.*Signed/);
+});
+
+test("overview keeps older pins, deduplicates recent notes and shows three at most",()=>{
+  const notes=[1,2,3,4,5].map(n=>({id:String(n),pinned:n===1||n===4,updated:{toMillis:()=>n}}));
+  const pins=notes.filter(n=>n.pinned);
+  assert.deepEqual(planningPreview(pins,notes.slice(-3)).map(n=>n.id),["4","1","5"]);
+  assert.deepEqual(planningPreview([],notes.slice(-2)),[notes[3],notes[4]]);
+  assert.deepEqual(planningPreview([],[]),[]);
 });
 
 test("team notes put pinned plans first and search title, body and editor together",()=>{

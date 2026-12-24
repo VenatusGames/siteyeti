@@ -31,7 +31,7 @@ function badge(el,count){
 
 // One per-account cursor and one live tail per accessible room. Reuse the
 // latest message for inbox previews across page changes and search filters.
-export function trackUnread(db,uid,clientView,preview,toast){
+export function trackUnread(db,uid,clientView,preview,toast,showSupport){
   const rooms=new Map();
   let pendingPaint=0,failed=false,archived=new Set();
   function paint(){
@@ -42,6 +42,7 @@ export function trackUnread(db,uid,clientView,preview,toast){
       for(const [id,state] of rooms)if(!archived.has(id))total+=state.count;
       badge(document.querySelector('nav [data-id="Messages"] .unread-count'),total);
       if(clientView)badge(document.querySelector(".portal-hero .unread-count"),total);
+      else showSupport?.(rooms,failed);
       const profile=document.querySelector("[data-profile-chat]");
       if(profile)badge(profile,rooms.get(profile.dataset.profileChat)?.count||0);
       for(const card of document.querySelectorAll("[data-chat]")){
@@ -56,6 +57,7 @@ export function trackUnread(db,uid,clientView,preview,toast){
   function unavailable(){
     if(failed)return;
     failed=true;
+    paint();
     toast("Couldn’t sync unread messages. Reload to retry.");
   }
   function listen(id){

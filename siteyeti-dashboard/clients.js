@@ -49,7 +49,9 @@ function identity(c,h,editable=false){
   const avatar=clientAvatar(c,h);
   const picture=editable?`<button type="button" class="edit-picture" data-action="client-picture" data-id="${h(c.id)}" aria-label="Edit profile picture" title="Edit profile picture">
     ${avatar}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>`:avatar;
-  return '<div class="identity">'+picture+'<div><h2>'+h(c.name)+'</h2>'+
+  const name=editable?h(c.name):'<button type="button" class="profile-open" data-action="client-open" data-id="'+h(c.id)+
+    '" aria-label="View profile for '+h(c.name)+'">'+h(c.name)+'</button>';
+  return '<div class="identity">'+picture+'<div><h2>'+name+'</h2>'+
     (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h([c.email,c.username&&"@"+c.username].filter(Boolean).join(" · ")||"No login assigned")+'</small></div></div>';
 }
 function access(c){
@@ -65,13 +67,13 @@ function balanceBadge({escapeText:h,price},id,balance){
 }
 
 export function directory(ctx){
-  const {data,escapeText:h,btn}=ctx;
+  const {data,escapeText:h}=ctx;
   const balances=clientBalances(data.invoices);
   const cards=[...data.clients].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
     const active=data.sites.filter(s=>s.clientId===c.id&&s.active).length;
     const balance=balances.get(c.id);
     return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+(balance?.unpaid||0)+'</b> Unpaid</span></div>'+
-      balanceBadge(ctx,c.id,balance)+'<div class="split">'+access(c)+btn("View profile","client-open",c.id)+'</div></article>';
+      '<div class="split">'+access(c)+balanceBadge(ctx,c.id,balance)+'</div></article>';
   }).join("");
   const old=[...new Set(data.invoices.filter(i=>!i.clientId).map(i=>i.invoice.client.trim()).filter(Boolean))];
   return (cards?'<div class="profiles">'+cards+'</div>':'<div class="panel empty"><img src="assets/yeti-face.svg" alt=""><h2>Create Your First Client</h2><p>Manage portal access, projects, invoices and messages in one profile.</p></div>')+
@@ -262,9 +264,10 @@ function credentialForm(ctx,c){
 }
 function assetForm(ctx,c,site){
   const {data,db,uid,escapeText:h}=ctx;
-  const id=c?.id||site?.clientId;
+  const id=site?.companyOwned?"company":c?.id||site?.clientId;
   const box=form(site?"Edit Site or Tool":"New Site or Tool",
-    '<label>Client<select name="clientId"><option value="">Unassigned</option>'+data.clients.map(user=>'<option value="'+h(user.id)+'" '+(user.id===id?"selected":"")+'>'+h(user.name)+'</option>').join("")+'</select></label>'+
+    '<label>Owner<select name="clientId"><option value="">Unassigned</option><option value="company" '+(id==="company"?"selected":"")+'>VGDev LLC</option>'+
+    data.clients.map(user=>'<option value="'+h(user.id)+'" '+(user.id===id?"selected":"")+'>'+h(user.name)+'</option>').join("")+'</select></label>'+
     '<label>Type<select name="kind"><option>Site</option><option '+(site?.kind==="Tool"?"selected":"")+'>Tool</option></select></label>'+
     '<label>Name<input name="label" maxlength="120" value="'+h(site?.label)+'" placeholder="Defaults to the domain"></label>'+
     '<label>HTTPS address<input name="url" required maxlength="500" value="'+h(site?.url)+'" placeholder="example.com"></label>'+
@@ -277,7 +280,9 @@ function assetForm(ctx,c,site){
       const url=new URL(raw.includes("://")?raw:"https://"+raw);
       if(url.protocol!=="https:"||url.port||url.search||url.hash||url.username||url.password||!/^[a-z0-9.-]+[.][a-z]+$/.test(url.hostname))throw Error("Use a public HTTPS address.");
       if(data.sites.some(s=>s.id!==site?.id&&s.url===url.href))throw Error("Address already saved. Edit the existing entry in Sites.");
-      const entry={clientId:values.clientId,kind:values.kind,label:values.label.trim()||url.host,url:url.href,active:!!values.active,
+      const internal=values.clientId==="company";
+      const entry={clientId:internal?"":values.clientId,...(internal?{companyOwned:true}:{}),
+        kind:values.kind,label:values.label.trim()||url.host,url:url.href,active:!internal&&!!values.active,
         result:site?.url===url.href?site.result:"Checking…",by:uid,updated:serverTimestamp()};
       const linked=entry.kind==="Site"&&!!entry.clientId;
       const keep=linked&&site?.portalId&&entry.clientId===site.clientId&&entry.url===site.url;
@@ -290,18 +295,24 @@ function assetForm(ctx,c,site){
       if(site)await runTransaction(db,async tx=>{
         const ref=doc(db,"sites",site.id);
         const latest=(await tx.get(ref)).data();
-        if(!latest||["clientId","kind","label","url","active","portalId","sitePortal"].some(k=>latest[k]!==site[k]))
+        if(!latest||["clientId","companyOwned","kind","label","url","active","portalId","sitePortal"].some(k=>latest[k]!==site[k]))
           throw Error("Site changed. Reopen it before editing.");
         tx.set(ref,{...entry,result:latest.url===entry.url?latest.result:entry.result});
       });
       else await addDoc(collection(db,"sites"),entry);
     });
   const fields=box.querySelector("form").elements;
+  let share=fields.active.checked;
   function update(){
-    const canLink=fields.kind.value==="Site"&&!!fields.clientId.value;
+    const internal=fields.clientId.value==="company";
+    if(!fields.active.disabled)share=fields.active.checked;
+    fields.active.disabled=internal;
+    fields.active.checked=!internal&&share;
+    const canLink=!internal&&fields.kind.value==="Site"&&!!fields.clientId.value;
     fields.sitePortal.disabled=!canLink;
     if(!canLink)fields.sitePortal.checked=false;
-    box.querySelector("#portal-hint").textContent=fields.kind.value!=="Site"?"Available for websites only.":
+    box.querySelector("#portal-hint").textContent=internal?"VGDev LLC sites are visible only to admins. Health checks stay on.":
+      fields.kind.value!=="Site"?"Available for websites only.":
       !canLink?"Assign a client to enable employee logins.":
       !fields.sitePortal.checked&&site?.portalId?"Pauses access and keeps existing logins.":
       fields.sitePortal.checked&&!fields.active.checked?"Activate this site to allow employee sign-in.":

@@ -27,7 +27,7 @@ export function searchIndex(section,data,portal=false){
   for(const [i,row] of rows.entries()){
     const owner=clients.get(section==="Billing"?row.client:row.clientId);
     let fields;
-    if(section==="Sites")fields=[row.label,row.url,row.kind||"Site",owner||"Unassigned"];
+    if(section==="Sites")fields=[row.label,row.url,row.kind||"Site",row.companyOwned?"VGDev LLC":owner||"Unassigned"];
     if(section==="Clients")fields=[clients.get(row.id),...(sitesByClient.get(row.id)||[])];
     if(section==="Messages")fields=[owner,row.email,row.archivedName];
     if(section==="Billing")fields=[owner,row.name,row.description,row.cycle,row.currency];
@@ -95,6 +95,9 @@ export function createListSearch(){
       for(const {el,text} of rows){
         el.hidden=!!(filtered&&!el.querySelector(".balance-late"))||active&&!match(text);
         if(!el.hidden)visible++;
+      }
+      if(section==="Sites"){
+        for(const group of content.querySelectorAll("[data-site-group]"))group.hidden=!group.querySelector(".site-card:not([hidden])");
       }
       if(section==="Proposals"){
         for(const group of content.children)group.hidden=active&&!group.querySelector(".offer-tile:not([hidden])");

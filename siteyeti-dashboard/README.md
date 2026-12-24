@@ -115,7 +115,9 @@ Search Sites by name, domain or linked client. Search Clients by contact, email,
 
 ### Planning and navigation
 
-Open **Planning → New note** to share a plain-text note with every admin. Open a card to read the full text, edit, pin or delete it. Pins and deletions apply to the whole team. Search covers titles, note text and the most recent editor. Notes use your saved reply name or your account email. If someone else saves first, copy your draft before reopening the latest version.
+On **Overview**, the **Planning Notes** widget shows up to three shared notes, pinned first. Select **New note** to share a note with every admin. Open a card to read, edit, pin or delete it. Choose **View all** to search titles, note text and the most recent editor. Pins and deletions apply to the whole team. Notes use your saved reply name or your account email. If someone else saves first, copy your draft before reopening the latest version.
+
+The admin sidebar groups **Demos** and **Email** under **Marketing**.
 
 Drag the dotted handle left to close the sidebar or right to open it. On mobile, drag up or down from the bottom edge of the navigation. You can also click, tap or use the keyboard. The browser remembers each account’s preference.
 

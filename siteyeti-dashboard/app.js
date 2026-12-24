@@ -3,6 +3,7 @@ import {checkout,localPayments,productionPayments,watchPaymentPlans,offerAutopay
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
 import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,updateDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
 import {trackUnread,observeThread,chatFolders} from "./unread.js";
+import {adminOverview,paintSupport,refreshClock} from "./overview.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
 import {loginWithUsername,loginError} from "./credentials.js";
@@ -14,7 +15,7 @@ import {invoiceCards,invoiceProgress,paymentLabel} from "./document-cards.js";
 import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
 import {ranges,revenueReport,revenuePage,overviewMetrics,bindMonthlyChart} from "./revenue.js";
-import {mountPlanning,mountClientNotes} from "./planning.js";
+import {mountPlanning,mountPlanningWidget,mountClientNotes} from "./planning.js";
 import {mountDemos} from "./demos.js";
 import {mountClientWork} from "./client-work.js";
 import {syncInvoiceItems} from "./invoice-work.js";
@@ -56,9 +57,11 @@ const paths={
  Settings:"M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z",
  Analytics:"M3 3v18h18M7 16v-4m5 4V6m5 10V9"
 };
-const adminSections=Object.keys(paths).filter(name=>!["Analytics","Settings","Site Portal"].includes(name));
+const workspaceSections=["Overview","Clients","Sites","Documents","Billing","Products","Revenue","Messages"];
+const marketingSections=["Demos","Email"];
+const adminSections=[...workspaceSections,...marketingSections,"Planning"];
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
-let replyName="",unread,selectedSite="",stopPlanning,stopDemos,siteDirectory,clientPanels;
+let replyName="",unread,selectedSite="",stopPlanning,planningWidget,stopDemos,siteDirectory,clientPanels;
 let proposalSignature,editAccount;
 let archiveOpen=false;
 const data={invoices:[],sites:[],rooms:[],proposals:[],products:[],expenses:[]};
@@ -225,6 +228,8 @@ function reset(){
   listSearch.reset();
   stopPlanning?.();
   stopPlanning=null;
+  planningWidget?.stop();
+  planningWidget=null;
   stopDemos?.();
   stopDemos=null;
   resetEmail();
@@ -375,7 +380,8 @@ async function authorize(account){
   setupDrawer();
   $("#gate").hidden=true;
   $("#workspace").hidden=false;
-  if(!review)unread=trackUnread(db,account.uid,!!(portal||invite),showPreview,toast);
+  if(!review)unread=trackUnread(db,account.uid,!!(portal||invite),showPreview,toast,
+    (inbox,failed)=>paintSupport(data,inbox,failed,escapeText));
   if(portal){
     if(!permit.data()?.active||(password?permit.data().passwordUid!==account.uid:permit.data().email!==account.email))return blocked();
     passwordSession=password;
@@ -488,7 +494,8 @@ function sites(list,cards=section==="Sites"){
     const kind=s.kind||"Site";
     const address=s.url.slice(8).replace(/\/$/,"");
     const name=s.label||address;
-    const client=names.get(s.clientId);
+    const client=s.companyOwned?"VGDev LLC":names.get(s.clientId);
+    const inactive=!s.companyOwned&&s.active===false;
     const checkState=siteChecks.get(s.id);
     const local=checkState?.url===s.url?checkState:null;
     const [label,status]=siteStatus(!navigator.onLine?"Browser offline":local?.running?"Checking…":local?.unsaved||s.result);
@@ -497,7 +504,7 @@ function sites(list,cards=section==="Sites"){
     const check=portal?'<button data-action="portal-nav" data-id="Analytics" data-site="'+escapeText(s.id)+'">View analytics</button>':btn("Check","check",s.id);
     const access=s.sitePortal&&s.portalId?btn("Site Portal","site-access",s.id,"portal-open"):"";
     if(!cards){
-      const details=[kind,portal?address:client,s.active===false?"Inactive":"",!portal&&when(s.updated)].filter(Boolean);
+      const details=[kind,portal?address:client,inactive?"Inactive":"",!portal&&when(s.updated)].filter(Boolean);
       return '<div class="row"><div>'+link+'<small>'+escapeText(details.join(" · "))+'</small></div><div class="tools">'+badge+check+access+'</div></div>';
     }
     const icon=kind==="Tool"?"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z":paths.Sites;
@@ -507,22 +514,36 @@ function sites(list,cards=section==="Sites"){
       '<iframe title="Preview of '+escapeText(name)+'" loading="lazy" sandbox="allow-scripts" credentialless referrerpolicy="no-referrer" tabindex="-1" inert src="'+escapeText(s.url)+'"></iframe></a>'+
       '<div class="site-details"><div class="site-top"><span class="site-kind '+(kind==="Tool"?"tool":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>'+escapeText(kind)+'</span>'+badge+'</div>'+
       '<div class="site-info"><h2>'+link+'</h2><small title="'+escapeText(address)+'">'+escapeText(address)+'</small>'+
-      '<div class="site-owner">'+(s.active===false?'<span class="tag">Inactive</span>':"")+'<span title="'+escapeText(owner)+'">'+escapeText(owner)+'</span></div></div>'+
+      '<div class="site-owner">'+(inactive?'<span class="tag">Inactive</span>':"")+'<span title="'+escapeText(owner)+'">'+escapeText(owner)+'</span></div></div>'+
       '<div class="site-controls">'+check+access+(portal?"":btn("Edit","asset-edit",s.id)+btn("Remove","removeSite",s.id,"link danger"))+'</div></div></article>';
   }).join("");
   return cards?'<div class="site-grid">'+items+'</div>':items;
 }
+function siteDirectoryPage(){
+  if(!data.sites.length)return sites([]);
+  const group=(key,title,rows)=>'<section data-site-group="'+key+'"'+(rows.length?"":" hidden")+'><h2>'+title+'</h2>'+
+    (rows.length?sites(rows,true):'<div class="site-grid"></div>')+'</section>';
+  return group("company","VGDev LLC",data.sites.filter(s=>s.companyOwned))+
+    group("other","Client &amp; Unassigned Sites",data.sites.filter(s=>!s.companyOwned))+
+    '<p>Checks refresh every five minutes while this page is open. Reachable means the server responded but hid its HTTP status. If a preview is blocked, open the site directly.</p>';
+}
 // Keep live preview frames mounted when Firestore updates a status or another record.
 function renderContent(html){
-  const grid=$(".site-grid");
-  if(section!=="Sites"||grid?.parentElement!==$("#content")||!data.sites.length){
+  const groups=document.querySelectorAll("#content > [data-site-group]");
+  if(portal||section!=="Sites"||!groups.length||!data.sites.length){
     $("#content").innerHTML=html;
     return;
   }
   const next=document.createElement("template");
   next.innerHTML=html;
+  for(const group of groups){
+    const updated=next.content.querySelector('[data-site-group="'+group.dataset.siteGroup+'"]');
+    syncSiteGrid(group.querySelector(".site-grid"),updated);
+  }
+}
+function syncSiteGrid(grid,updatedGroup){
   const previous=new Map([...grid.children].map(card=>[card.dataset.site,card]));
-  for(const card of next.content.querySelectorAll(".site-card")){
+  for(const card of updatedGroup.querySelectorAll(".site-card")){
     const old=previous.get(card.dataset.site);
     previous.delete(card.dataset.site);
     if(!old)grid.prepend(card);
@@ -560,6 +581,11 @@ function render(){
     clientPanels.stop();
     clientPanels=null;
   }
+  const showOverview=!portal&&!invite&&!review&&section==="Overview";
+  if(planningWidget&&!showOverview){
+    planningWidget.stop();
+    planningWidget=null;
+  }
   if(stopPlanning){
     if(section==="Planning")return paintDocumentBadge(documentQueue(data,portal).total);
     stopPlanning();
@@ -576,7 +602,6 @@ function render(){
   if(activeClient&&sameRoom)clientDraft=draft||"";
   stopChat?.();
   const portals=portal?clientPortals(data):[];
-  const sections=portal?clientSections(portals):adminSections;
   if(section==="Site Portal"&&!portals.length)section="Sites";
   const currentPortal=section==="Site Portal"&&(portals.find(s=>s.id===selectedSite)||portals[0]);
   if(siteDirectory&&(!currentPortal||["id","portalId","label","url"].some(k=>siteDirectory.site[k]!==currentPortal[k]))){
@@ -586,7 +611,11 @@ function render(){
   const label=name=>portal&&name==="Messages"?"Support":name;
   const badge='<span class="unread-count" hidden></span>';
   const queue=documentQueue(data,portal);
-  $("nav").innerHTML=invite?"":sections.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(section===name?"active":"")+'"><svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"||name==="Documents"?badge:"")+'</button>').join("");
+  const selected=section==="Planning"?"Overview":section;
+  const navigation=names=>names.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(selected===name?"active":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"||name==="Documents"?badge:"")+'</button>').join("");
+  $("nav").innerHTML=invite?"":portal?navigation(clientSections(portals)):navigation(workspaceSections)+
+    '<div class="marketing-nav" role="group" aria-labelledby="marketing-title"><h2 id="marketing-title">Marketing</h2>'+
+    navigation(marketingSections)+'</div>';
   paintDocumentBadge(queue.total);
   unread?.paint();
   $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -655,9 +684,7 @@ function render(){
         '<option value="'+key+'" '+(key===reportView.range?"selected":"")+'>'+name+'</option>').join("")+'</select>';
       html='<div class="split">'+tabs+range+'</div>'+warning+(financeTab==="Revenue"?finance():"");
       if(financeTab==="Revenue")html+=forecastPanel(context(),money);
-    }else html=finance();
-    if(section==="Overview")html+='<section class="panel"><div class="split"><h2>Recent Proposals</h2>'+btn("View all","nav","Proposals","link")+'</div>'+proposalList(context(),data.proposals.slice(0,3))+'</section>';
-    if(section==="Overview")html+='<div class="'+(data.invoices.length>1?"offer-stack":"wide")+'"><section class="offer-group"><div class="split"><h2>Recent Invoices</h2>'+btn("View all","nav","Invoices","link")+'</div>'+invoiceList(data.invoices.slice(0,4))+'</section><section class="panel"><div class="split"><h2>Site Health</h2>'+btn("Manage","nav","Sites","link")+'</div>'+sites(data.sites.slice(0,4))+'</section></div>';
+    }else html=adminOverview({...context(),paths,sites},queue,finance(),siteChecks,navigator.onLine);
   }else if(section==="Demos"){
     stopDemos=mountDemos(context(),$("#content"),$("#actions"));
     return;
@@ -699,7 +726,7 @@ function render(){
     html=client?profile({...context(),paths,sites},client,clientTab):directory(context());
   }else if(section==="Sites"){
     $("#actions").innerHTML=btn("+ Add site or tool","client-asset","","primary");
-    html=sites(data.sites)+(data.sites.length?'<p>Checks refresh every five minutes while this page is open. Reachable means the server responded but hid its HTTP status. If a preview is blocked, open the site directly.</p>':"");
+    html=siteDirectoryPage();
   }else if(section==="Email"){
     emailPage(context(),$("#content"),$("#actions"));
     return;
@@ -708,6 +735,16 @@ function render(){
     html=messages();
   }
   renderContent(html);
+  if(showOverview){
+    refreshClock();
+    const panel=$(".planning-widget");
+    if(planningWidget)panel.replaceWith(planningWidget.panel);
+    else{
+      const stop=mountPlanningWidget({...context(),editor:()=>replyName||user.email},panel);
+      const clockTimer=setInterval(refreshClock,10000);
+      planningWidget={panel,stop(){clearInterval(clockTimer);stop();}};
+    }
+  }
   const panel=activeClient&&$(".client-notes,.client-work");
   if(panel){
     if(clientPanels){
@@ -852,7 +889,7 @@ function promptForm(title,fields,submit,button="Save"){
 }
 function refreshSites(){
   if(!user||portal||review||invite||document.hidden||!navigator.onLine)return;
-  const visible=section==="Sites"?data.sites:section==="Overview"?data.sites.slice(0,4):[];
+  const visible=section==="Sites"||section==="Overview"?data.sites:[];
   let available=4-[...siteChecks.values()].filter(x=>x.running).length;
   for(const site of visible){
     const last=siteChecks.get(site.id);
@@ -1117,6 +1154,7 @@ document.addEventListener("click",async e=>{
       selectSection(id);
       financeTab="Revenue";
       render();
+      if(id==="Planning"||id==="Overview")window.scrollTo(0,0);
     }
     if(action.startsWith("template-"))return await templateAction(context(),action,id);
     if(["contract-new","contract-preview","contract-edit","contract-copy"].includes(action))return editTemplate(context(),action,id);
@@ -1169,6 +1207,11 @@ document.addEventListener("click",async e=>{
       await changeInvoice(id,invoice.revision,null);
       toast("Invoice deleted");
     }
+    if(action==="check-warning"){
+      const site=data.sites.find(x=>x.id===id);
+      button.querySelector("b").textContent="Checking…";
+      try{await checkSite(site);}finally{button.querySelector("b").textContent="Check";}
+    }
     if(action==="check"){button.textContent="Checking…";await checkSite(data.sites.find(x=>x.id===id));}
     if(action==="removeSite" && confirm("Remove this site from monitoring?"))await deleteDoc(doc(db,"sites",id));
     if(action==="newRoom")newRoom();
@@ -1186,9 +1229,11 @@ document.addEventListener("click",async e=>{
       toast(archived?"Chat archived":"Chat restored to inbox");
     }
     if(action==="room"){
+      const fromOverview=section==="Overview";
       section="Messages";roomId=id;
       if(id)archiveOpen=chatFolders(data).archived.has(id);
       syncInbox();render();
+      if(fromOverview)window.scrollTo(0,0);
     }
   }catch(error){toast(error.message);}
   finally{button.disabled=false;if(action==="check")button.textContent="Check";}
