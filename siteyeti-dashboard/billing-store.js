@@ -28,7 +28,8 @@ export async function issuePlan(ctx,plan,today=businessDate()){
   const {db,uid}=ctx;
   // The web SDK cannot query in a transaction. Discover candidates from
   // the server, then re-read every member before advancing any schedule.
-  const members=plan.cycle==="once"?[plan]:(await getDocsFromServer(query(collection(db,"billPlans"),where("clientId","==",plan.clientId))))
+  const members=plan.cycle==="once"?[plan]:(await getDocsFromServer(query(collection(db,"billPlans"),
+    where("clientId","==",plan.clientId),where("next","==",plan.next))))
     .docs.map(d=>({...d.data(),id:d.id})).filter(q=>sameBill(plan,q));
   const key=invoiceKey([...members].sort((a,b)=>a.id<b.id?-1:1)[0]||plan);
   return runTransaction(db,async tx=>{

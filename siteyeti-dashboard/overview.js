@@ -24,7 +24,7 @@ export function siteWarnings(sites,checks){
     const check=checks.get(site.id);
     const local=check?.url===site.url?check:null;
     const [label,state]=siteStatus(local?.unsaved||site.result);
-    return state==="bad"?[{site,label,checking:!!local?.running}]:[];
+    return state==="bad"?[{site,label,checking:!!local?.running&&!local.automatic}]:[];
   });
 }
 

@@ -1,3 +1,11 @@
+export const checkInterval=5*60*1000;
+// Probe every five minutes. A stable result only needs a shared heartbeat
+// once per hour. Explicit checks keep their original five-minute cadence.
+export function shouldPublish(site,result,automatic,now=Date.now()){
+  const age=now-(site.updated?.toMillis()||0);
+  return site.result!==result||age<0||age>=(automatic?12:1)*checkInterval;
+}
+
 // A no-cors response proves the server responded, but does not expose its HTTP code.
 export async function probeSite(url,request=fetch){
   const signal=AbortSignal.timeout(9000);

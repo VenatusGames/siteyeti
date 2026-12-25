@@ -70,14 +70,16 @@ export function createListSearch(){
   function bind(section,data,portal,key=section){
     if(!lists[section])return hide();
     const [,selector,placeholder]=lists[section];
-    const index=searchIndex(section,data,portal);
+    // Skip normalizing every document and parsing its line items until a search needs it.
+    let index;
     const rows=[...content.querySelectorAll(selector)].map(el=>({
-      el,text:index.get(el.dataset.record??el.dataset.site??el.dataset.chat??el.dataset.index)||""
+      el,id:el.dataset.record??el.dataset.site??el.dataset.chat??el.dataset.index,
+      late:section==="Clients"&&!!el.querySelector(".balance-late")
     }));
     bar.hidden=false;
     const overdue=section==="Clients"&&document.querySelector("#clients-overdue");
     if(overdue){
-      const total=rows.filter(row=>row.el.querySelector(".balance-late")).length;
+      const total=rows.filter(row=>row.late).length;
       if(!total)overdueOnly.delete(key);
       overdue.hidden=!total;
       overdue.textContent="Overdue ("+total+")";
@@ -93,13 +95,16 @@ export function createListSearch(){
     input.oninput=()=>{
       const filtered=overdue&&overdueOnly.has(key);
       if(overdue)overdue.setAttribute("aria-pressed",String(filtered));
-      const active=!!input.value.trim()||filtered;
+      const searching=!!input.value.trim();
+      const active=searching||filtered;
+      if(searching)index??=searchIndex(section,data,portal);
       queries.set(key,input.value);
       const match=matchesQuery(input.value);
       let visible=0;
-      for(const {el,text} of rows){
-        el.hidden=!!(filtered&&!el.querySelector(".balance-late"))||active&&!match(text);
-        if(!el.hidden)visible++;
+      for(const {el,id,late} of rows){
+        const hidden=!!(filtered&&!late)||searching&&!match(index.get(id)||"");
+        if(el.hidden!==hidden)el.hidden=hidden;
+        if(!hidden)visible++;
       }
       if(section==="Sites"){
         for(const group of content.querySelectorAll("[data-site-group]"))group.hidden=!group.querySelector(".site-card:not([hidden])");

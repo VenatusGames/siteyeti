@@ -544,7 +544,8 @@ dialog p{margin-top:12px}
 footer{justify-content:flex-end;margin-top:20px}
 .document-editor{position:fixed;inset:0;z-index:4;border:none;width:100%;height:100%;background:white}
 body:has(>.document-editor){overflow:hidden}
-.thread{min-height:260px;max-height:47dvh;overflow:auto;padding:16px 5px;display:flex;flex-direction:column;gap:12px}
+.thread{min-height:260px;max-height:47dvh;overflow:auto;overflow-anchor:none;padding:16px 5px;display:flex;flex-direction:column;gap:12px}
+.thread .earlier-messages{flex:none;align-self:center}
 .bubble{align-self:flex-start;max-width:85%;background:#f0f4f7;border-radius:13px;padding:10px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .mine{align-self:flex-end;background:#dcf0ff}
 .bubble small{display:block;margin-bottom:3px;font-size:12px}

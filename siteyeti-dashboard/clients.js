@@ -1,5 +1,5 @@
 import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setDoc,serverTimestamp} from "firebase/firestore";
-import {amounts} from "./amounts.js";
+import {liveRows} from "./workspace-data.js";
 import {clientBalances} from "./client-balances.js";
 import {clientFinances} from "./revenue.js";
 import {changeCredentials,changeOwnPassword} from "./credentials.js";
@@ -23,26 +23,20 @@ export function watchPortal(ctx,id,subscriptions,render){
   listen(doc(db,"clients",id),snap=>{
     if(!snap.data()?.active)return blocked();
     data.clients=[{...snap.data(),id}];
-    render();
+    render("clients");
   });
   const streams={
     billPlans:[],
-    autopayRequests:[],
+    autopayRequests:[where("requested","==",true)],
     invoices:[where("state","in",["open","paid"])],
     sites:[where("active","==",true)],
     proposals:[where("active","==",true),where("state","in",["sent","accepted","declined","converted"])]
   };
   for(const [key,filters] of Object.entries(streams)){
+    const rows=liveRows(key);
     listen(query(collection(db,key),where("clientId","==",id),...filters),snap=>{
-      data[key]=snap.docs.map(d=>{
-        const row={...d.data(),id:d.id};
-        if(key==="invoices"){
-          row.invoice=JSON.parse(row.snapshot);
-          row.amount=amounts(row.invoice).total;
-        }
-        return row;
-      }).sort((a,b)=>b.updated?.toMillis()-a.updated?.toMillis());
-      render();
+      data[key]=rows(snap);
+      render(key);
     });
   }
 }
@@ -75,8 +69,10 @@ export function directory(ctx,potential=false){
   const tab=(label,id,selected)=>'<button data-action="directory-tab" data-id="'+id+'" aria-pressed="'+selected+'">'+
     label+' <span>'+(selected?clients.length:data.clients.length-clients.length)+'</span></button>';
   const tabs=tab("Clients","clients",!potential)+tab("Potential Clients","potential",potential);
+  const siteCounts=new Map();
+  for(const s of data.sites)if(s.active)siteCounts.set(s.clientId,(siteCounts.get(s.clientId)||0)+1);
   const cards=clients.map(c=>{
-    const active=data.sites.filter(s=>s.clientId===c.id&&s.active).length;
+    const active=siteCounts.get(c.id)||0;
     const balance=balances.get(c.id);
     return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+(balance?.unpaid||0)+'</b> Unpaid</span></div>'+
       '<div class="split">'+(potential?'<span class="tag prospect-badge">Potential Client</span>':"")+access(c)+balanceBadge(ctx,c.id,balance)+'</div></article>';
@@ -325,10 +321,12 @@ function assetForm(ctx,c,site){
         entry.sitePortal=!!values.sitePortal;
         entry.portalId=keep?site.portalId:crypto.randomUUID();
       }
+      const fields=["clientId","companyOwned","kind","label","url","active","portalId","sitePortal"];
+      if(site&&fields.every(k=>entry[k]===site[k]))return;
       if(site)await runTransaction(db,async tx=>{
         const ref=doc(db,"sites",site.id);
         const latest=(await tx.get(ref)).data();
-        if(!latest||["clientId","companyOwned","kind","label","url","active","portalId","sitePortal"].some(k=>latest[k]!==site[k]))
+        if(!latest||fields.some(k=>latest[k]!==site[k]))
           throw Error("Site changed. Reopen it before editing.");
         tx.set(ref,{...entry,result:latest.url===entry.url?latest.result:entry.result});
       });

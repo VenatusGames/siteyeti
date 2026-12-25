@@ -74,6 +74,7 @@ function editor(ctx,project,old,day,after){
     '<small>Visible only to siteYeti admins.'+(project?"":" Times display as entered for the whole team.")+'</small>',async v=>{
       for(const key of ["title","notes","owner"])if(key in v)v[key]=v[key].trim();
       if(!v.title)throw Error("Enter a name.");
+      if(old&&Object.keys(v).every(key=>v[key]===old[key]))return ctx.toast("No changes");
       await save(ctx,group,old,v);
       after(v);
       ctx.toast(label+" saved");

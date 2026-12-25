@@ -32,7 +32,9 @@ function editNote(ctx,note){
     '<small>Shared with all siteYeti admins.</small>',async values=>{
       const title=values.title.trim(),body=values.body.trim();
       if(!body||(!client&&!title))throw Error(client?"Enter a note.":"Enter a title and a note.");
-      await writeNote(ctx,note,{title,body,pinned:!!values.pinned});
+      const pinned=!!values.pinned;
+      if(note&&title===note.title&&body===note.body&&pinned===note.pinned)return ctx.toast("No changes");
+      await writeNote(ctx,note,{title,body,pinned});
       ctx.toast("Note saved");
     });
   box.classList.add("planning-dialog");

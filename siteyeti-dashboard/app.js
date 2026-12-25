@@ -1,8 +1,9 @@
 import {initializeApp} from "firebase/app";
 import {checkout,localPayments,productionPayments,watchPaymentPlans,offerAutopay} from "./stripe-checkout.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
-import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,updateDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,orderBy,connectFirestoreEmulator} from "firebase/firestore";
-import {trackUnread,observeThread,chatFolders} from "./unread.js";
+import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,updateDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,where,connectFirestoreEmulator} from "firebase/firestore";
+import {affectsPage,frameUpdates,liveRows,mergeFeeRows} from "./workspace-data.js";
+import {trackUnread,mountHistory,chatFolders} from "./unread.js";
 import {adminOverview,attentionTasks,overviewShortcut,paintSupport,refreshClock} from "./overview.js";
 import {confirmRemoval} from "./confirm-removal.js";
 import {openSiteAccess} from "./site-access.js";
@@ -25,7 +26,7 @@ import {billingState,billingPage,billingSummary,recordPayment,reviewPayment,issu
 import {audit} from "./billing-store.js";
 import {businessDate,paymentState} from "./functions/billing-core.js";
 import {createListSearch} from "./list-search.js";
-import {probeSite,siteStatus} from "./site-health.js";
+import {probeSite,siteStatus,checkInterval,shouldPublish} from "./site-health.js";
 import editor from "./editor.html";
 import {emailPage,resetEmail,recipientFromClient} from "./email.js";
 import {clientAction,directory,profile,ownProfile,watchPortal,passwordDialog,isProspect} from "./clients.js";
@@ -114,8 +115,19 @@ const context=()=>({db,data,btn,arrowOut,price,escapeText,toast,edit,today,revie
   selectSection("Billing");render();window.scrollTo(0,0);
 }});
 const subscriptions=[];
+let loadLibrary,financeCache;
+const updates=frameUpdates(keys=>{
+  if(!user)return;
+  const portalMenuChanged=portal&&keys.includes("sites")&&
+    !$("nav").dataset.view?.startsWith("client"+!!clientPortals(data).length);
+  if(keys.includes("clients"))paintFileRequests();
+  if(keys.includes("ready")||portalMenuChanged||keys.some(key=>affectsPage(key,section,clientId&&!portal?clientTab:"")))return render();
+  if(keys.includes("invoices")||keys.includes("proposals")){
+    $(".document-editor")?.refreshInvoice?.();
+    paintDocumentBadge(documentQueue(data,portal).total);
+  }
+});
 const siteChecks=new Map();
-const checkInterval=5*60*1000;
 const btn=(name,action,id="",style="")=>'<button class="'+style+'" data-action="'+action+'" data-id="'+escapeText(id)+'">'+escapeText(name)+'</button>';
 const empty=(title,body)=>'<div class="empty"><img alt="" src="assets/yeti-face.svg"><h3>'+title+'</h3><p>'+body+'</p></div>';
 function metric(label,value,info,destination){
@@ -232,6 +244,9 @@ function setupDrawer(){
   };
 }
 function reset(){
+  updates.clear();
+  loadLibrary=undefined;
+  financeCache=undefined;
   passwordSession=false;
   clientTab="Overview";clientDraft="";
   archiveOpen=false;
@@ -260,6 +275,7 @@ function reset(){
   Object.assign(filters,{search:"",client:"",billing:""});
   subscriptions.splice(0).forEach(stop=>stop());
   stopChat?.();
+  stopChat=null;
   unread?.close();
   unread=null;
   replyName=selectedSite="";
@@ -416,23 +432,25 @@ async function authorize(account){
     data.clients=[{...permit.data(),id:portal}];
     if(testCheckout){
       payments=localPayments(auth.app);
-      if(payments)watchPaymentPlans(context(),portal,subscriptions);
+      if(payments)watchPaymentPlans({...context(),render:()=>{if(user===account)updates.schedule("payments");}},portal,subscriptions);
     }else if(!EMULATOR_TEST){
       productionPayments(auth.app,portal).then(session=>{
         if(!session||auth.currentUser!==account||clientId!==portal||user!==account)return;
         payments=session;
-        watchPaymentPlans(context(),portal,subscriptions);
-        render();
+        watchPaymentPlans({...context(),render:()=>{if(user===account)updates.schedule("payments");}},portal,subscriptions);
+        updates.schedule("payments");
       }).catch(()=>toast("Online payments are unavailable. Refresh Billing or contact siteYeti."));
     }
-    watchPortal(context(),portal,subscriptions,render);
+    watchPortal(context(),portal,subscriptions,key=>{
+      if(user===account)updates.schedule(key==="clients"?"ready":key);
+    });
     const preference=doc(db,"clients",portal,"preferences","notifications");
     subscriptions.push(onSnapshot(preference,{includeMetadataChanges:true},snap=>{
       notifications={enabled:snap.data()?.emailEnabled!==false,pending:snap.metadata.hasPendingWrites};
-      if(section==="Settings")render();
+      if(section==="Settings")updates.schedule("preferences");
     },()=>{
       notifications={error:true};
-      if(section==="Settings")render();
+      if(section==="Settings")updates.schedule("preferences");
     }));
     return;
   }
@@ -461,7 +479,30 @@ async function authorize(account){
   },()=>{replyName="";proposalSignature=undefined;}));
   editAccount=setup=>editAdminAccount(profileRef,context(),replyName,setup);
   $("#admin-name").onclick=()=>editAccount(false);
-  const ready=new Set();
+  const deferred=new Set(["emailTemplates","proposalTemplates"]);
+  const required=Object.keys(data).filter(key=>!deferred.has(key));
+  const ready=new Set(),started=new Set();
+  let initialized=false,stopFees;
+  // Keep the full ledger out of startup. Fee rows and later reopens are
+  // sufficient for Revenue, including corrections to a prior payment.
+  loadLibrary=key=>{
+    if(started.has(key))return ready.has(key);
+    started.add(key);
+    const source=key==="activity"?"billingLog":key;
+    const read=liveRows(source);
+    subscriptions.push(onSnapshot(collection(db,source),{includeMetadataChanges:key==="activity"},snap=>{
+      if(user!==account)return;
+      // Local cache may only contain the filtered fee rows. Wait for the
+      // complete server snapshot before retiring the two summary streams.
+      if(key==="activity"&&!ready.has(key)&&snap.metadata.fromCache)return;
+      if(ready.has(key)&&snap.docChanges?.().length===0)return;
+      if(key==="activity"){stopFees?.();stopFees=null;}
+      data[source]=ready.has(key)?read(snap):read({docs:snap.docs});
+      ready.add(key);
+      updates.schedule(source);
+    },blocked));
+    return false;
+  };
   subscriptions.push(watchRequests(context(),rows=>{
     if(user!==account)return;
     fileRequests=rows;
@@ -469,37 +510,58 @@ async function authorize(account){
   }));
   let day=businessDate();
   const timer=setInterval(()=>{
-    if(user&&ready.size===Object.keys(data).length)issueReady(context(),billing);
+    if(user===account&&initialized)issueReady(context(),billing);
     const next=businessDate();
-    if(day!==next&&section==="Clients"&&ready.size===Object.keys(data).length)render();
+    if(day!==next&&initialized&&["Clients","Calendar","Projects","Billing","Revenue","Overview"].includes(section))updates.schedule("ready");
     day=next;
   },60000);
   subscriptions.push(()=>clearInterval(timer));
-  for(const key of Object.keys(data)){
-    subscriptions.push(onSnapshot(collection(db,key),{includeMetadataChanges:key==="billPlans"},snapshot=>{
-      if(!user)return;
-      data[key]=snapshot.docs.map(d=>{
-        const entry={...d.data(),id:d.id};
-        if(key==="invoices"){
-          entry.invoice=JSON.parse(entry.snapshot);
-          entry.amount=amounts(entry.invoice).total;
-        }
-        return entry;
-      }).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
-      ready.add(key);
-      if(key==="rooms"||key==="clients")syncInbox();
+  function received(key,pending){
+    const first=!initialized;
+    ready.add(key);
+    if(!initialized)initialized=required.every(k=>ready.has(k));
+    if(!initialized)return;
+    if(first||key==="rooms"||key==="clients")syncInbox();
+    updates.schedule(first?"ready":key);
+    if(!pending&&(first||key==="billPlans"||key==="clients"))issueReady(context(),billing);
+  }
+  for(const key of required){
+    const ref=collection(db,key);
+    if(key==="billingLog"){
+      // Independent single-field indexes also cover older reopens without a fee field.
+      const parts=new Map();
+      const stops=[where("fee",">",0),where("action","==","open")].map(filter=>{
+        const read=liveRows(key);
+        return onSnapshot(query(ref,filter),snap=>{
+          if(user!==account||ready.has("activity"))return;
+          parts.set(filter,read(snap));
+          if(parts.size!==2)return;
+          data.billingLog=mergeFeeRows(...parts.values());
+          received(key,false);
+        },blocked);
+      });
+      stopFees=()=>stops.forEach(stop=>stop());
+      subscriptions.push(stopFees);
+      continue;
+    }
+    const source=key==="autopayRequests"?query(ref,where("requested","==",true)):ref;
+    const read=liveRows(key);
+    const stop=onSnapshot(source,{includeMetadataChanges:key==="billPlans"},snapshot=>{
+      if(user!==account)return;
+      if(key==="billPlans"&&ready.has(key)&&snapshot.docChanges?.().length===0){
+        if(initialized&&!snapshot.metadata.hasPendingWrites)issueReady(context(),billing);
+        return;
+      }
+      data[key]=read(snapshot);
       if(key==="proposals" && !snapshot.metadata.hasPendingWrites)convertAccepted(context());
-      if(ready.size===Object.keys(data).length && !(section==="Messages" && roomId && key!=="rooms")){
-        render();
-        if(!snapshot.metadata.hasPendingWrites)issueReady(context(),billing);
-      }else if(key==="proposals"||key==="invoices")paintDocumentBadge(documentQueue(data,portal).total);
+      received(key,snapshot.metadata.hasPendingWrites);
     },error=>{
       if(key!=="expenses")return blocked(error);
       expenseError=true;
       data.expenses=[];
-      ready.add(key);
-      if(ready.size===Object.keys(data).length)render();
-    }));
+      received(key,false);
+    });
+    subscriptions.push(stop);
   }
 }
 start().catch(blocked);
@@ -510,7 +572,12 @@ function invoiceList(list,compact=false){
 }
 function finance(){
   const overview=section==="Overview";
-  const report=revenueReport(data,money,today(),overview?"all":reportView.range);
+  const day=today(),range=overview?"all":reportView.range;
+  const inputs=[money,day,range,data.clients,data.invoices,data.expenses,data.billingLog];
+  if(!financeCache||inputs.some((v,i)=>v!==financeCache.inputs[i])){
+    financeCache={inputs,report:revenueReport(data,money,day,range)};
+  }
+  const {report}=financeCache;
   const ctx={...context(),metric,when,expenseError};
   return overview?overviewMetrics(ctx,report):revenuePage(ctx,report,reportView);
 }
@@ -525,8 +592,8 @@ function sites(list,cards=section==="Sites"){
     const inactive=!s.companyOwned&&s.active===false;
     const checkState=siteChecks.get(s.id);
     const local=checkState?.url===s.url?checkState:null;
-    const [label,status]=siteStatus(!navigator.onLine?"Browser offline":local?.running?"Checking…":local?.unsaved||s.result);
-    const badge='<span class="tag '+status+'" title="Updated '+escapeText(when(s.updated))+'">'+escapeText(label)+'</span>';
+    const [label,status]=siteStatus(!navigator.onLine?"Browser offline":local?.running&&!local.automatic?"Checking…":local?.unsaved||s.result);
+    const badge='<span class="tag '+status+'" title="Shared status updated '+escapeText(when(s.updated))+'">'+escapeText(label)+'</span>';
     const link='<a class="out-link" href="'+escapeText(s.url)+'" title="'+escapeText(s.url)+'" target="_blank" rel="noopener noreferrer"><span>'+escapeText(name)+'</span>'+arrowOut+'</a>';
     const check=portal?'<button data-action="portal-nav" data-id="Analytics" data-site="'+escapeText(s.id)+'">View Analytics</button>':btn("Check","check",s.id);
     const access=s.sitePortal&&s.portalId?btn("Site Portal","site-access",s.id,"portal-open"):"";
@@ -615,6 +682,7 @@ function paintFileRequests(){
 }
 function render(){
   if(!user)return;
+  updates.clear();
   const viewer=$(".signed-view");
   if(viewer&&!visibleContracts().some(p=>p.id===viewer.dataset.record))viewer.close();
   const activeClient=!portal&&section==="Clients"&&data.clients.find(c=>c.id===clientId);
@@ -655,10 +723,17 @@ function render(){
     stopDemos=null;
   }
   $(".document-editor")?.refreshInvoice?.();
-  const draft=$("#compose textarea")?.value;
-  const sameRoom=$("#compose")?.dataset.room===roomId;
+  const composer=$("#compose");
+  const input=composer?.querySelector("textarea");
+  const draft=input?.value;
+  const sameRoom=composer?.dataset.room===roomId;
+  const typing=input===document.activeElement;
   if(activeClient&&sameRoom)clientDraft=draft||"";
-  stopChat?.();
+  const keepThread=stopChat&&stopChat.room===roomId&&
+    (section==="Messages"||activeClient&&clientTab==="Messages");
+  const previousThread=keepThread&&$(".thread");
+  const previousScroll=previousThread?.scrollTop;
+  if(!previousThread){stopChat?.();stopChat=null;}
   const portals=portal?clientPortals(data):[];
   if(section==="Site Portal"&&!portals.length)section="Sites";
   const currentPortal=section==="Site Portal"&&(portals.find(s=>s.id===selectedSite)||portals[0]);
@@ -673,12 +748,17 @@ function render(){
   const navigation=names=>names.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(selected===name?"active":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"||name==="Documents"?badge:"")+'</button>').join("");
   const navGroup=(id,title,sections)=>'<div class="nav-group '+id+'-nav" role="group" aria-labelledby="'+id+'-title">'+
     '<h2 id="'+id+'-title">'+title+'</h2>'+navigation(sections)+'</div>';
-  $("nav").innerHTML=invite?"":portal?navigation(clientSections(portals)):
-    navGroup("dashboard","siteYeti Dashboard",workspaceSections)+navGroup("planning","Planning",planningSections)+navGroup("marketing","Marketing",marketingSections);
-  paintFileRequests();
+  const nav=$("nav");
+  const navKey=invite?"":(portal?"client"+!!portals.length:"team")+selected;
+  if(!nav.childElementCount||nav.dataset.view!==navKey){
+    nav.dataset.view=navKey;
+    nav.innerHTML=invite?"":portal?navigation(clientSections(portals)):
+      navGroup("dashboard","siteYeti Dashboard",workspaceSections)+navGroup("planning","Planning",planningSections)+navGroup("marketing","Marketing",marketingSections);
+    paintFileRequests();
+    $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
   paintDocumentBadge(queue.total);
   unread?.paint();
-  $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
   $("#title").textContent=label(section);
   const currencies=["USD","CAD","GBP","EUR","AUD","NZD","INR","ZAR","PHP","SGD"];
   const currency='<select aria-label="Reporting currency" id="money">'+currencies.map(c=>'<option '+(money===c?"selected":"")+'>'+c+'</option>').join("")+'</select>';
@@ -698,6 +778,13 @@ function render(){
       (counts[name]?' <span class="tag signature-pending" title="Awaiting your action">'+counts[name]+'</span>':"")+'</button>').join("");
   }
   let html="";
+  const libraryKey=section==="Email"?"emailTemplates":documents&&documentTab==="Templates"?"proposalTemplates":
+    section==="Billing"&&billing.tab==="Transactions"?"activity":"";
+  if(!portal&&libraryKey&&loadLibrary&&!loadLibrary(libraryKey)){
+    listSearch.hide();
+    $("#content").textContent="Loading…";
+    return;
+  }
   if(section==="Billing"){
     billingPage({...context(),currencies,money,listSearch},billing,!!portal,$("#content"),$("#actions"));
     return;
@@ -852,10 +939,19 @@ function render(){
     bindMonthlyChart($("#content"),reportView);
   }
   refreshSites();
-  if($("#compose")){
+  if(previousThread&&sameRoom&&composer&&$("#compose")){
+    $("#compose").replaceWith(composer);
+    if(typing)input.focus({preventScroll:true});
+  }else if($("#compose")){
     $("#compose").dataset.room=roomId;
     if(activeClient)$("#compose textarea").value=clientDraft;
     else if(sameRoom&&draft)$("#compose textarea").value=draft;
+  }
+  if(previousThread&&$(".thread")){
+    $(".thread").replaceWith(previousThread);
+    previousThread.scrollTop=previousScroll;
+  }else if(stopChat){
+    stopChat();stopChat=null;
   }
   if($(".thread")&&roomId)watchChat();
 }
@@ -923,19 +1019,13 @@ function watchChat(){
   const thread=$(".thread");
   if(!thread)return;
   const ref=collection(db,"rooms",room,"messages");
-  const reader=unread;
-  const visibility=observeThread(thread,through=>reader?.mark(room,through));
-  const stop=onSnapshot(query(ref,orderBy("updated")),snapshot=>{
-    let through;
-    thread.innerHTML=snapshot.docs.map(d=>{
-      const m=d.data();
-      if(m.staff===!!(portal||invite)&&m.updated)through=m.updated;
-      return '<div class="bubble '+(m.by===user.uid?"mine":"")+'"><small>'+escapeText(m.staff?m.senderName||"siteYeti":"Client")+' · '+when(m.updated)+'</small>'+escapeText(m.body)+'</div>';
-    }).join("")||'<p>No messages yet.</p>';
-    thread.scrollTop=thread.scrollHeight;
-    visibility.update(through);
-  },blocked);
-  stopChat=()=>{visibility.close();stop();};
+  if(!stopChat){
+    stopChat=mountHistory({reader:unread,room,ref,thread,blocked,toast,bubble:m=>({
+      incoming:m.staff===!!(portal||invite),
+      html:'<div class="bubble '+(m.by===user.uid?"mine":"")+'"><small>'+escapeText(m.staff?m.senderName||"siteYeti":"Client")+' · '+when(m.updated)+'</small>'+escapeText(m.body)+'</div>'
+    })});
+    stopChat.room=room;
+  }
   const form=$("#compose");
   if(form)form.onsubmit=async e=>{
     e.preventDefault();
@@ -984,8 +1074,10 @@ function refreshSites(){
   for(const site of visible){
     const last=siteChecks.get(site.id);
     if(last?.url===site.url&&(last.running||Date.now()-last.time<checkInterval))continue;
+    const age=Date.now()-(site.updated?.toMillis()||0);
+    if(!last&&age>=0&&age<checkInterval&&site.result&&!["Checking…","Unchecked"].includes(site.result))continue;
     if(available--<=0)break;
-    checkSite(site).catch(()=>toast("Could not save the site status."));
+    checkSite(site,true).catch(()=>toast("Could not save the site status."));
   }
 }
 setInterval(refreshSites,30000);
@@ -995,31 +1087,33 @@ function connectivityChanged(){
 }
 window.addEventListener("online",connectivityChanged);
 window.addEventListener("offline",connectivityChanged);
-async function checkSite(site){
+async function checkSite(site,automatic=false){
   if(!site)return;
   if(!navigator.onLine)return toast("Reconnect to check this site.");
   const {id,url}=site;
   const last=siteChecks.get(id);
   if(last?.url===url&&last.running)return;
-  const state={url,running:true};
+  const state={url,running:true,automatic};
   siteChecks.set(id,state);
   try{
     const result=await probeSite(url);
     if(siteChecks.get(id)!==state||!navigator.onLine)return;
+    const latest=data.sites.find(s=>s.id===id);
+    if(latest?.url!==url||!shouldPublish(latest,result,automatic))return;
     state.unsaved=result;
     const ref=doc(db,"sites",id);
     await runTransaction(db,async tx=>{
       const current=(await tx.get(ref)).data();
       if(siteChecks.get(id)!==state||current?.url!==url)return;
-      if(current.result!==result||Date.now()-(current.updated?.toMillis()||0)>=checkInterval)
-        tx.update(ref,{result,...stamp()});
+      if(shouldPublish(current,result,automatic))tx.update(ref,{result,...stamp()});
     });
     state.unsaved=null;
   }finally{
     if(siteChecks.get(id)===state){
       state.running=false;
       state.time=navigator.onLine?Date.now():0;
-      if(showsSiteHealth())render();
+      if((!automatic||state.unsaved||last?.unsaved)&&showsSiteHealth())updates.schedule("sites");
+      if(automatic&&showsSiteHealth())queueMicrotask(refreshSites);
     }
   }
 }

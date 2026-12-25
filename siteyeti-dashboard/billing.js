@@ -344,8 +344,9 @@ export function billingPage(ctx,view,portal,content,actions){
   }else{
     const history=rows.filter(r=>r.state==="paid"||r.settlement).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
     group("Payment History",history.map(invoiceRow).join(""),"No recorded payments yet.");
+    const numbers=new Map(rows.map(r=>[r.id,r.invoice.number]));
     if(!portal)group("Activity Log",data.billingLog.filter(x=>scoped(x)&&x.currency===currency).map(x=>{
-      const id=rows.find(r=>r.id===x.target)?.invoice.number||"Schedule";
+      const id=numbers.get(x.target)||"Schedule";
       const description=owner(x.clientId)+" · "+id;
       return row([description,x.reference,x.action].join(" "),'<div><strong>'+h(description)+'</strong><small>'+h(timeLabel(x.updated)+" · "+x.reference)+'</small></div><div>'+flag(h(x.action==="open"?"Reopened":statuses[x.action]||x.action))+'</div><div><strong>'+fmt(x.amount)+'</strong>'+(x.fee?'<small>Fee '+fmt(x.fee)+'</small>':"")+'</div>');
     }).join(""),"Billing changes will appear here.");

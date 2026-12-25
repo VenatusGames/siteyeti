@@ -2,10 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {initializeApp,deleteApp} from "firebase-admin/app";
 import {getFirestore} from "firebase-admin/firestore";
-import {generate,remind} from "../billing-jobs.js";
+import {generate,remind,runReminders} from "../billing-jobs.js";
 import {productionStore} from "../stripe-mode.js";
 import {issueScheduled} from "../stripe-worker.js";
 import {scheduleDefaults,charge,advance,following,noticeFor} from "../billing-core.js";
+
+test("the daily scan skips unnecessary invoice, profile and marker reads on quiet days",async()=>{
+  const row={state:"open",clientId:"A".repeat(20),clientSignature:"ok",studioSignature:"ok",
+    snapshot:JSON.stringify({due:"2028-02-13"})};
+  const docs=[row,{...row,planId:"monthly"},{...row,planId:"pending",settlement:{status:"processing"}}]
+    .map((r,i)=>({id:String(i),ref:{},data:()=>r}));
+  const reads=[];
+  const db={collection:()=>({where:()=>({get:async()=>({docs})})}),doc:key=>key,
+    getAll:async(...keys)=>{reads.push(...keys);return [{data:()=>({clientId:row.clientId})}];}};
+  await runReminders(db,()=>assert.fail("unexpected notice"),"2028-02-01");
+  assert.deepEqual(reads,["billPlans/monthly"]);
+});
 
 test("a temporary discount applies exactly once and keeps the tax set by staff",()=>{
   const p={...scheduleDefaults("client","2027-02-28"),cents:5000,discount:1500,tax:350};
@@ -100,7 +112,9 @@ test("scheduled issuance is idempotent and notices respect client preferences an
       await remind(db,invoice,date,send);
       assert.equal(messages.length,1);
       assert(messages[0].email.text.includes("/"+profile.id+"/billing"));
+      const stale=await invoice.get();
       await invoice.update({state:"paid"});
+      await remind(db,invoice,"2028-04-03",send,stale);
       await remind(db,invoice,"2028-04-03",send);
       assert.equal(messages.length,1);
     }finally{await deleteApp(app);}
