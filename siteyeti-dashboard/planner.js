@@ -7,6 +7,7 @@ const labels={payment:"Payment",due:"Invoice Due",deadline:"Project Deadline",ev
 const pad=n=>String(n).padStart(2,"0");
 const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const dateOf=day=>new Date(day+"T12:00:00");
+const validDay=day=>/^\d{4}-\d\d-\d\d$/.test(day)&&day>="1000-01-01"&&iso(dateOf(day))===day;
 const pretty=day=>dateOf(day).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
 const byDate=(a,b)=>(a.date||"9999").localeCompare(b.date||"9999")||(a.time||"").localeCompare(b.time||"")||a.title.localeCompare(b.title);
 
@@ -17,16 +18,16 @@ export function calendarEntries(data,projects,events,price){
     const paid=r.state==="paid",state=paymentState(r);
     if((!paid&&r.state!=="open")||state==="void")continue;
     const date=paid?(r.paidAt?.toDate?iso(r.paidAt.toDate()):""):r.invoice.due;
-    if(!date)continue;
+    if(!validDay(date))continue;
     const client=names.get(r.clientId)||r.invoice.client;
     const detail=[r.invoice.number,price(r.amount,r.invoice.currency),state!=="paid"&&state!=="open"?state:""].filter(Boolean);
     entries.push({kind:paid?"payment":"due",id:r.id,date,title:client,detail:detail.join(" · ")});
   }
   for(const [kind,rows] of [["deadline",projects],["event",events]]){
     for(const r of rows){
-      if(!r.date)continue;
+      if(!validDay(r.date))continue;
       const client=r.clientId?names.get(r.clientId)||"Former client":"";
-      entries.push({kind,id:r.id,date:r.date,time:r.time,title:r.title,
+      entries.push({kind,id:r.id,date:r.date,time:r.time,title:r.title,completed:kind==="deadline"&&r.status==="Completed",
         detail:[client,r.status,r.owner,r.notes].filter(Boolean).join(" · ")});
     }
   }
@@ -105,8 +106,8 @@ function projectGrid(ctx,rows,search,status){
     if(status&&p.status!==status)continue;
     if(![p.title,p.notes,p.owner,name,p.priority].join(" ").toLowerCase().includes(search.trim().toLowerCase()))continue;
     const late=p.date&&p.date<today()&&p.status!=="Completed";
-    cards.push('<button class="panel project-card stage-'+stages.indexOf(p.status)+'" data-project="'+h(p.id)+'">'+
-      '<span class="split"><span class="tag">'+h(p.status)+'</span><small class="'+(p.priority==="High"?"danger":"")+'">'+h(p.priority)+' Priority</small></span>'+
+    cards.push('<button class="panel project-card stage-'+stages.indexOf(p.status)+'" data-project="'+h(p.id)+'" data-priority="'+h(p.priority)+'">'+
+      '<span class="split"><span class="tag">'+h(p.status)+'</span><small class="project-priority">'+h(p.priority)+' Priority</small></span>'+
       '<span class="project-name">'+h(p.title)+'</span><b>'+h(name)+'</b><span class="project-notes">'+h(p.notes)+'</span>'+
       '<span class="project-foot"><span>'+h(p.owner||"Unassigned")+'</span><strong class="'+(late?"danger":"")+'">'+
       (p.date?(late?"Overdue · ":"Due ")+pretty(p.date):"No deadline")+'</strong></span></button>');
@@ -115,36 +116,196 @@ function projectGrid(ctx,rows,search,status){
     '</h2><p>'+(rows.length?"Try another status or search.":"Add a project and its deadline will appear on your team calendar.")+'</p></div>';
 }
 
-function calendar(ctx,projects,events,day,filter){
-  const {escapeText:h,today}=ctx;
-  const groups=new Map();
-  for(const e of calendarEntries(ctx.data,projects,events,ctx.price)){
-    if(filter&&e.kind!==filter)continue;
-    if(!groups.has(e.date))groups.set(e.date,[]);
-    groups.get(e.date).push(e);
+export function shiftMonth(day,step){
+  const date=dateOf(day);
+  const last=new Date(date.getFullYear(),date.getMonth()+step+1,0).getDate();
+  date.setMonth(date.getMonth()+step,Math.min(date.getDate(),last));
+  return iso(date);
+}
+
+// Already sorted by calendarEntries. Completed work and past payments stay on the board.
+export function upcomingEntries(entries,today,clock){
+  return entries.filter(e=>e.kind!=="payment"&&!e.completed&&
+    (e.date>today||e.date===today&&(!e.time||e.time>=clock)));
+}
+
+const monthName=new Intl.DateTimeFormat("en-US",{month:"long",year:"numeric"});
+const monthShort=new Intl.DateTimeFormat("en-US",{month:"short"});
+const dayTitle=new Intl.DateTimeFormat("en-US",{weekday:"long",month:"short",day:"numeric"});
+const dayLabel=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric"});
+const arrow=left=>'<svg class="arrow'+(left?' arrow-left':'')+'" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#action-arrow"/></svg>';
+const move=(el,frames,duration=230)=>{
+  if(!el.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  return el.animate(frames,{duration,easing:"cubic-bezier(.2,.75,.26,1)"});
+};
+
+function mountCalendar(ctx,grid,filter){
+  const h=ctx.escapeText;
+  let day=ctx.today(),today=day,entries=[],groups=new Map(),limit=6;
+  grid.innerHTML='<section class="panel calendar-board" aria-label="Monthly Calendar">'+
+    '<div class="split"><h2 aria-live="polite"></h2><div class="tools">'+
+    '<button data-shift="-1" aria-label="Previous Month">'+arrow(true)+'</button>'+
+    '<button data-shift="0">Today</button><button data-shift="1" aria-label="Next Month">'+arrow(false)+'</button></div></div>'+
+    '<div class="cal-week">'+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(n=>'<b>'+n+'</b>').join("")+'</div>'+
+    '<div class="cal-window"></div></section><div class="cal-side" role="complementary" aria-label="Calendar Agenda">'+
+    '<section class="panel agenda"><div class="split"><h2 aria-live="polite"></h2><button class="link" data-new-event>+ Add Event</button></div>'+
+    '<div class="day-items"></div></section><section class="panel upcoming"><h2>Upcoming Events <span class="cal-count"></span></h2>'+
+    '<div class="upcoming-scroll"><div class="upcoming-list"></div><button class="link" data-more hidden>Show More</button></div></section></div>';
+  const view=grid.querySelector(".cal-window"),title=grid.querySelector(".calendar-board h2");
+  const agenda=grid.querySelector(".day-items"),heading=grid.querySelector(".agenda h2");
+  const list=grid.querySelector(".upcoming-list"),more=grid.querySelector("[data-more]");
+  const selected=()=>view.querySelector('[aria-pressed="true"]');
+  const reveal=el=>move(el,[{opacity:.4,transform:"translateY(6px)"},{opacity:1,transform:"none"}]);
+  let lastDays;
+  function board(direction=0){
+    const month=monthName.format(dateOf(day));
+    if(title.textContent!==month){title.textContent=month;reveal(title);}
+    const days=monthGrid(day).map(d=>{
+      const items=groups.get(d)||[];
+      return '<button class="cal-day '+(d.slice(0,7)!==day.slice(0,7)?"outside":"")+'" data-day="'+d+'" aria-pressed="'+(d===day)+
+        '" tabindex="'+(d===day?0:-1)+'" aria-label="'+dayLabel.format(dateOf(d))+', '+items.length+' events" '+(d===today?'aria-current="date"':'')+'><b>'+Number(d.slice(-2))+'</b>'+
+        items.slice(0,2).map(e=>'<span class="cal-mark '+e.kind+'" title="'+h(labels[e.kind]+" · "+e.title)+'">'+h(e.title)+'</span>').join("")+
+        (items.length>2?'<small>+'+(items.length-2)+'</small>':"")+'</button>';
+    }).join("");
+    const old=view.firstElementChild;
+    if(lastDays===days)return;
+    lastDays=days;
+    const focused=view.contains(document.activeElement);
+    const next=document.createElement("div");
+    next.className="cal-days";
+    next.innerHTML=days;
+    const height=direction&&view.offsetHeight;
+    view.replaceChildren(next);
+    if(direction&&old){
+      // Only the incoming grid is interactive. Rapid navigation drops the last outgoing layer.
+      const slide=move(next,[{transform:"translateX("+direction*65+"%)",opacity:0},{transform:"none",opacity:1}],290);
+      if(slide){
+        const end=view.offsetHeight;
+        if(height!==end)move(view,[{height:height+"px"},{height:end+"px"}],290);
+        old.inert=true;
+        old.setAttribute("aria-hidden","true");
+        old.classList.add("cal-out");
+        view.append(old);
+        const exit=move(old,[{transform:"none",opacity:1},{transform:"translateX("+direction*-60+"%)",opacity:0}],210);
+        if(exit)exit.onfinish=()=>old.remove();
+        else old.remove();
+      }
+    }
+    if(focused)selected()?.focus({preventScroll:true});
   }
-  const days=monthGrid(day).map(d=>{
-    const list=groups.get(d)||[];
-    return '<button class="cal-day '+(d.slice(0,7)!==day.slice(0,7)?"outside":"")+'" data-day="'+d+'" aria-pressed="'+(d===day)+
-      '" aria-label="'+pretty(d)+', '+list.length+' events" '+(d===today()?'aria-current="date"':'')+'><b>'+Number(d.slice(-2))+'</b>'+
-      list.slice(0,2).map(e=>'<span class="cal-mark '+e.kind+'" title="'+h(labels[e.kind]+" · "+e.title)+'">'+h(e.title)+'</span>').join("")+
-      (list.length>2?'<small>+'+(list.length-2)+'</small>':"")+'</button>';
-  }).join("");
-  const items=(groups.get(day)||[]).map(e=>{
-    const action=e.kind==="deadline"?'data-project="'+h(e.id)+'"':e.kind==="event"?'data-event="'+h(e.id)+'"':'data-action="edit" data-id="'+h(e.id)+'"';
-    return '<button class="agenda-item" '+action+'><span class="cal-mark '+e.kind+'">'+labels[e.kind]+(e.time?" · "+h(e.time):"")+
-      '</span><strong>'+h(e.title)+'</strong><small>'+h(e.detail)+'</small></button>';
-  }).join("");
-  return '<div class="panel calendar-board"><div class="split"><h2>'+dateOf(day).toLocaleDateString("en-US",{month:"long",year:"numeric"})+
-    '</h2><div class="tools"><button data-shift="-1">Previous</button><button data-shift="0">Today</button><button data-shift="1">Next</button></div></div>'+
-    '<div class="cal-week">'+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(n=>'<b>'+n+'</b>').join("")+'</div><div class="cal-days">'+days+
-    '</div></div><section class="panel agenda"><h2>'+pretty(day)+'</h2>'+ (items||'<p>No events for this day.</p>')+
-    '<button class="link" data-new-event>+ Add Event</button></section>';
+  function details(jump){
+    const items=groups.get(day)||[];
+    heading.textContent=dayTitle.format(dateOf(day));
+    if(items.length>1){
+      const count=document.createElement("span");
+      count.className="cal-count";
+      count.textContent=items.length;
+      count.setAttribute("aria-label",items.length+" events");
+      heading.append(" ",count);
+    }
+    agenda.innerHTML=items.map(e=>{
+      const action=e.kind==="deadline"?'data-project="'+h(e.id)+'"':e.kind==="event"?'data-event="'+h(e.id)+'"':'data-action="edit" data-id="'+h(e.id)+'"';
+      return '<button class="agenda-item" '+action+'><span class="cal-mark '+e.kind+'">'+labels[e.kind]+(e.time?" · "+h(e.time):"")+
+        '</span><strong>'+h(e.title)+'</strong><small>'+h(e.detail)+'</small></button>';
+    }).join("")||'<p>No events for this day.</p>';
+    const target=agenda.children[items.indexOf(jump)];
+    agenda.scrollTop=target?target.offsetTop:0;
+    if(target){
+      target.focus({preventScroll:true});
+      move(target,[{backgroundColor:"#cbe7ff"},{backgroundColor:"transparent"}],900);
+    }
+    if(jump&&matchMedia("(max-width: 960px)").matches)heading.scrollIntoView({block:"nearest"});
+  }
+  let upcoming=[],lastList;
+  function showUpcoming(){
+    const now=new Date();
+    upcoming=upcomingEntries(entries,today,pad(now.getHours())+":"+pad(now.getMinutes()));
+    const markup=upcoming.slice(0,limit).map((e,i)=>{
+      const d=dateOf(e.date);
+      return '<button class="upcoming-item" data-upcoming="'+i+'"><time datetime="'+h(e.date)+'" aria-label="'+pretty(e.date)+'">'+
+        monthShort.format(d)+'<b>'+d.getDate()+'</b></time><span><strong title="'+h(e.title)+'">'+h(e.title)+'</strong>'+
+        '<span class="cal-mark '+e.kind+'">'+labels[e.kind]+'</span><small>'+(e.date===today?"Today ":"")+h(e.time||"")+'</small></span>'+arrow(false)+'</button>';
+    }).join("")||'<p>No upcoming events'+(filter.value?' for this filter':'')+'.</p>';
+    grid.querySelector(".upcoming .cal-count").textContent=upcoming.length;
+    if(lastList!==markup){
+      lastList=markup;
+      list.innerHTML=markup;
+      list.parentElement.scrollTop=0;
+      reveal(list);
+    }
+    more.hidden=limit>=upcoming.length;
+  }
+  function update(projects,events){
+    today=ctx.today();
+    entries=calendarEntries(ctx.data,projects,events,ctx.price).filter(e=>!filter.value||e.kind===filter.value);
+    groups=new Map();
+    for(const e of entries){
+      if(!groups.has(e.date))groups.set(e.date,[]);
+      groups.get(e.date).push(e);
+    }
+    board();
+    details();
+    showUpcoming();
+  }
+  function select(next,jump){
+    if(!validDay(next))return;
+    const old=day;
+    day=next;
+    if(old.slice(0,7)!==day.slice(0,7))board(day>old?1:-1);
+    else{
+      lastDays=null;
+      const prev=selected(),cell=view.querySelector('[data-day="'+day+'"]');
+      prev.tabIndex=-1;
+      prev.setAttribute("aria-pressed","false");
+      cell.tabIndex=0;
+      cell.setAttribute("aria-pressed","true");
+    }
+    if(!jump)selected()?.focus({preventScroll:true});
+    details(jump);
+    if(old!==day||jump)reveal(agenda);
+  }
+  grid.onkeydown=e=>{
+    if(!e.target.matches(".cal-day")||e.altKey||e.ctrlKey||e.metaKey)return;
+    const offset={ArrowLeft:-1,ArrowRight:1,ArrowDown:7,ArrowUp:-7}[e.key];
+    if(!offset&&!["PageUp","PageDown","Home"].includes(e.key))return;
+    e.preventDefault();
+    const d=dateOf(day);
+    if(offset)d.setDate(d.getDate()+offset);
+    select(offset?iso(d):e.key==="Home"?ctx.today():shiftMonth(day,e.key==="PageUp"?-1:1));
+  };
+  let start;
+  view.onpointerdown=e=>{start=e.isPrimary&&e.pointerType==="touch"?[e.clientX,e.clientY]:null;};
+  view.onpointercancel=()=>{start=null;};
+  view.onpointerup=e=>{
+    if(!start)return;
+    const dx=e.clientX-start[0],dy=e.clientY-start[1];
+    start=null;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.6)select(shiftMonth(day,dx<0?1:-1));
+  };
+  const timer=setInterval(()=>{
+    if(today!==ctx.today()){today=ctx.today();board();}
+    showUpcoming();
+  },60000);
+  return {update,select,get day(){return day;},stop:()=>clearInterval(timer),navigate(d){
+    if(d.day)select(d.day);
+    if(d.shift)select(d.shift==="0"?ctx.today():shiftMonth(day,Number(d.shift)));
+    if(d.upcoming){
+      const item=upcoming[Number(d.upcoming)];
+      select(item.date,item);
+    }
+    if("more" in d){
+      const first=limit;
+      limit+=6;
+      showUpcoming();
+      const item=list.children[first];
+      if(item){list.parentElement.scrollTop=item.offsetTop;item.focus({preventScroll:true});}
+    }
+  }};
 }
 
 export function mountPlanner(ctx,section,container,actions){
   const projects=section==="Projects";
-  let day=ctx.today(),stopped=false;
+  let calendar,stopped=false;
   const groups=projects?["projects"]:["projects","calendarEvents"];
   const rows={},stops=[];
   actions.innerHTML='<button class="primary" disabled>+ New '+(projects?"Project":"Event")+'</button>';
@@ -158,12 +319,17 @@ export function mountPlanner(ctx,section,container,actions){
   function refresh(){
     if(stopped||!groups.every(g=>rows[g]))return;
     add.disabled=false;
-    grid.innerHTML=projects?projectGrid(ctx,rows.projects,search.value,filter.value):calendar(ctx,rows.projects,rows.calendarEvents,day,filter.value);
+    if(projects)grid.innerHTML=projectGrid(ctx,rows.projects,search.value,filter.value);
+    else{
+      calendar??=mountCalendar(ctx,grid,filter);
+      calendar.update(rows.projects,rows.calendarEvents);
+    }
   }
-  const open=(project,old)=>editor(ctx,project,old,day,values=>{
-    if(!projects&&values.date)day=values.date;
+  const open=(project,old)=>editor(ctx,project,old,calendar?.day||ctx.today(),values=>{
+    if(stopped)return;
     if(!old){filter.value="";if(search)search.value="";}
     refresh();
+    if(calendar&&values.date)calendar.select(values.date);
   });
   add.onclick=()=>open(projects);
   filter.onchange=refresh;
@@ -175,23 +341,16 @@ export function mountPlanner(ctx,section,container,actions){
     if("project" in d)return open(true,rows.projects.find(p=>p.id===d.project));
     if("event" in d)return open(false,rows.calendarEvents.find(p=>p.id===d.event));
     if("newEvent" in d)return open(false);
-    if(d.day)day=d.day;
-    if(d.shift){
-      const date=dateOf(day);
-      date.setDate(1);
-      date.setMonth(date.getMonth()+Number(d.shift));
-      day=d.shift==="0"?ctx.today():iso(date);
-    }
-    refresh();
-    grid.querySelector('[data-day="'+day+'"]')?.focus({preventScroll:true});
+    calendar?.navigate(d);
   };
   for(const group of groups)stops.push(onSnapshot(collection(ctx.db,group),snap=>{
     rows[group]=snap.docs.map(d=>({...d.data(),id:d.id}));
     refresh();
   },()=>{
     stopped=true;
+    calendar?.stop();
     add.disabled=true;
     grid.textContent="Couldn’t load team planning. Reopen the page to retry.";
   }));
-  return {section,refresh,stop(){stopped=true;stops.forEach(stop=>stop());}};
+  return {section,refresh,stop(){stopped=true;calendar?.stop();stops.forEach(stop=>stop());}};
 }

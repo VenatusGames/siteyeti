@@ -12,7 +12,7 @@ import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {clientFinances,revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes,planningPreview} from "./planning.js";
-import {calendarEntries,monthGrid} from "./planner.js";
+import {calendarEntries,monthGrid,shiftMonth as shiftCalendarMonth,upcomingEntries} from "./planner.js";
 import {transferState} from "./files.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount,chatFolders} from "./unread.js";
@@ -756,6 +756,23 @@ test("overview and merged analytics use the same net and keep invoice status ind
   assert.match(html,/Billing Analytics.*Average Payment<strong>60.*Tax Collected<strong>0.*Paid Share of Billed Amount<strong>50%.*Drafts<strong>1/s);
   data.invoices=[];
   assert.match(overviewMetrics(ctx,report("all")),/negative.*-150/);
+});
+
+test("calendar navigation preserves the selected day and clamps short months",()=>{
+  assert.equal(shiftCalendarMonth("2028-01-31",1),"2028-02-29");
+  assert.equal(shiftCalendarMonth("2027-03-31",-1),"2027-02-28");
+  assert.equal(shiftCalendarMonth("2027-12-19",1),"2028-01-19");
+});
+
+test("upcoming list includes all-day tasks, future times and invoices across months",()=>{
+  const date="2028-02-29";
+  const entries=calendarEntries({clients:[],invoices:[
+    {id:"paid",state:"paid",paidAt:{toDate:()=>new Date(2028,1,29)},invoice:{client:"A"}},
+    {id:"due",state:"open",invoice:{due:"2028-03-02",client:"B"}}
+  ]},[{id:"closed",title:"Closed",date,status:"Completed"},{id:"job",title:"Due",date}],
+  [{id:"past",date:"2028-02-28"},{id:"early",date,time:"08:05"},{id:"call",date,time:"10:15"}],String);
+  assert.deepEqual(upcomingEntries(entries,date,"09:00").map(e=>e.id),["job","call","due"]);
+  assert.equal(entries.length,7);
 });
 
 test("calendar derives one due or payment entry per invoice, plus projects and custom events",()=>{
