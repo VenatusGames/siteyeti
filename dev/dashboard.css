@@ -432,6 +432,22 @@ button.portal-open{color:#075da4;border-color:#99cff2;font-weight:650}
 .profile-widget strong{font:580 21px/1.2 Fredoka,sans-serif}
 .profile-widget small{font-weight:400}
 .profile-pane{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.client-finances .tools{gap:8px}
+.client-finances select{padding:7px 10px;font-size:14px}
+.client-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}
+.client-totals>div{display:grid;align-content:start;gap:4px;padding:14px 16px;border-radius:13px;background:#f1f6fa;overflow-wrap:anywhere}
+.client-totals>div:first-child{background:var(--ice);color:#095a9a}
+.client-totals>div.positive{background:#e4f7ef;color:#056349}
+.client-totals>div.negative{background:#fff0ee;color:#a2303b}
+.client-totals small:first-child{font-weight:650;color:inherit}
+.client-totals strong{font:580 clamp(20px,2vw,28px)/1.2 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.client-totals small:last-child{font-size:13px}
+@media(max-width:700px){
+ .client-totals{grid-template-columns:1fr;gap:7px}
+ .client-totals>div{grid-template-columns:auto 1fr;align-items:center;padding:10px 12px}
+ .client-totals strong{text-align:right}
+ .client-totals small:last-child{grid-column:1/-1}
+}
 .finance-tabs.profile-tabs,.finance-tabs.profile-filters{display:flex;flex-wrap:wrap;max-width:100%}
 .finance-tabs.profile-tabs{width:100%}
 .finance-tabs.profile-tabs button,.finance-tabs.profile-filters button{flex:1 0 auto;padding:9px 12px;max-width:100%}
@@ -606,6 +622,7 @@ textarea{flex:1;resize:vertical}
 .expense-price{text-align:right;font:550 19px Fredoka,sans-serif}
 .expense-row .tools{justify-content:flex-end;gap:6px}
 .expense-row button{padding:8px}
+.expense-row .expense-owner{display:block;max-width:100%;padding:5px 0;text-align:left;font-size:13px;overflow-wrap:anywhere}
 .expense-row button.danger{border-color:#f1cfcb}
 .expense-row button.danger:hover{background:#fff1ee}
 .expense-confirm{margin-top:18px;padding:16px;border-radius:12px;background:#f2f7fb;overflow-wrap:anywhere}

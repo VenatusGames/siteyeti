@@ -8,7 +8,7 @@ const percentage=ratio=>(ratio*100).toLocaleString("en-US",{maximumFractionDigit
 
 // Both payment sources use integer cents. Match the invoice dashboard's local
 // payment month and keep scheduled costs and unpaid invoices out of net income.
-export function revenueReport(data,money,today,range){
+export function revenueReport(data,money,today,range,onlyClient){
   const [year,month]=today.split("-").map(Number);
   const count=range==="month"?1:range==="year"?month:range==="all"?12:Number(range);
   const months=Array.from({length:count},(_,i)=>{
@@ -25,7 +25,7 @@ export function revenueReport(data,money,today,range){
   const payments=[];
   function add(key,clientId,field,cents){
     const id=clientId||(field==="cost"?"overhead":"unlinked");
-    const name=names.get(id)||(id==="overhead"?"siteYeti overhead":id==="unlinked"?"Unlinked invoices":"Linked client");
+    const name=names.get(id)||(id==="overhead"?"VGDev LLC":id==="unlinked"?"Unlinked invoices":"Linked client");
     if(!clients.has(id))clients.set(id,{id,name,revenue:0,cost:0,net:0});
     for(const row of [totals,months.find(m=>m.key===key),clients.get(id)]){
       if(!row)continue;
@@ -34,6 +34,7 @@ export function revenueReport(data,money,today,range){
     }
   }
   for(const x of data.invoices){
+    if(onlyClient&&x.clientId!==onlyClient)continue;
     if(x.invoice.currency!==money)continue;
     const status=paymentState(x);
     if(status==="void")continue;
@@ -85,6 +86,7 @@ export function revenueReport(data,money,today,range){
     else if(entry.fee)charged.set(entry.target,entry);
   }
   for(const entry of charged.values()){
+    if(onlyClient&&entry.clientId!==onlyClient)continue;
     if(entry.currency!==money||!entry.fee||!entry.updated)continue;
     const key=monthKey(entry.updated.toDate());
     if(key<start||key>today.slice(0,7))continue;
@@ -94,6 +96,7 @@ export function revenueReport(data,money,today,range){
     expenseCount++;
   }
   for(const x of data.expenses){
+    if(onlyClient&&x.clientId!==onlyClient)continue;
     if(!x.paid||x.currency!==money||x.date<start||x.date>today)continue;
     add(x.date.slice(0,7),x.clientId,"cost",x.cents);
     categories.set(x.category,(categories.get(x.category)||0)+x.cents);
@@ -101,6 +104,25 @@ export function revenueReport(data,money,today,range){
   }
   return {...totals,invoices,months,collected,expenseCount,fees,refunds,reversals,disputed,taxCollected,payments:payments.sort((a,b)=>b.paidAt.toMillis()-a.paidAt.toMillis()),
     categories:[...categories].sort((a,b)=>b[1]-a[1]),clients:[...clients.values()].sort((a,b)=>a.net-b.net)};
+}
+
+export function clientFinances(ctx,id){
+  const {data,money,today,price,clientRange,currency,expenseError,btn}=ctx;
+  const report=revenueReport(data,money,today(),clientRange,id);
+  const {collected,refunds,reversals,cost,fees,net}=report;
+  const adjustments=refunds+reversals;
+  const period='<select id="client-range" aria-label="Client financial period">'+ranges.map(([key,name])=>
+    '<option value="'+key+'" '+(key===clientRange?"selected":"")+'>'+(key==="all"?"Lifetime":name)+'</option>').join("")+'</select>';
+  const amount=(label,value,detail,style="")=>'<div class="'+style+'"><small>'+label+'</small><strong>'+
+    (value===null?"—":price(value,money))+'</strong><small>'+detail+'</small></div>';
+  return '<section class="panel client-finances"><div class="split"><h2>Client Finances</h2><div class="tools">'+
+    period+currency+(expenseError?"":btn("View Expenses","expense-client",id,"link"))+'</div></div>'+
+    '<div class="client-totals" aria-live="polite">'+
+    amount("Paid by Client",collected-adjustments,adjustments?price(collected,money)+" received less "+price(adjustments,money)+" refunded or reversed":"Includes tax")+
+    amount("Client Costs",expenseError?null:cost,expenseError?"Expenses unavailable":price(cost-fees,money)+" paid expenses + "+price(fees,money)+" fees")+
+    amount(expenseError||!net?"Net Result":net<0?"Net Loss":"Net Profit",expenseError?null:net,
+      expenseError?"Reload to retry":"Revenue less costs, excluding tax",expenseError?"":tone(net))+
+    '</div></section>';
 }
 
 function netMetric(net,price,label){
@@ -216,7 +238,7 @@ export function revenuePage(ctx,report,view){
     (clients.length?'<div class="client-numbers column-labels"><span>Client</span><span>Revenue</span><span>Expenses</span><span>Net</span></div>'+
       clients.map(row=>'<div class="client-numbers">'+(row.id==="unlinked"?'<strong>'+h(row.name)+'</strong>':btn(row.name,"expense-client",row.id,"link"))+
       '<span>'+price(row.revenue)+'</span><span>'+price(row.cost)+'</span><strong class="'+tone(row.net)+'">'+price(row.net)+'</strong></div>').join("")+
-      '<small>Shared overhead appears separately. Select a client to see their expenses.</small>':"<p>No payments in this period.</p>")+'</section>')+
+      '<small>VGDev LLC expenses appear separately. Select a name to see assigned expenses.</small>':"<p>No payments in this period.</p>")+'</section>')+
     '<section class="panel"><h2>Invoice Payments</h2>'+
     (payments.map(x=>'<div class="row"><div>'+h(x.invoice.client)+' · '+h(x.invoice.number)+'<small>'+when(x.paidAt)+'</small></div><strong>'+price(x.amount)+'</strong></div>').join("")||
       '<p>No invoice payments in this period.</p>')+'</section>';

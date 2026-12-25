@@ -1,6 +1,7 @@
 import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setDoc,serverTimestamp} from "firebase/firestore";
 import {amounts} from "./amounts.js";
 import {clientBalances} from "./client-balances.js";
+import {clientFinances} from "./revenue.js";
 import {changeCredentials,changeOwnPassword} from "./credentials.js";
 import {proposalList} from "./proposals.js";
 import {signedCards,signedFor} from "./signed-contracts.js";
@@ -147,7 +148,7 @@ export function profile(ctx,c,view="Overview"){
     const widget=(key,icon,title,detail)=>'<button class="panel profile-widget" data-action="profile-tab" data-id="'+h(key)+'">'+
       '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[icon]+'"/></svg><strong>'+h(title)+'</strong><small>'+h(detail)+'</small></button>';
     const active=linked(data.billPlans).filter(p=>p.state==="active").length;
-    body='<div class="split"><h2>At a Glance</h2><div class="tools">'+btn("Edit Profile","client-edit",c.id)+
+    body=clientFinances(ctx,c.id)+'<div class="split"><h2>At a Glance</h2><div class="tools">'+btn("Edit Profile","client-edit",c.id)+
       (c.email?btn("Email Client","email-client",c.id):"")+addProposal+addInvoice+'</div></div><div class="profile-widgets">'+
       widget("Billing","Billing","Billing",(balance?.unpaid||0)+" unpaid · "+active+" active schedule"+(active===1?"":"s"))+
       widget("Documents","Documents","Documents",proposals.length+(proposals.length===1?" proposal":" proposals")+" · "+signedFor(data,c.id,false).length+" signed")+

@@ -38,7 +38,7 @@ export function matchingExpenses(rows,clients,money,{search,client,billing}){
   return rows.filter(x=>{
     if(x.currency!==money||billing&&x.billing!==billing)return false;
     if(client&&(x.clientId||"overhead")!==client)return false;
-    const haystack=[x.name,x.vendor,x.category,x.notes,intervals[x.billing],x.clientId?names.get(x.clientId):"siteYeti overhead"].join(" ").toLowerCase();
+    const haystack=[x.name,x.vendor,x.category,x.notes,intervals[x.billing],x.clientId?names.get(x.clientId):"VGDev LLC siteYeti overhead"].join(" ").toLowerCase();
     return terms.every(t=>haystack.includes(t));
   });
 }
@@ -52,8 +52,8 @@ export function expensePage(ctx,container,filters){
   const caret=document.activeElement===search?search.selectionStart:null;
   container.innerHTML='<section class="panel expense-browser"><div class="expense-filters">'+
     '<input type="search" id="expense-search" aria-label="Search expenses" placeholder="Search client, expense, vendor…" value="'+h(filters.search)+'">'+
-    '<select id="expense-client" aria-label="Filter by client"><option value="">All Clients & Overhead</option>'+
-    option("overhead","siteYeti overhead",filters.client,h)+clients.map(c=>option(c.id,c.name,filters.client,h)).join("")+'</select>'+
+    '<select id="expense-client" aria-label="Filter by expense owner"><option value="">All Clients & VGDev LLC</option>'+
+    option("overhead","VGDev LLC",filters.client,h)+clients.map(c=>option(c.id,c.name,filters.client,h)).join("")+'</select>'+
     '<select id="expense-billing" aria-label="Filter by frequency"><option value="">All Frequencies</option>'+
     Object.entries(intervals).map(([k,v])=>option(k,v,filters.billing,h)).join("")+'</select>'+
     '<button class="link" id="expense-reset">Clear</button></div><div class="split"><small id="expense-count" role="status"></small>'+
@@ -62,8 +62,9 @@ export function expensePage(ctx,container,filters){
   const find=s=>container.querySelector(s);
   function row(x){
     const late=!x.paid&&x.date<today();
-    const owner=x.clientId?names.get(x.clientId)||"Deleted client":"siteYeti overhead";
-    return '<article class="expense-row"><div><strong>'+h(x.name)+'</strong><small>'+h([owner,x.category,x.vendor].filter(Boolean).join(" · "))+'</small>'+
+    const owner=x.clientId?names.get(x.clientId)||"Deleted client":"VGDev LLC";
+    return '<article class="expense-row"><div><strong>'+h(x.name)+'</strong><small>'+h([x.category,x.vendor].filter(Boolean).join(" · "))+'</small>'+
+      '<button class="expense-owner link" data-action="expense-assign" data-id="'+h(x.id)+'" title="Change Assignment">Assigned to '+h(owner)+'</button>'+
       (x.notes?'<small class="expense-note">'+h(x.notes)+'</small>':"")+'</div>'+
       '<div><span class="tag">'+intervals[x.billing]+'</span><small class="'+(late?"danger":"")+'">'+
       (x.paid?"Paid ":late?"Overdue · ":"Due ")+h(dateLabel(x.date))+'</small></div>'+
@@ -145,7 +146,7 @@ async function saveExpense({db,uid},old,entry,renewal){
 
 function removeExpense(ctx,entry){
   const {price,escapeText:h,data,toast}=ctx;
-  const client=entry.clientId?data.clients.find(c=>c.id===entry.clientId)?.name||"Deleted client":"siteYeti overhead";
+  const client=entry.clientId?data.clients.find(c=>c.id===entry.clientId)?.name||"Deleted client":"VGDev LLC";
   const amount=price(entry.cents,entry.currency);
   const next=entry.paid?"":nextCharge(entry);
   const title=entry.paid?"Remove Payment Entry?":next?"Remove Recurring Expense?":"Remove Scheduled Expense?";
@@ -180,7 +181,19 @@ export async function expenseAction(ctx,action,id){
   const currency=old?.currency||money;
   const selected=old?.clientId??(filters.client==="overhead"?"":filters.client);
   const removed=old?.clientId&&!data.clients.some(c=>c.id===old.clientId);
-  const owners='<option value="">siteYeti overhead</option>'+sorted(data.clients).map(c=>option(c.id,c.name,selected,h)).join("");
+  const owners=option("","VGDev LLC",selected,h)+sorted(data.clients).map(c=>option(c.id,c.name,selected,h)).join("");
+  const assignment='<label>Assign to<select name="clientId">'+(removed?option(selected,"Deleted client",selected,h):"")+owners+'</select></label>';
+  if(action==="expense-assign"){
+    const scope=old.paid?"Only this payment will change.":old.billing==="once"?"Applies to this scheduled payment.":
+      "Applies to this schedule and future renewals. Past payments stay unchanged.";
+    form("Assign Expense",'<p>'+h(old.name)+' · '+price(old.cents,currency)+'</p>'+assignment+'<small>'+scope+'</small>',async values=>{
+      if(values.clientId===old.clientId)return;
+      const {id,...entry}=old;
+      await saveExpense(ctx,old,{...entry,clientId:values.clientId});
+      toast("Expense assignment updated");
+    });
+    return;
+  }
   const reassign=removed&&paying&&old.billing!=="once";
   const billing=old?.billing||filters.billing||"once";
   const date=paying?today():old?.date||today();
@@ -188,20 +201,21 @@ export async function expenseAction(ctx,action,id){
   const dateField='<label><span class="date-label">Payment Date</span><input type="date" required name="date" min="1900-01-01" max="9999-12-31" value="'+h(date)+'"></label>';
   const title=paying?"Record Payment":old?old.paid?"Edit Payment":"Edit Scheduled Expense":"Add Expense";
   const fields=paying?'<p>'+h(old.name)+' · '+price(old.cents,currency)+' due '+dateLabel(old.date)+'</p><div class="expense-fields">'+amount+dateField+'</div>'+
-    (reassign?'<p>The original client was deleted. This payment keeps its original assignment.</p><label>Assign Future Renewals to<select name="renewalOwner">'+owners+'</select></label>':""):
+    (reassign?'<p>The original client was deleted. This payment keeps its original assignment.</p><label>Assign Future Renewals to<select name="renewalOwner">'+owners+'</select></label>':assignment):
     '<label>Expense Name<input required maxlength="160" name="name" placeholder="example.com renewal" value="'+h(old?.name)+'"></label>'+
     '<div class="expense-fields"><label>Category<select name="category">'+categories.map(x=>option(x,x,old?.category,h)).join("")+'</select></label>'+
     '<label>Vendor (optional)<input name="vendor" maxlength="120" placeholder="Provider" value="'+h(old?.vendor)+'"></label>'+
     amount+'<label>Frequency<select name="billing" '+(old?.paid?"disabled":"")+'>'+Object.entries(intervals).map(([k,v])=>option(k,v,billing,h)).join("")+'</select></label>'+
     dateField+'<label>Payment Status<select name="status" '+(old?"disabled":"")+'><option value="paid">Already Paid</option><option value="scheduled" '+(old&&!old.paid?"selected":"")+'>Scheduled</option></select></label></div>'+
-    '<label>Client (optional)<select name="clientId">'+(removed?option(selected,"Deleted client",selected,h):"")+owners+'</select></label>'+
+    assignment+
     '<label>Notes (optional)<input name="notes" maxlength="400" value="'+h(old?.notes)+'"></label>';
   const box=form(title,fields+'<p class="schedule-note"></p>',async values=>{
     const paid=paying||(old?old.paid:values.status==="paid");
     const cents=Math.round(Number(values.amount)*100);
     if(!Number.isSafeInteger(cents)||cents<1)throw Error("Enter a positive amount.");
     if(paid&&values.date>today())throw Error("A payment date cannot be in the future.");
-    const {name,category,vendor,clientId,notes}=paying?old:values;
+    const {name,category,vendor,notes}=paying?old:values;
+    const clientId=reassign?old.clientId:values.clientId;
     if(!name.trim())throw Error("Enter an expense name.");
     const anchor=old&&(paying||old.date===values.date)?old.anchor:Number(values.date.slice(-2));
     const entry={name:name.trim(),vendor:vendor.trim(),clientId,notes:notes.trim(),category,cents,currency,
@@ -221,7 +235,7 @@ export async function expenseAction(ctx,action,id){
     const next=paid&&!old?.paid&&fieldsUI.date.value?nextCharge(paying?old:{
       billing:fieldsUI.billing.value,date:fieldsUI.date.value,anchor:Number(fieldsUI.date.value.slice(-2))}):"";
     box.querySelector(".schedule-note").textContent=old?.paid?"Changes apply only to this payment.":next?
-      "Next due "+dateLabel(next)+". Each renewal counts toward spending when marked paid.":paid?
+      "Next due "+dateLabel(next)+". The selected owner also applies to future renewals. Costs count when paid.":paid?
       "This payment will count toward spending.":"Scheduled costs count toward spending when marked paid.";
   }
   box.querySelector("form").oninput=explain;

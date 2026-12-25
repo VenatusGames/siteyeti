@@ -10,7 +10,7 @@ import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentT
 import {loginError,validateNewPassword,changeOwnPassword} from "./credentials.js";
 import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
-import {revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
+import {clientFinances,revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes,planningPreview} from "./planning.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount,chatFolders} from "./unread.js";
@@ -698,7 +698,7 @@ test("net income uses paid amounts excluding tax and separates clients, overhead
   const report=range=>revenueReport(data,"USD","2026-12-21",range);
   const month=report("month");
   assert.deepEqual([month.revenue,month.collected,month.cost,month.net],[10000,11000,12500,-2500]);
-  assert.deepEqual(month.clients.map(c=>[c.name,c.net]),[["Aspen",-2000],["siteYeti overhead",-500]]);
+  assert.deepEqual(month.clients.map(c=>[c.name,c.net]),[["Aspen",-2000],["VGDev LLC",-500]]);
   assert.deepEqual(month.categories,[["Domain",12500]]);
   assert.deepEqual(report("3").months.map(m=>m.net),[0,0,-2500]);
   assert.equal(report("year").net,7500);
@@ -706,6 +706,34 @@ test("net income uses paid amounts excluding tax and separates clients, overhead
   assert.equal(report("all").months.length,12);
   assert.equal(revenueReport(data,"USD","2027-01-01","3").months[1].key,"2026-12");
   assert.equal(revenueReport(data,"USD","2027-01-01","year").net,0);
+});
+
+test("profile totals follow Revenue across dates, fees, adjustments, currencies and reassignment",()=>{
+  const at=date=>({toDate:()=>new Date(date+"T12:00:00"),toMillis:()=>new Date(date+"T12:00:00").getTime()});
+  const stamp=at("2026-12-02");
+  const bill={state:"paid",clientId:"a",invoice:{currency:"USD"},paidAt:at("2024-10-01"),taxCents:1000,amount:11000,
+    stripeAdjustments:[{kind:"refund",amount:2200,at:stamp.toMillis()/1000}]};
+  const cost={date:"2026-12-10",category:"Hosting",currency:"USD",clientId:"a",paid:true,cents:1500};
+  const fee={action:"paid",clientId:"a",target:"invoice",currency:"USD",fee:100,updated:stamp};
+  const data={clients:[{id:"a",name:"Studio"},{id:"b",name:"Studio"}],
+    expenses:[cost,{...cost,paid:false},{...cost,clientId:""},{...cost,clientId:"b"},{...cost,currency:"CAD"}],
+    invoices:[bill,{...bill,clientId:"b"},{...bill,state:"open"},{...bill,invoice:{currency:"CAD"}}],
+    billingLog:[fee,fee,{...fee,target:"other",clientId:"b"},{...fee,target:"corrected"},{...fee,target:"corrected",action:"open",fee:0}]};
+  const today=()=>"2026-12-21";
+  for(const range of ["month","3","6","12","year","all"]){
+    const r=revenueReport(data,"USD",today(),range,"a");
+    const total=revenueReport(data,"USD",today(),range).clients.find(x=>x.id==="a");
+    assert.deepEqual([r.revenue,r.cost,r.net],[total.revenue,total.cost,total.net]);
+    assert.equal(r.collected-r.refunds-r.reversals,range==="all"?8800:-2200);
+    assert.equal(r.net,range==="all"?6400:-3600);
+    assert.equal(r.fees,100);
+  }
+  const ctx={data,today,price:String,money:"USD",clientRange:"all",currency:"",btn:()=>""};
+  assert.match(clientFinances(ctx,"a"),/Lifetime.*Paid by Client.*8800.*Client Costs.*1600.*Net Profit.*6400/);
+  assert.match(clientFinances({...ctx,expenseError:true},"a"),/8800.*Expenses unavailable.*Net Result.*—/);
+  cost.clientId="";
+  assert.equal(revenueReport(data,"USD",today(),"all","a").cost,100);
+  assert.equal(revenueReport(data,"USD",today(),"all").cost,4700);
 });
 
 test("overview and merged analytics use the same net and keep invoice status independent of period",()=>{
@@ -762,6 +790,7 @@ test("expense filters and totals separate currencies, overhead, actual payments 
   assert.equal(find("sam","1","annual").length,2);
   assert.equal(find("hello@example.test").length,3);
   assert.equal(find("","overhead").length,1);
+  assert.deepEqual(find("VGDev LLC"),find("","overhead"));
   const totals=expenseSummary(find(),"2026-12-21");
   assert.equal(totals.annual,34800);
   assert.equal(totals.dueNow,12900);

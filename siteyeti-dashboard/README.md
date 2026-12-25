@@ -155,7 +155,9 @@ Admin **Overview** shows all-time net income for the selected currency, calculat
 
 **Revenue** shows paid invoice revenue excluding tax, recorded expenses, net profit or loss, and margin for the selected currency and period. The monthly chart compares revenue and expenses or shows profit and loss. Select a month for exact amounts. **All time** includes the entire history in totals and the last 12 months in the chart. Outstanding invoices appear separately.
 
-In **Revenue → Expenses**, add a paid cost or schedule a bill. Link it to a client or leave it as siteYeti overhead. Search or filter to narrow both the list and expense totals. Select a name in **Net by client** to see that client's expense history and upcoming bills.
+In a client profile’s **Overview**, **Client Finances** defaults to **Lifetime**. Select a period and currency to see receipts including tax after refunds and reversals, costs from paid expenses and recorded processing fees, and net profit or loss excluding tax. These use the same dates as **Revenue**. **View Expenses** opens the client’s expense records across all dates in the selected currency.
+
+In **Revenue → Expenses**, use **Assign to** when adding a paid cost or scheduling a bill. Choose a client or **VGDev LLC** for company expenses, including existing overhead. Select **Assigned to** on any expense to change its owner. Reassigning a paid entry affects just that payment. Changing a schedule applies to its next payment and future renewals. Filter by owner to narrow both the list and expense totals.
 
 Marking a recurring cost paid saves a payment and schedules the next renewal. In **Payment history**, filter by month and choose **Remove entry** to correct one payment without changing the schedule. The month selector only affects history and its subtotal. On a scheduled expense, **Remove** lets you skip one payment or stop future renewals while retaining past payments. These changes only affect siteYeti records. Contact the vendor for cancellations and refunds.
 

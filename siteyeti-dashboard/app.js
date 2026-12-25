@@ -91,9 +91,9 @@ function selectSection(target){
   documentTab=isTab?target:target==="Documents"?documentQueue(data,portal).firstTab:"Proposals";
 }
 let proposalId=null,clientId=null,notifications=null,passwordSession=false;
-let clientTab="Overview",clientDraft="",potentialClients=false;
+let clientTab="Overview",clientDraft="",potentialClients=false,clientRange="all";
 function showClient(id,tab="Overview"){
-  if(clientId!==id)clientDraft="";
+  if(clientId!==id){clientDraft="";clientRange="all";}
   section="Clients";clientId=id;roomId=id;clientTab=tab;
   render();
   window.scrollTo(0,0);
@@ -743,7 +743,7 @@ function render(){
     $("#title").textContent=client?"Client Profile":"Clients";
     if(client){
       $("#actions").innerHTML=btn(potential?"Potential Clients":"All Clients","nav","Clients");
-      html=profile({...context(),paths,sites},client,clientTab);
+      html=profile({...context(),paths,sites,money,currency,clientRange,expenseError},client,clientTab);
     }else{
       $("#actions").innerHTML='<button id="clients-overdue" aria-pressed="false" hidden>Overdue</button>'+
         (potentialClients?btn("+ New Potential Client","client-new-potential","","primary"):btn("+ New Client","client-new","","primary"));
@@ -787,6 +787,10 @@ function render(){
     }
   }
   if(searchable)listSearch.bind(list,data,!!portal,list==="Clients"&&potentialClients?"Potential Clients":list);
+  if(activeClient&&$("#client-range")){
+    $("#client-range").onchange=e=>{clientRange=e.target.value;render();};
+    $("#money").onchange=e=>{money=e.target.value;render();};
+  }
   if($("#report-range")){
     $("#report-range").onchange=e=>{reportView.range=e.target.value;reportView.month="";render();};
     bindMonthlyChart($("#content"),reportView);
