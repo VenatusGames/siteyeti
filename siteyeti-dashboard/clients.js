@@ -89,7 +89,7 @@ export function directory(ctx,potential=false){
   return {tabs,html};
 }
 
-const profileTabs=["Overview","Billing","Documents","Sites & Tools","Work","Notes","Messages","Emails","Demos","Access"];
+const profileTabs=["Overview","Billing","Documents","Files","Sites & Tools","Work","Notes","Messages","Emails","Demos","Access"];
 export const isProspect=(data,id)=>!!data.prospects?.some(row=>row.id===id);
 export function profile(ctx,c,view="Overview"){
   const {data,escapeText:h,btn,invoiceList,paths}=ctx;
@@ -123,6 +123,8 @@ export function profile(ctx,c,view="Overview"){
       tab("Documents","Proposals & Contracts",view)+tab("Signed","Signed Documents",view)+'</div><div class="tools">'+
       btn("Invoices","profile-tab","Billing")+addProposal+'</div></div>'+
       (view==="Signed"?signedCards(ctx,c.id):proposalList(ctx,proposals,true))+'</section>';
+  }else if(current==="Files"){
+    body='<section class="file-library" aria-label="Client Files"></section>';
   }else if(current==="Sites & Tools"){
     body='<section class="panel profile-pane">'+head("Sites & Tools",btn("+ Add Site or Tool","client-asset",c.id))+
       (projects.length?ctx.sites(projects,true):'<p>No sites or tools yet.</p>')+'</section>';
@@ -152,6 +154,7 @@ export function profile(ctx,c,view="Overview"){
       (c.email?btn("Email Client","email-client",c.id):"")+addProposal+addInvoice+'</div></div><div class="profile-widgets">'+
       widget("Billing","Billing","Billing",(balance?.unpaid||0)+" unpaid · "+active+" active schedule"+(active===1?"":"s"))+
       widget("Documents","Documents","Documents",proposals.length+(proposals.length===1?" proposal":" proposals")+" · "+signedFor(data,c.id,false).length+" signed")+
+      widget("Files","Files","Files","Share files and deliverables")+
       widget("Sites & Tools","Sites","Sites & Tools",projects.filter(p=>p.active).length+" active · "+projects.length+" total")+
       widget("Work","Products","Client Work","Services, Purchases & Responsibilities")+
       widget("Notes","Planning","Client Notes","Private notes for your team")+

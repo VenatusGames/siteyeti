@@ -121,7 +121,21 @@ Use **Add products** in an invoice or proposal, search the library and select on
 
 Search Sites by name, domain or linked client. Search Clients by contact, email, username or a linked site. Proposals and Invoices match document numbers, services, saved client names and current profiles. Messages matches clients and email addresses. Billing matches clients and services. Combine words to narrow the results. Each list keeps its own query until you clear it, refresh or sign out.
 
+### Client Files
+
+Admins open **Clients → Profile → Files → Share Files**, choose files, and confirm the recipient. A ZIP works well for a logo suite. Clients open **Files** below **Documents**. Transfers are available for 24 hours. **Request Again** flags the original file in the admin directory and adds a count beside Clients. Open the request and use **Send Again** to upload a fresh copy. Keep originals elsewhere. No email is sent.
+
+**Remove** revokes future downloads and hides the entry. The private Iowa bucket uses one-day lifecycle deletion with soft delete disabled. Actual cleanup is asynchronous. Metadata remains in Firestore, including the filename, client ID, size, timestamps, and request status. Avoid sensitive filenames. Already downloaded copies cannot be recalled.
+
+Each transfer requires Firebase authentication. Only the verified team can write files. Downloads also allow the current, active profile’s Google login or bound password UID. The server checks access and expiration and returns an attachment without exposing a public link. Files are not malware-scanned. The server reserves up to 25 MB per file, 2 GB or 600 uploads and 750 MB or 3,000 downloads per UTC calendar month across the team. Failed attempts can consume reservations. These limits do not cap the Google Cloud bill, including requests, builds, other projects, or Firestore usage.
+
+The file API is a separate functions codebase. Run `node functions/build-files.mjs` from this folder to stage only the transfer modules in ignored `functions/.firebase/transfers` using the local rules’ team list. Regenerate and redeploy the isolated transfer function whenever the team allowlist changes. Never put the generated team list into Pages or source control. Use `node --test functions/test/file-service.test.js` for offline checks.
+
 ### Planning and navigation
+
+The admin **Planning** group contains **Planning Notes**, **Project Manager** and **Calendar**. Select a project card to edit its status, priority, owner, client, notes and deadline. Search by project, client or assignee. Project and event edits use revisions to prevent overwriting a teammate’s changes.
+
+Select a date to see open invoice deadlines, recorded payments, project deadlines and team events. A payment replaces the open due item on the calendar. Invoice events link to the source record. Projects and events can be edited from the selected day. Payment dates follow Revenue’s local dates. Custom event times display as entered without timezone conversion.
 
 On **Overview**, the **Planning Notes** widget shows up to three shared notes, pinned first. Select **New note** to share a note with every admin. Open a card to read, edit, pin or delete it. Choose **View all** to search titles, note text and the most recent editor. Pins and deletions apply to the whole team. Notes use your saved reply name or your account email. If someone else saves first, copy your draft before reopening the latest version.
 

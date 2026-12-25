@@ -7,7 +7,7 @@ import {documentBanner,previewLines,invoiceProgress,attachedContract} from "./do
 import {signedCards} from "./signed-contracts.js";
 import {selected,needsSignature,needsContract,needsStudio,proposalBadges,proposalStatus} from "./proposals.js";
 
-export const portalSections=["Overview","Sites","Site Portal","Analytics","Documents","Billing","Messages","Settings"];
+export const portalSections=["Overview","Sites","Site Portal","Analytics","Documents","Files","Billing","Messages","Settings"];
 export const adminDocumentTabs=["Proposals","Invoices","Signed Documents","Templates"];
 export const clientDocumentTabs=["Proposals","Invoices","Signed Documents"];
 export const needsClientReview=p=>needsSignature(p)||needsContract(p);
@@ -108,6 +108,7 @@ export function portalPage(ctx,section,selectedSite){
   const bills=list=>list.length?invoiceList(list):"<p>No invoices yet.</p>";
   const panel=(title,body,more)=>'<section class="panel"><div class="split"><h2>'+title+'</h2>'+
     (more?go("View All",more):"")+'</div>'+body+'</section>';
+  if(section==="Files")return '<section class="file-library" aria-label="Shared Files"></section>';
   if(section==="Settings"){
     const state=ctx.notifications;
     const status=!state?"Loading…":state.error?"Settings unavailable. Reload to try again.":state.pending?"Saving…":state.enabled?"On":"Off";

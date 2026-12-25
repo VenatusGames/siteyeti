@@ -12,6 +12,8 @@ import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {clientFinances,revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes,planningPreview} from "./planning.js";
+import {calendarEntries,monthGrid} from "./planner.js";
+import {transferState} from "./files.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount,chatFolders} from "./unread.js";
 import {profileItems,serviceFromProduct} from "./client-work.js";
@@ -756,6 +758,28 @@ test("overview and merged analytics use the same net and keep invoice status ind
   assert.match(overviewMetrics(ctx,report("all")),/negative.*-150/);
 });
 
+test("calendar derives one due or payment entry per invoice, plus projects and custom events",()=>{
+  const invoice={clientId:"a",id:"inv",state:"open",amount:1450,invoice:{due:"2028-03-04",currency:"USD",number:"A-1"}};
+  const data={clients:[{id:"a",name:"Acme"}],invoices:[invoice,{...invoice,state:"draft"},{...invoice,settlement:{status:"void"}}]};
+  const project={id:"logo",title:"Logo delivery",date:"2028-02-29",status:"In Progress",clientId:"a"};
+  const meeting={id:"call",title:"Review",time:"09:30",date:"2028-02-29"};
+  const events=()=>calendarEntries(data,[project,{...project,date:""}],[meeting],String);
+  assert.deepEqual(events().map(e=>e.kind),["deadline","event","due"]);
+  invoice.state="paid";
+  invoice.paidAt={toDate:()=>new Date(2028,1,29,23,50)};
+  assert.equal(events().find(e=>e.kind==="payment").date,"2028-02-29");
+  assert.equal(events().some(e=>e.kind==="due"),false);
+  const days=monthGrid("2028-02-29");
+  assert(days.includes("2028-02-29"));
+  assert.equal(days.length%7,0);
+  assert.equal(monthGrid("2026-01-01")[0],"2025-12-28");
+});
+test("file actions switch at the deadline and retain a pending request",()=>{
+  assert.equal(transferState({expiresAt:100},99),"Available");
+  assert.equal(transferState({expiresAt:100},100),"Expired");
+  assert.equal(transferState({expiresAt:100,requested:true},120),"Requested");
+});
+
 test("renewals preserve the original calendar day, including leap years",()=>{
   const due=(date,billing,anchor=31)=>nextCharge({date,billing,anchor});
   assert.equal(due("2026-01-31","monthly"),"2026-02-28");
@@ -872,7 +896,9 @@ test("client dashboard separates review, history and empty analytics by site",()
            {id:"b",label:"Second",url:"https://two.example/",result:"HTTP 200"}],
     proposals:[{id:"one",state:"sent",snapshot},{id:"two",state:"declined",snapshot},{id:"three",state:"converted",clientSignature:{name:"Sam"},choices:"DA",snapshot}]
   }};
-  assert.deepEqual(clientSections(clientPortals(ctx.data)),["Overview","Sites","Analytics","Documents","Billing","Messages","Settings"]);
+  assert.deepEqual(clientSections(clientPortals(ctx.data)),["Overview","Sites","Analytics","Documents","Files","Billing","Messages","Settings"]);
+  assert.equal(clientDestination("files"),"Files");
+  assert.match(portalPage(ctx,"Files"),/file-library/);
   const offers=portalPage(ctx,"Proposals");
   assert.match(offers,/#proposal\/one" aria-label="Review proposal P-1/);
   assert.match(offers,/Past Proposals.*#proposal\/two" aria-label="View proposal P-1 · Declined/);

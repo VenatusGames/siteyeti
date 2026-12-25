@@ -1,0 +1,23 @@
+// Stage just the private transfer API. The allowlist stays out of Git and Pages.
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync,readdirSync} from "node:fs";
+import {fileURLToPath} from "node:url";
+process.chdir(fileURLToPath(new URL(".",import.meta.url)));
+const rules=readFileSync("../firestore.rules","utf8");
+const team=rules.match(/function team\(\)\s*\{([^}]+)\}/)?.[1].match(/[^'\s]+@[^'\s]+/g);
+if(team?.length!==3)throw Error("Review the verified admin allowlist before building.");
+const dir=".firebase/transfers/";
+mkdirSync(dir+"api",{recursive:true});
+const json=(path,value)=>writeFileSync(dir+path,JSON.stringify(value,null,2)+"\n");
+const pkg=JSON.parse(readFileSync("package.json"));
+const lock=JSON.parse(readFileSync("package-lock.json"));
+delete pkg.dependencies.stripe;
+delete lock.packages[""].dependencies.stripe;
+delete lock.packages["node_modules/stripe"];
+delete pkg.scripts;
+pkg.main="file-api.js";
+json("api/package.json",pkg);
+json("api/package-lock.json",lock);
+json("api/team.json",team);
+for(const file of ["file-api.js","file-service.js"])copyFileSync(file,dir+"api/"+file);
+json("firebase.json",{functions:{codebase:"transfers",source:"api"}});
+if(readdirSync(dir+"api").length!==5)throw Error("Unexpected transfer deployment contents.");

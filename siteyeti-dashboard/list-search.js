@@ -108,7 +108,7 @@ export function createListSearch(){
         for(const group of content.children)group.hidden=active&&!group.querySelector(".offer-tile:not([hidden])");
       }
       if(section==="Clients"){
-        for(const panel of content.querySelectorAll(":scope > .panel"))panel.hidden=active;
+        for(const panel of content.querySelectorAll(":scope > .panel:not(.file-requests)"))panel.hidden=active;
       }
       clear.hidden=!input.value.trim();
       empty.hidden=!active||visible>0;

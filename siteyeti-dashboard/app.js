@@ -16,6 +16,8 @@ import {amounts} from "./amounts.js";
 import {expensePage,expenseAction} from "./expenses.js";
 import {ranges,revenueReport,revenuePage,overviewMetrics,bindMonthlyChart} from "./revenue.js";
 import {mountPlanning,mountPlanningWidget,mountClientNotes} from "./planning.js";
+import {mountPlanner} from "./planner.js";
+import {mountFiles,watchRequests} from "./files.js";
 import {mountDemos} from "./demos.js";
 import {mountClientWork} from "./client-work.js";
 import {syncInvoiceItems} from "./invoice-work.js";
@@ -43,6 +45,9 @@ const reviewRoute=location.hash.match(/^#proposal\/([a-f0-9-]{36})(?:\/(contract
 const review=reviewRoute?.[1];
 window.addEventListener("hashchange",()=>location.reload());
 const paths={
+ Files:"M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18",
+ Projects:"M3 4h18v16H3zM8 8v7m4-7v4m4-4v9",
+ Calendar:"M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 14h1m5 0h1m-7 3h1",
  Overview:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
  Clients:"M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M16 4q7 3 0 7m2 4q4 1 4 6",
  Planning:"M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM3 7h5M3 12h5M3 17h5M11 8h5M11 12h5",
@@ -60,7 +65,10 @@ const paths={
 };
 const workspaceSections=["Overview","Clients","Sites","Documents","Billing","Products","Revenue","Messages"];
 const marketingSections=["Demos","Email"];
-const adminSections=[...workspaceSections,...marketingSections,"Planning","Needs Attention"];
+const planningSections=["Planning","Projects","Calendar"];
+const adminSections=[...workspaceSections,...planningSections,...marketingSections,"Needs Attention"];
+let planner,library;
+let fileRequests=[];
 let db,auth,user,section="Overview",money="USD",roomId=invite,stopChat,toastTimer;
 let replyName="",unread,selectedSite="",stopPlanning,planningWidget,stopDemos,siteDirectory,clientPanels;
 let proposalSignature,editAccount;
@@ -82,7 +90,7 @@ data.billPlans=[];
 data.billingLog=[];
 data.autopayRequests=[];
 let documentTab="Proposals";
-const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|billing|invoices|proposals|contracts|sites|settings|documents(?:\/(?:proposals|contracts|invoices|signed-documents))?))?$/);
+const portalRoute=location.hash.match(/^#client\/([a-zA-Z0-9]{20})(?:\/(messages|billing|invoices|proposals|contracts|files|sites|settings|documents(?:\/(?:proposals|contracts|invoices|signed-documents))?))?$/);
 const portal=portalRoute?.[1];
 const documentTabs=portal?clientDocumentTabs:adminDocumentTabs;
 function selectSection(target){
@@ -230,6 +238,11 @@ function reset(){
   payments=undefined;
   clientPanels?.stop();
   clientPanels=null;
+  planner?.stop();
+  planner=null;
+  library?.stop();
+  library=null;
+  fileRequests=[];
   siteDirectory?.stop();
   siteDirectory=null;
   listSearch.reset();
@@ -449,6 +462,11 @@ async function authorize(account){
   editAccount=setup=>editAdminAccount(profileRef,context(),replyName,setup);
   $("#admin-name").onclick=()=>editAccount(false);
   const ready=new Set();
+  subscriptions.push(watchRequests(context(),rows=>{
+    if(user!==account)return;
+    fileRequests=rows;
+    paintFileRequests();
+  }));
   let day=businessDate();
   const timer=setInterval(()=>{
     if(user&&ready.size===Object.keys(data).length)issueReady(context(),billing);
@@ -580,11 +598,39 @@ function paintDocumentBadge(count){
   badge.title=count+" document"+(count===1?"":"s")+" awaiting your action";
   badge.setAttribute("aria-label",badge.title);
 }
+function paintFileRequests(){
+  if(portal||invite||review)return;
+  const clients=new Map(data.clients.map(c=>[c.id,c.name]));
+  const pending=fileRequests.filter(r=>clients.has(r.clientId));
+  const nav=$('nav [data-id="Clients"]');
+  if(nav){
+    nav.querySelector(".file-count")?.remove();
+    if(pending.length)nav.insertAdjacentHTML("beforeend",'<span class="unread-count file-count" title="File requests">'+pending.length+'</span>');
+  }
+  const panel=$(".file-requests");
+  if(panel){
+    panel.hidden=!pending.length;
+    panel.innerHTML='<h2>File Requests</h2>'+pending.map(r=>btn(clients.get(r.clientId)+" · "+r.name,"file-request",r.clientId,"link")).join("");
+  }
+}
 function render(){
   if(!user)return;
   const viewer=$(".signed-view");
   if(viewer&&!visibleContracts().some(p=>p.id===viewer.dataset.record))viewer.close();
   const activeClient=!portal&&section==="Clients"&&data.clients.find(c=>c.id===clientId);
+  const fileClient=portal&&section==="Files"?data.clients[0]:clientTab==="Files"&&activeClient;
+  if(library&&library.id!==fileClient?.id){
+    library.stop();
+    library=null;
+  }
+  if(planner){
+    if(planner.section===section){
+      planner.refresh();
+      return paintDocumentBadge(documentQueue(data,portal).total);
+    }
+    planner.stop();
+    planner=null;
+  }
   if(!activeClient){clientTab="Overview";clientDraft="";}
   const potential=activeClient&&isProspect(data,activeClient.id);
   if(activeClient)potentialClients=potential;
@@ -620,15 +666,16 @@ function render(){
     siteDirectory.stop();
     siteDirectory=null;
   }
-  const label=name=>portal&&name==="Messages"?"Support":name;
+  const label=name=>portal&&name==="Messages"?"Support":name==="Planning"?"Planning Notes":name==="Projects"?"Project Manager":name;
   const badge='<span class="unread-count" hidden></span>';
   const queue=documentQueue(data,portal);
-  const selected=section==="Planning"||section==="Needs Attention"?"Overview":section;
+  const selected=section==="Needs Attention"?"Overview":section;
   const navigation=names=>names.map(name=>'<button data-action="'+(portal?"portal-nav":"nav")+'" data-id="'+name+'" class="'+(selected===name?"active":"")+'"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'+label(name)+(name==="Messages"||name==="Documents"?badge:"")+'</button>').join("");
   const navGroup=(id,title,sections)=>'<div class="nav-group '+id+'-nav" role="group" aria-labelledby="'+id+'-title">'+
     '<h2 id="'+id+'-title">'+title+'</h2>'+navigation(sections)+'</div>';
   $("nav").innerHTML=invite?"":portal?navigation(clientSections(portals)):
-    navGroup("dashboard","siteYeti Dashboard",workspaceSections)+navGroup("marketing","Marketing",marketingSections);
+    navGroup("dashboard","siteYeti Dashboard",workspaceSections)+navGroup("planning","Planning",planningSections)+navGroup("marketing","Marketing",marketingSections);
+  paintFileRequests();
   paintDocumentBadge(queue.total);
   unread?.paint();
   $("nav .active")?.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -707,6 +754,9 @@ function render(){
   }else if(section==="Demos"){
     stopDemos=mountDemos(context(),$("#content"),$("#actions"));
     return;
+  }else if(section==="Projects"||section==="Calendar"){
+    planner=mountPlanner(context(),section,$("#content"),$("#actions"));
+    return;
   }else if(section==="Planning"){
     stopPlanning=mountPlanning({...context(),editor:()=>replyName||user.email},$("#content"),$("#actions"));
     return;
@@ -749,7 +799,7 @@ function render(){
         (potentialClients?btn("+ New Potential Client","client-new-potential","","primary"):btn("+ New Client","client-new","","primary"));
       const group=directory(context(),potentialClients);
       clientTabs.innerHTML=group.tabs;
-      html=group.html;
+      html='<section class="panel file-requests" hidden></section>'+group.html;
     }
   }else if(section==="Sites"){
     $("#actions").innerHTML=btn("+ Add Site or Tool","client-asset","","primary");
@@ -762,6 +812,11 @@ function render(){
     html=messages();
   }
   renderContent(html);
+  if(fileClient){
+    const panel=$(".file-library");
+    if(library)panel.replaceWith(library.panel);
+    else library=mountFiles({...context(),token:()=>user.getIdToken()},fileClient.id,panel,!portal);
+  }
   if(showOverview){
     $(".overview-finance .split").append($("#money"));
     refreshClock();
@@ -787,6 +842,7 @@ function render(){
     }
   }
   if(searchable)listSearch.bind(list,data,!!portal,list==="Clients"&&potentialClients?"Potential Clients":list);
+  paintFileRequests();
   if(activeClient&&$("#client-range")){
     $("#client-range").onchange=e=>{clientRange=e.target.value;render();};
     $("#money").onchange=e=>{money=e.target.value;render();};
@@ -1199,6 +1255,7 @@ document.addEventListener("click",async e=>{
       $("#client-tabs [aria-pressed=true]").focus({preventScroll:true});
       return;
     }
+    if(action==="file-request"&&section==="Clients"&&data.clients.some(c=>c.id===id))return showClient(id,"Files");
     if(action==="profile-overdue"&&section==="Clients"&&data.clients.some(c=>c.id===id))return showClient(id,"Overdue");
     if(action==="profile-tab"&&section==="Clients"&&clientId){
       clientTab=id;
