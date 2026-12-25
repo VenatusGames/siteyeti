@@ -12,7 +12,7 @@ import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {clientFinances,revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes,planningPreview} from "./planning.js";
-import {calendarEntries,monthGrid,shiftMonth as shiftCalendarMonth,upcomingEntries} from "./planner.js";
+import {calendarEntries,frontEvent,monthGrid,shiftMonth as shiftCalendarMonth,upcomingEntries} from "./planner.js";
 import {transferState} from "./files.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount,chatFolders} from "./unread.js";
@@ -756,6 +756,19 @@ test("overview and merged analytics use the same net and keep invoice status ind
   assert.match(html,/Billing Analytics.*Average Payment<strong>60.*Tax Collected<strong>0.*Paid Share of Billed Amount<strong>50%.*Drafts<strong>1/s);
   data.invoices=[];
   assert.match(overviewMetrics(ctx,report("all")),/negative.*-150/);
+});
+
+test("calendar tiles highlight urgent active deadlines and keep priority on upcoming entries",()=>{
+  const date="2028-08-12";
+  const projects=["Low","Normal","High",undefined].map((priority,i)=>({date,priority,title:"Project "+i}));
+  const entries=calendarEntries({clients:[],invoices:[]},projects,[{date,title:"Call",priority:"High"}],String);
+  assert.equal(entries[0].priority,null);
+  assert.deepEqual(upcomingEntries(entries,date,"12:00").map(e=>e.priority),[null,"Low","Normal","High","Normal"]);
+  assert.equal(frontEvent(entries).priority,"High");
+  entries[3].completed=true;
+  assert.equal(frontEvent(entries).priority,"Normal");
+  assert.equal(frontEvent([entries[0]]),entries[0]);
+  assert.equal(frontEvent([]),undefined);
 });
 
 test("calendar navigation preserves the selected day and clamps short months",()=>{
