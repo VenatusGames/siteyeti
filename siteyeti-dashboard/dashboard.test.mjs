@@ -12,7 +12,7 @@ import {invoiceCards,invoiceProgress} from "./document-cards.js";
 import {expenseSummary,matchingExpenses,nextCharge} from "./expenses.js";
 import {clientFinances,revenueReport,revenuePage,overviewMetrics} from "./revenue.js";
 import {filterNotes,planningPreview} from "./planning.js";
-import {calendarEntries,frontEvent,monthGrid,shiftMonth as shiftCalendarMonth,upcomingEntries} from "./planner.js";
+import {calendarEntries,frontEvent,monthGrid,reschedule,shiftMonth as shiftCalendarMonth,upcomingEntries} from "./planner.js";
 import {transferState} from "./files.js";
 import {matchesQuery,searchIndex} from "./list-search.js";
 import {unreadCount,chatFolders} from "./unread.js";
@@ -769,6 +769,19 @@ test("calendar tiles highlight urgent active deadlines and keep priority on upco
   assert.equal(frontEvent(entries).priority,"Normal");
   assert.equal(frontEvent([entries[0]]),entries[0]);
   assert.equal(frontEvent([]),undefined);
+});
+
+test("dragging keeps the original revision and ignores billing items, invalid dates and no-op drops",()=>{
+  const date="2028-01-31",next="2028-02-29";
+  const item={id:"a",date,title:"Launch",revision:4};
+  const entries=calendarEntries({clients:[],invoices:[]},[item],[{...item,time:"11:00",revision:8}],String);
+  assert.deepEqual(entries.map(e=>[e.kind,e.revision]),[["deadline",4],["event",8]]);
+  const ctx={get db(){assert.fail("Unexpected database access");}};
+  for(const entry of entries){
+    assert.equal(reschedule(ctx,entry,date),undefined);
+    assert.equal(reschedule(ctx,entry,"2028-02-30"),undefined);
+  }
+  for(const kind of ["payment","due","unknown"])assert.equal(reschedule(ctx,{...item,kind},next),undefined);
 });
 
 test("calendar navigation preserves the selected day and clamps short months",()=>{

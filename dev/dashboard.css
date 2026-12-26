@@ -1223,6 +1223,13 @@ main:has(.overview-clock) header::after{content:"";flex:none;width:clamp(150px,1
 .planner-tools select{max-width:100%}
 .planner-dialog .expense-fields{margin-block:15px}
 .planner-dialog textarea{width:100%;resize:vertical}
+.cal-create{width:min(390px,94%);text-align:center}
+.cal-create form{margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cal-create button[value]:not(.link){flex-direction:column;padding:18px 6px;border-radius:15px}
+.cal-create svg{width:40px;height:40px;border-radius:12px;background:#8661d1;stroke:white;stroke-linejoin:round;stroke-linecap:round;stroke-width:2;fill:none;padding:8px}
+.cal-create [value="deadline"] svg{background:var(--blue)}
+.cal-create .link{grid-column:1/-1}
+.cal-day{user-select:none;-webkit-user-select:none}
 .project-grid,.file-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:16px}
 :is(.project-grid,.file-grid)>.empty{grid-column:1/-1}
 .project-card,.file-card{--accent:#216ca2;--wash:#e3f2ff;display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:left;justify-content:flex-start;overflow-wrap:anywhere;
@@ -1302,6 +1309,15 @@ main:has(.calendar-layout) header{margin-bottom:14px}
 .cal-tile small{top:-13%;bottom:auto;font-size:12px}
 .cal-caption{max-width:96%;padding:0 1px;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
  margin-top:9px;font:600 13px/1.2 "Segoe UI",sans-serif;letter-spacing:0}
+.calendar-layout [data-movable]{cursor:grab;user-select:none;-webkit-user-select:none}
+.calendar-layout [data-movable] :is(.cal-tile,.cal-caption,time,.cal-mark){touch-action:none;-webkit-touch-callout:none}
+.calendar-layout.cal-dragging,.calendar-layout.cal-dragging *{cursor:grabbing;user-select:none}
+.cal-moving{opacity:.4}
+.calendar-board .cal-day.cal-drop,.calendar-board button[data-shift].cal-drop{background:#daf0ff;box-shadow:inset 0 0 0 2px var(--blue)}
+.cal-ghost{position:fixed;inset:0 auto auto 0;pointer-events:none;z-index:1000;display:grid;gap:2px;max-width:min(260px,88vw);
+ padding:10px 16px;border-radius:14px;box-shadow:0 7px 24px #12324840;background:var(--ink);color:white;text-align:center}
+.cal-ghost strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-ghost span{font-size:13px;color:#c8edff}
 .cal-mark{display:block;max-width:100%;border-radius:8px;background:#f1ebff;color:#603f97;font-size:13px;font-weight:600;padding:3px 8px;overflow-wrap:anywhere}
 .cal-mark.payment,.file-card .available{background:#e0f7ed;color:#09694b}
 .file-card .requested{background:#fff1d9;color:#885011}

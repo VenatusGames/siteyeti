@@ -1,6 +1,7 @@
 import {collection,doc,onSnapshot,runTransaction,serverTimestamp} from "firebase/firestore";
 import {form} from "./clients.js";
 import {paymentState} from "./functions/billing-core.js";
+import {calendarDrag} from "./calendar-drag.js";
 
 const stages=["Planned","In Progress","In Review","On Hold","Completed"];
 const priorities=["High","Normal","Low"];
@@ -28,7 +29,7 @@ export function calendarEntries(data,projects,events,price){
     for(const r of rows){
       if(!validDay(r.date))continue;
       const client=r.clientId?names.get(r.clientId)||"Former client":"";
-      entries.push({kind,id:r.id,date:r.date,time:r.time,title:r.title,completed:kind==="deadline"&&r.status==="Completed",
+      entries.push({kind,id:r.id,revision:r.revision,date:r.date,time:r.time,title:r.title,completed:kind==="deadline"&&r.status==="Completed",
         priority:kind==="deadline"?(priorities.includes(r.priority)?r.priority:"Normal"):null,
         detail:[client,r.status,r.owner,r.notes].filter(Boolean).join(" · ")});
     }
@@ -50,10 +51,15 @@ export function monthGrid(day){
 async function save(ctx,group,old,values){
   const ref=old?doc(ctx.db,group,old.id):doc(collection(ctx.db,group));
   await runTransaction(ctx.db,async tx=>{
-    if(old&&(await tx.get(ref)).data()?.revision!==old.revision)
-      throw Error("This record changed. Reopen it before saving.");
+    if(old){
+      const current=(await tx.get(ref)).data();
+      if(!current||current.revision!==old.revision||current.date!==old.date)
+        throw Error("This record changed. Reopen it before saving.");
+    }
     if(!values)return tx.delete(ref);
-    tx.set(ref,{...values,revision:(old?.revision||0)+1,by:ctx.uid,updated:serverTimestamp()});
+    const changes={...values,revision:(old?.revision||0)+1,by:ctx.uid,updated:serverTimestamp()};
+    if(old)tx.update(ref,changes);
+    else tx.set(ref,changes);
   });
 }
 
@@ -70,7 +76,7 @@ function editor(ctx,project,old,day,after){
     clients.map(c=>option(c.id,c.name,old?.clientId)).join("")+'</select></label>'+
     (project?'<div class="expense-fields">'+choices("status","Status",stages,"Planned")+choices("priority","Priority",priorities,"Normal")+'</div>':"")+
     '<div class="expense-fields"><label>'+(project?"Deadline":"Date")+'<input name="date" type="date" min="1000-01-01" max="9999-12-31" '+(project?"":"required")+
-    ' value="'+h(old?.date??(project?"":day))+'"></label>'+
+    ' value="'+h(old?.date??day)+'"></label>'+
     (project?'<label>Assigned to<input name="owner" maxlength="80" placeholder="Team member" value="'+h(old?.owner)+'"></label>':
     '<label>Time (optional)<input name="time" type="time" value="'+h(old?.time)+'"></label>')+'</div>'+
     '<label>Notes<textarea name="notes" maxlength="4000" rows="4">'+h(old?.notes)+'</textarea></label>'+
@@ -147,8 +153,28 @@ const icons={
   payment:"M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0m5 0 3 3 5-6",
   event:"M4 5h16v15H4zM8 3v4m8-4v4M4 10h16M8 15h2m4 0h2"
 };
+function chooseCalendarItem(root,date,create){
+  const dialog=document.createElement("dialog");
+  dialog.className="product-dialog cal-create";
+  dialog.setAttribute("aria-labelledby","cal-create-title");
+  const option=(kind,label)=>'<button value="'+kind+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[kind]+'"/></svg>'+label+'</button>';
+  dialog.innerHTML='<h2 id="cal-create-title">'+pretty(date)+'</h2><form method="dialog">'+
+    option("event","New Event")+option("deadline","New Project")+'<button value="cancel" class="link">Cancel</button></form>';
+  dialog.onclose=()=>{
+    dialog.remove();
+    if(root.isConnected&&["event","deadline"].includes(dialog.returnValue))create(dialog.returnValue==="deadline",undefined,date);
+  };
+  root.append(dialog);
+  dialog.showModal();
+}
 const priorityAttr=e=>e.priority?' data-priority="'+e.priority+'"':"";
 const eventLabel=e=>labels[e.kind]+(e.priority?" · "+e.priority+" Priority":"");
+const movable=e=>e?.kind==="deadline"||e?.kind==="event";
+const dragAttr=e=>movable(e)?' data-movable=""':"";
+export function reschedule(ctx,entry,date){
+  if(!movable(entry)||!validDay(date)||entry.date===date)return;
+  return save(ctx,entry.kind==="deadline"?"projects":"calendarEvents",entry,{date});
+}
 // Give the most urgent deadline the front tile without reordering the agenda.
 export function frontEvent(items){
   for(const priority of priorities){
@@ -166,8 +192,8 @@ function dayButton(d,day,today,items,h){
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[first.kind]+'"/></svg>'+date+
     (items.length>1?'<small>+'+(items.length-1)+'</small>':"")+'</span>'+
     '<span class="cal-caption">'+h(first.title)+'</span>':date;
-  return '<button class="cal-day '+(d.slice(0,7)!==day.slice(0,7)?"outside":"")+'" data-day="'+d+'" aria-pressed="'+(d===day)+
-    '" tabindex="'+(d===day?0:-1)+'" aria-label="'+h(description)+'" title="'+h(description)+'" '+(d===today?'aria-current="date"':'')+'>'+tile+'</button>';
+  return '<button class="cal-day '+(d.slice(0,7)!==day.slice(0,7)?"outside":"")+'"'+dragAttr(first)+' data-day="'+d+'" aria-pressed="'+(d===day)+
+    '" tabindex="'+(d===day?0:-1)+'" aria-label="'+h(description)+'" title="'+h(description)+' · Double-click to add an event or project" '+(d===today?'aria-current="date"':'')+'>'+tile+'</button>';
 }
 
 function mountCalendar(ctx,grid,filter){
@@ -245,9 +271,9 @@ function mountCalendar(ctx,grid,filter){
       count.setAttribute("aria-label",items.length+" events");
       heading.append(" ",count);
     }
-    agenda.innerHTML=items.map(e=>{
+    agenda.innerHTML=items.map((e,i)=>{
       const action=e.kind==="deadline"?'data-project="'+h(e.id)+'"':e.kind==="event"?'data-event="'+h(e.id)+'"':'data-action="edit" data-id="'+h(e.id)+'"';
-      return '<button class="agenda-item" '+action+priorityAttr(e)+'><span class="cal-mark '+e.kind+'">'+eventLabel(e)+(e.time?" · "+h(e.time):"")+
+      return '<button class="agenda-item" data-agenda="'+i+'" '+action+priorityAttr(e)+dragAttr(e)+'><span class="cal-mark '+e.kind+'">'+eventLabel(e)+(e.time?" · "+h(e.time):"")+
         '</span><strong>'+h(e.title)+'</strong><small>'+h(e.detail)+'</small></button>';
     }).join("")||'<p>No events for this day.</p>';
     const target=agenda.children[items.indexOf(jump)];
@@ -264,7 +290,7 @@ function mountCalendar(ctx,grid,filter){
     upcoming=upcomingEntries(entries,today,pad(now.getHours())+":"+pad(now.getMinutes()));
     const markup=upcoming.slice(0,limit).map((e,i)=>{
       const d=dateOf(e.date);
-      return '<button class="upcoming-item" data-upcoming="'+i+'"'+priorityAttr(e)+'><time datetime="'+h(e.date)+'" aria-label="'+pretty(e.date)+'">'+
+      return '<button class="upcoming-item" data-upcoming="'+i+'"'+priorityAttr(e)+dragAttr(e)+'><time datetime="'+h(e.date)+'" aria-label="'+pretty(e.date)+'">'+
         monthShort.format(d)+'<b>'+d.getDate()+'</b></time><span><strong title="'+h(e.title)+'">'+h(e.title)+'</strong>'+
         '<span class="cal-mark '+e.kind+'" title="'+eventLabel(e)+'">'+(e.priority?"Deadline · "+e.priority:eventLabel(e))+'</span>'+
         '<small>'+(e.date===today?"Today ":"")+h(e.time||"")+'</small></span>'+arrow(false)+'</button>';
@@ -316,8 +342,30 @@ function mountCalendar(ctx,grid,filter){
     if(offset)d.setDate(d.getDate()+offset);
     select(offset?iso(d):e.key==="Home"?ctx.today():shiftMonth(day,e.key==="PageUp"?-1:1));
   };
-  let start;
-  view.onpointerdown=e=>{start=e.isPrimary&&e.pointerType==="touch"?[e.clientX,e.clientY]:null;};
+  let start,stopped=false,saving=false;
+  const drag=calendarDrag(grid,{
+    resolve(d){
+      if(saving)return;
+      if(d.day)return frontEvent(groups.get(d.day)||[]);
+      if(d.agenda!==undefined)return groups.get(day)?.[Number(d.agenda)];
+      return upcoming[Number(d.upcoming)];
+    },
+    shift:step=>select(shiftMonth(day,step)),
+    label:pretty,
+    async drop(entry,next){
+      if(stopped||saving||!validDay(next)||entry.date===next)return;
+      saving=true;
+      try{
+        await reschedule(ctx,entry,next);
+        if(stopped)return;
+        select(next);
+        ctx.toast((entry.kind==="deadline"?"Deadline":"Event")+" moved to "+pretty(next));
+      }catch(error){
+        if(!stopped)ctx.toast(error.code?"Couldn’t move this item. Check your connection and try again.":error.message);
+      }finally{saving=false;}
+    }
+  });
+  view.onpointerdown=e=>{start=!drag.pending()&&e.isPrimary&&e.pointerType==="touch"?[e.clientX,e.clientY]:null;};
   view.onpointercancel=()=>{start=null;};
   view.onpointerup=e=>{
     if(!start)return;
@@ -329,7 +377,7 @@ function mountCalendar(ctx,grid,filter){
     if(today!==ctx.today()){today=ctx.today();board();}
     showUpcoming();
   },60000);
-  return {update,select,get day(){return day;},stop(){clearInterval(timer);finishTurn?.();},navigate(d){
+  return {update,select,get day(){return day;},stop(){stopped=true;drag.stop();clearInterval(timer);finishTurn?.();},navigate(d){
     if(d.day)select(d.day);
     if(d.shift)select(d.shift==="0"?ctx.today():shiftMonth(day,Number(d.shift)));
     if(d.upcoming){
@@ -369,7 +417,7 @@ export function mountPlanner(ctx,section,container,actions){
       calendar.update(rows.projects,rows.calendarEvents);
     }
   }
-  const open=(project,old)=>editor(ctx,project,old,calendar?.day||ctx.today(),values=>{
+  const open=(project,old,date=calendar?.day||"")=>editor(ctx,project,old,date,values=>{
     if(stopped)return;
     if(!old){filter.value="";if(search)search.value="";}
     refresh();
@@ -378,14 +426,28 @@ export function mountPlanner(ctx,section,container,actions){
   add.onclick=()=>open(projects);
   filter.onchange=refresh;
   if(search)search.oninput=refresh;
+  let lastDay,lastTap;
   grid.onclick=e=>{
     const button=e.target.closest("button");
+    // The first click on an adjacent month replaces the grid under the pointer.
+    // Keep that original date even if the second click lands on a different cell.
+    const date=button?.dataset.day;
+    const touch=e.pointerType==="touch";
+    const twice=e.detail===2||touch&&e.timeStamp-lastTap<350&&lastDay===date;
+    if(calendar&&!stopped&&lastDay&&twice&&e.target.closest(".calendar-board")){
+      chooseCalendarItem(root,lastDay,open);
+      lastDay=lastTap=undefined;
+      return;
+    }
+    lastDay=date;
+    lastTap=touch?e.timeStamp:undefined;
     if(!button||button.dataset.action)return;
     const d=button.dataset;
     if("project" in d)return open(true,rows.projects.find(p=>p.id===d.project));
     if("event" in d)return open(false,rows.calendarEvents.find(p=>p.id===d.event));
     if("newEvent" in d)return open(false);
     calendar?.navigate(d);
+    if(date&&e.detail===0&&calendar)chooseCalendarItem(root,date,open);
   };
   for(const group of groups)stops.push(onSnapshot(collection(ctx.db,group),snap=>{
     rows[group]=snap.docs.map(d=>({...d.data(),id:d.id}));
