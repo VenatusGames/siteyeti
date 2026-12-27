@@ -79,19 +79,31 @@ export async function reconcile(ctx){
   ];
   let failures=0;
   const queues=[];
+  // An idle store has no checkpoints. One bounded query avoids three
+  // missing-document reads without caching progress between invocations.
+  const cursors=db.collection(mode(db).prefix+"Cursors");
+  const checkpoints=await cursors.where(FieldPath.documentId(),"in",lanes.map(([name])=>name)).limit(lanes.length).get();
+  const positions=new Map(checkpoints.docs.map(doc=>[doc.id,doc.data()]));
   for(const [name,source,fn] of lanes){
-    const cursor=db.doc(mode(db).prefix+"Cursors/"+name);
-    const {last,end}=(await cursor.get()).data()||{};
-    // Freeze the upper bound for this lap so appended documents cannot
-    // postpone the next visit to the oldest records indefinitely.
-    const through=last&&end||(await source.orderBy(FieldPath.documentId(),"desc").limit(1).get()).docs[0]?.id;
-    if(!through)continue;
-    const query=source.orderBy(FieldPath.documentId());
-    const {docs}=await (last?query.startAfter(last):query).endAt(through).limit(limit).get();
-    if(!docs.length&&last)await cursor.set({last:""});
-    queues.push({docs,fn,cursor,through});
+    const cursor=cursors.doc(name);
+    const {last,end}=positions.get(name)||{};
+    let query=source.orderBy(FieldPath.documentId());
+    if(last)query=query.startAfter(last);
+    if(last&&end)query=query.endAt(end);
+    const {docs}=await query.limit(limit).get();
+    if(!docs.length){
+      if(last)await cursor.set({last:""});
+      continue;
+    }
+    // A short page already includes the last row. For a full first page
+    // freeze a ceiling so new arrivals can't keep extending this lap.
+    let through=last&&end;
+    if(!through&&docs.length===limit){
+      through=(await source.orderBy(FieldPath.documentId(),"desc").limit(1).get()).docs[0]?.id;
+    }
+    queues.push({docs,fn,cursor,through:through||docs.at(-1).id,last});
   }
-  for(let i=0;i<limit;i++)for(const {docs,fn,cursor,through} of queues){
+  for(let i=0;i<limit;i++)for(const {docs,fn,cursor,through,last} of queues){
     const row=docs[i];
     if(!row||Date.now()>=deadline)continue;
     if(fn!==recover||!seen.has(row.id)){
@@ -103,7 +115,7 @@ export async function reconcile(ctx){
       }
     }
     const done=row.id===through||i===docs.length-1&&docs.length<limit;
-    await cursor.set(done?{last:""}:{last:row.id,end:through});
+    if(!done||last||i>0)await cursor.set(done?{last:""}:{last:row.id,end:through});
   }
   if(failures)throw Error("Payment reconciliation incomplete. Review the next sweep.");
 }

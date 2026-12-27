@@ -9,6 +9,74 @@ export function mergeFeeRows(a,b){
   return [...rows.values()].sort(newest);
 }
 
+// These lists are only used by the specified admin views. Keep their
+// subscriptions warm once opened, including while editing in a dialog.
+export const deferredLists=["emailTemplates","proposalTemplates","products","prospects","autopayRequests"];
+export function pageLists(section,tab,profile){
+  if(section==="Clients"){
+    const keys=["prospects"];
+    if(profile==="Work")keys.push("products");
+    if(profile==="Billing"||profile==="Overdue")keys.push("autopayRequests");
+    return keys;
+  }
+  if(section==="Billing"){
+    const keys=["products","autopayRequests"];
+    if(tab==="Transactions")keys.push("activity");
+    return keys;
+  }
+  if(section==="Products")return ["products"];
+  if(section==="Email")return ["emailTemplates"];
+  if(section==="Documents"&&tab==="Templates")return ["proposalTemplates"];
+  return [];
+}
+
+// A brief detour between pages shouldn't restart a full planning query.
+// Only complete snapshots are replayed. No storage or cross-account cache.
+export function planningStreams(subscribe,visibility,clock=globalThis){
+  const streams=new Map();
+  function drop(key,stream){
+    if(streams.get(key)!==stream)return;
+    streams.delete(key);
+    clock.clearTimeout(stream.timer);
+    stream.stop();
+  }
+  function releaseHidden(){
+    if(visibility.hidden)for(const [key,s] of streams)if(!s.views.size)drop(key,s);
+  }
+  visibility.addEventListener("visibilitychange",releaseHidden);
+  function watch(key,ref,next,error){
+    let s=streams.get(key);
+    const view={next,error};
+    if(!s){
+      s={views:new Set([view])};
+      streams.set(key,s);
+      s.stop=subscribe(ref,snapshot=>{
+        if(streams.get(key)!==s)return;
+        s.latest=snapshot;
+        for(const v of s.views)v.next(snapshot);
+      },err=>{
+        if(streams.get(key)!==s)return;
+        streams.delete(key);
+        clock.clearTimeout(s.timer);
+        for(const v of s.views)v.error(err);
+      });
+    }else{
+      clock.clearTimeout(s.timer);
+      s.views.add(view);
+      if(s.latest)next(s.latest);
+    }
+    return ()=>{
+      if(!s.views.delete(view)||s.views.size||streams.get(key)!==s)return;
+      if(visibility.hidden)drop(key,s);
+      else s.timer=clock.setTimeout(()=>drop(key,s),120000);
+    };
+  }
+  return {watch,close(){
+    visibility.removeEventListener("visibilitychange",releaseHidden);
+    for(const [key,s] of streams)drop(key,s);
+  }};
+}
+
 // Keep the cache local to this subscription. Never reuse snapshots across accounts.
 export function liveRows(key){
   const records=new Map();

@@ -1,4 +1,4 @@
-import {collection,doc,onSnapshot,runTransaction,serverTimestamp} from "firebase/firestore";
+import {collection,doc,runTransaction,serverTimestamp} from "firebase/firestore";
 import {form} from "./clients.js";
 import {paymentState} from "./functions/billing-core.js";
 import {calendarDrag} from "./calendar-drag.js";
@@ -449,7 +449,7 @@ export function mountPlanner(ctx,section,container,actions){
     calendar?.navigate(d);
     if(date&&e.detail===0&&calendar)chooseCalendarItem(root,date,open);
   };
-  for(const group of groups)stops.push(onSnapshot(collection(ctx.db,group),snap=>{
+  for(const group of groups)stops.push(ctx.watchPlanning(group,collection(ctx.db,group),snap=>{
     rows[group]=snap.docs.map(d=>({...d.data(),id:d.id}));
     refresh();
   },()=>{

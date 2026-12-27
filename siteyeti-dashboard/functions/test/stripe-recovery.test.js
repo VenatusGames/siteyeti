@@ -48,6 +48,27 @@ function fixture(){
     row:()=>db.read(bill),payment:()=>db.read(link),log:()=>db.rows("billingLog").map(r=>r.action)};
 }
 
+test("idle recovery reads one bounded set of positions and leaves issuance alone",async()=>{
+  const db=memory(),collection=db.collection;
+  const path="stripeTestCursors";
+  db.put(path+"/issuance",{day:"today"});
+  let reads=0;
+  db.doc=()=>assert.fail("unexpected point read");
+  db.collection=name=>{
+    if(name!==path)return collection(name);
+    return {...collection(name),where(field,op,names){
+      reads++;
+      assert.equal(field,"__name__");
+      assert.equal(op,"in");
+      assert.deepEqual(names,["history","watch","setup"]);
+      return collection(name).where(field,op,names);
+    }};
+  };
+  await reconcile({db});
+  assert.equal(reads,1);
+  assert.deepEqual(db.rows(path),[{day:"today"}]);
+});
+
 test("late ACH failure stays closed, including stale success, replay and a second recovery",async()=>{
   const {db,ctx,charge,pi,row,payment,event,report,log,portal}=fixture();
   charge.payment_method_details.type="us_bank_account";
@@ -281,6 +302,7 @@ test("one recovery per overlapping lane, no duplicate fee after a late balance",
   await reconcile(ctx);
   assert.equal(reads.length,2);
   await reconcile(ctx);
+  assert.deepEqual(db.rows("stripeTestCursors"),[],"a one-row lap needs no checkpoint writes");
   assert.deepEqual(log(),["paid","fee"]);
   assert.equal(db.rows("billPlans").length,1);
 });

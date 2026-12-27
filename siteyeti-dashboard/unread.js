@@ -30,8 +30,8 @@ function badge(el,count){
   el.setAttribute("aria-label",count+" unread message"+(count===1?"":"s"));
 }
 
-// One per-account cursor and one live tail per accessible room. Reuse the
-// latest message for inbox previews across page changes and search filters.
+// Empty rooms only need a live tail. Start the per-account cursor when
+// the first message arrives, including if that happens in an open thread.
 export function trackUnread(db,uid,clientView,preview,toast,showSupport){
   const rooms=new Map();
   const previews=new WeakMap();
@@ -89,8 +89,10 @@ export function trackUnread(db,uid,clientView,preview,toast,showSupport){
         state.docs=snap.docs;
         state.tail=snap.docs.map(d=>d.data({serverTimestamps:"estimate"}));
         state.latest=state.tail[0]||null;
+        if(state.latest&&!state.stopRead)state.stopRead=watchRead();
         state.thread?.(snap.docs.slice(0,pageSize),pageSize);
-        recount();
+        if(state.ready)recount();
+        else if(!state.latest)paint();
       },()=>{
         if(rooms.get(id)!==state||state.size!==size)return;
         if(state.thread)state.error();else unavailable();
@@ -103,7 +105,7 @@ export function trackUnread(db,uid,clientView,preview,toast,showSupport){
       else if(state.loaded===state.size)receive(state.docs.slice(0,pageSize),pageSize);
       return ()=>{if(state.thread===receive)state.thread=state.error=null;};
     };
-    state.stopRead=onSnapshot(ref,snap=>{
+    const watchRead=()=>onSnapshot(ref,snap=>{
       if(rooms.get(id)!==state)return;
       state.ready=true;
       state.through=snap.data()?.through;
@@ -112,16 +114,16 @@ export function trackUnread(db,uid,clientView,preview,toast,showSupport){
         state.seen=null;
         mark(id,seen);
       }
-      if(!state.size)watch(1);
-      else recount();
+      recount();
     },()=>{if(rooms.get(id)===state)unavailable();});
+    watch(1);
   }
   function sync(ids,excluded=new Set()){
     archived=excluded;
     const wanted=new Set(ids);
     for(const [id,state] of rooms){
       if(wanted.has(id))continue;
-      state.stopRead();
+      state.stopRead?.();
       state.stopMessages?.();
       rooms.delete(id);
     }

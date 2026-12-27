@@ -1,11 +1,59 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {affectsPage,frameUpdates,liveRows,mergeFeeRows} from "./workspace-data.js";
+import {affectsPage,frameUpdates,liveRows,mergeFeeRows,pageLists,planningStreams} from "./workspace-data.js";
 import {checkInterval,shouldPublish} from "./site-health.js";
 import {revenueReport} from "./revenue.js";
 import {historyWindow} from "./unread.js";
 
 const time=i=>({toMillis:()=>i,toDate:()=>new Date(2026,0,1,0,0,i)});
+
+test("load admin lists only on demand and repaint when each first arrives",()=>{
+  for(const [section,tab,profile,expected] of [
+    ["Overview","","",[]],["Products","","",["products"]],
+    ["Clients","","",["prospects"]],["Clients","","Work",["prospects","products"]],
+    ["Clients","","Overdue",["prospects","autopayRequests"]],
+    ["Billing","Transactions","",["products","autopayRequests","activity"]],
+    ["Documents","Templates","",["proposalTemplates"]],["Email","","",["emailTemplates"]]
+  ]){
+    const lists=pageLists(section,tab,profile);
+    assert.deepEqual(lists,expected);
+    for(const key of lists)assert(affectsPage(key==="activity"?"billingLog":key,section,profile));
+  }
+});
+
+test("planning reuses live results on short detours and releases unused queries on hide or timeout",t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const visibility=new EventTarget(),starts=[],stops=[],received=[];
+  const streams=planningStreams((ref,next,error)=>{
+    starts.push({ref,next,error});
+    return ()=>stops.push(ref);
+  },visibility);
+  const open=key=>streams.watch(key,key,value=>received.push(value),assert.fail);
+  const leave=open("projects");
+  starts[0].next(1);
+  leave();
+  starts[0].next(2);
+  t.mock.timers.tick(60000);
+  assert.deepEqual(received,[1]);
+  const close=open("projects");
+  assert.deepEqual(received,[1,2]);
+  assert.equal(starts.length,1);
+  open("calendarEvents")();
+  t.mock.timers.tick(120001);
+  assert.deepEqual(stops,["calendarEvents"]);
+  open("pins")();
+  visibility.hidden=true;
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  assert.deepEqual(stops,["calendarEvents","pins"]);
+  starts[0].next(3);
+  close();
+  assert.equal(stops.at(-1),"projects");
+  open("projects");
+  streams.close();
+  starts.at(-1).next(4);
+  assert.deepEqual(received,[1,2,3]);
+  assert.equal(stops.length,4);
+});
 
 test("paged chats keep older messages without duplication and reset on reconnect gaps",()=>{
   const docs=(...ids)=>ids.map(id=>({id}));

@@ -47,6 +47,10 @@ export function memory(){
     return {
       doc:(id="auto"+(++sequence))=>doc(name+"/"+id),
       where:(field,op,value)=>{
+        if(op==="in"){
+          assert.equal(field,"__name__");
+          return collection(name,(_,id)=>value.includes(id));
+        }
         assert.equal(op,"==");
         return collection(name,r=>r[field]===value);
       },
@@ -59,7 +63,7 @@ export function memory(){
         const keys=[...records.keys()].sort();
         if(desc)keys.reverse();
         const docs=keys.filter(k=>k.startsWith(name+"/")&&!k.slice(name.length+1).includes("/"))
-          .map(snapshot).filter(s=>s.id>last&&(!end||s.id<=end)&&filter(s.data())).slice(0,limit);
+          .map(snapshot).filter(s=>s.id>last&&(!end||s.id<=end)&&filter(s.data(),s.id)).slice(0,limit);
         return {docs,empty:!docs.length};
       }
     };

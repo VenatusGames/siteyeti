@@ -87,7 +87,7 @@ export function mountPlanningWidget(ctx,panel){
   }
   // Include older pinned notes without loading the entire planning history
   // or requiring a composite index for the overview.
-  const watch=(ref,assign)=>onSnapshot(ref,snapshot=>{
+  const watch=(key,ref,assign)=>ctx.watchPlanning(key,ref,snapshot=>{
     assign(snapshot.docs.map(d=>({...d.data(),id:d.id})));
     draw();
   },()=>{
@@ -95,8 +95,8 @@ export function mountPlanningWidget(ctx,panel){
     create.disabled=true;
     grid.textContent="Couldn’t load the preview. Select View all to open Planning.";
   });
-  const stopPins=watch(query(notes,where("pinned","==",true)),rows=>{pinned=rows;});
-  const stopRecent=watch(query(notes,orderBy("updated","desc"),limit(3)),rows=>{recent=rows;});
+  const stopPins=watch("pins",query(notes,where("pinned","==",true)),rows=>{pinned=rows;});
+  const stopRecent=watch("recent",query(notes,orderBy("updated","desc"),limit(3)),rows=>{recent=rows;});
   return ()=>{stopPins();stopRecent();};
 }
 
@@ -145,7 +145,8 @@ function watchNotes(ctx,container,create){
     if(card)editNote(ctx,notes.find(n=>n.id===card.dataset.note));
   };
   search.oninput=draw;
-  return onSnapshot(ctx.notes,snapshot=>{
+  const listen=client?onSnapshot:ctx.watchPlanning.bind(null,"planning");
+  return listen(ctx.notes,snapshot=>{
     notes=snapshot.docs.map(d=>({...d.data(),id:d.id}));
     create.disabled=false;
     draw();
