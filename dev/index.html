@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>siteYeti · Sandbox</title>
 <link rel="icon" href="./assets/yeti-face.svg">
-<link rel="stylesheet" href="./dashboard.css?v=12dbf31add56">
+<link rel="stylesheet" href="./dashboard.css?v=a9832a3e5972">
 <script src="./config.js?v=sandbox1"></script>
-<script defer src="./app.js?v=12dbf31add56"></script>
+<script defer src="./app.js?v=a9832a3e5972"></script>
 </head>
 <body>
 <div class="sandbox-strip"><strong>Sandbox</strong> Test data only · No real payments <a href="/portal/">Live Portal</a></div>
@@ -28,7 +28,14 @@
     Admin Sign In with Google
   </button>
   <details class="password-entry">
-    <summary>Sign In with a Client Username</summary>
+    <summary>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M7 10V7a5 5 0 0 1 10 0v3"/>
+        <rect x="4" y="10" width="16" height="12" rx="3" fill="#e1f2ff"/>
+        <path d="M12 15v2"/>
+      </svg>
+      <span>Sign In with a Client Username</span>
+    </summary>
     <form id="password-login">
       <label>Username<input name="username" autocomplete="username" required autocapitalize="none" autocorrect="off" spellcheck="false"></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required autocapitalize="none" autocorrect="off" spellcheck="false"></label>

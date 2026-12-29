@@ -847,7 +847,12 @@ textarea{flex:1;resize:vertical}
 .client-review header h1{max-width:58%;line-height:1.1}
 .client-review .panel{border-radius:0 0 16px 16px;padding:16px 5% 30px;border-top:none}
 .password-entry{width:78%;margin:0 auto 18px}
-.password-entry summary{color:var(--blue);cursor:pointer;font-weight:600}
+.password-entry summary,#password-login button{padding:13px;font-size:16px;box-shadow:0 2px 4px #1122330c}
+.password-entry summary{display:flex;align-items:center;justify-content:center;gap:9px;list-style:none;background:white;border:1px solid #cedfeb;border-radius:10px;color:var(--ink);cursor:pointer;font-weight:600;transition:background .15s,border-color .15s}
+.password-entry summary::-webkit-details-marker{display:none}
+.password-entry summary svg{color:var(--blue);flex:none}
+.password-entry summary:hover,.password-entry[open] summary{border-color:#79b5df;background:#eef8ff}
+@media(max-width:440px){.password-entry summary{padding-inline:8px;font-size:14px;line-height:24px}}
 #password-login{display:grid;text-align:left;gap:12px;margin-top:16px}
 #password-login label{display:grid;gap:4px}
 #password-login input{width:100%}
