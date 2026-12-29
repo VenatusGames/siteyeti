@@ -1,1 +1,1 @@
-export const previewBranches = ['dev', 'demo'];
+export const previewBranches = ['dev', 'demo', 'portal'];

@@ -23,10 +23,10 @@ await cp("assets",outdir+"/assets",{recursive:true});
 if (!local) {
   const repo="..";
   const git=(...args)=>execFileSync("git",["-C",repo,...args],{encoding:"utf8"}).trim();
-  if(git("branch","--show-current")!=="dev" || git("rev-parse","--show-prefix")!=="")
-    throw Error("Expected the dev branch in the parent directory. Local build is in dist.");
+  if(git("branch","--show-current")!=="portal" || git("rev-parse","--show-prefix")!=="")
+    throw Error("Expected the portal branch in the parent directory. Local build is in dist.");
   for(const name of ["index.html","app.js","config.js","dashboard.css","invoice.js","invoice.css","contract-pdf.js","site-portal.mjs","site-portal.md",
     "assets/alpine.svg","assets/siteyeti.svg","assets/yeti-face.svg","assets/Fredoka-OFL.txt","assets/fredoka-latin.woff2"])
-    await copyFile(outdir+"/"+name,repo+"/dev/"+name);
-  console.log("Built the static dashboard at ../dev");
+    await copyFile(outdir+"/"+name,repo+"/portal/"+name);
+  console.log("Built the static dashboard at ../portal");
 }

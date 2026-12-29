@@ -1,6 +1,6 @@
 # siteYeti dashboard
 
-This source directory and its production output at `../dev/` belong to the same `dev` branch checkout. Only the production files are served at `https://siteyeti.dev/dev/`. The homepage is managed separately on `main`. The workspace-specific `firestore.rules` and `rules.test.mjs` contain real account addresses and are kept locally. Restore them from a private backup before testing or deploying access changes.
+This source directory and its production output at `../portal/` belong to the same `portal` branch checkout. Only the production files are served at `https://siteyeti.dev/portal/`. The homepage is managed separately on `main`. The workspace-specific `firestore.rules` and `rules.test.mjs` contain real account addresses and are kept locally. Restore them from a private backup before testing or deploying access changes.
 
 ## Site Portal
 
@@ -15,7 +15,7 @@ Clients with an enabled site can open **Site Portal** in the sidebar, choose the
 3. Use the existing [default Firestore database](https://firebase.google.com/docs/firestore/quickstart) in Native mode, with production rules. The tests use the Standard edition emulator. No seed data is necessary.
 4. Review `firestore.rules` and run `npm test`. This uses the Firebase CLI and Java with the local emulator only. Publish the rules to this dedicated project in the Firestore Rules tab or with `firebase deploy --only firestore:rules --project siteyeti-327f1`. Publishing replaces the existing default database rules. Merge first if the project already contains another app.
 5. Assign the Firebase Web app configuration object to `window.siteYetiFirebase` in `config.js`. Only use the public SDK values. Never include an OAuth client secret, service account, admin credentials or private key.
-6. Run `npm ci` after a fresh checkout, then `npm run build` here. The build writes `dist/` and copies the production files into `../dev/`. Run `npm run build:pages` from the repository root. Review and commit the source and output together on `dev`, then push to `origin dev`. GitHub Actions mounts that build at `https://siteyeti.dev/dev/` alongside the published homepage.
+6. Run `npm ci` after a fresh checkout, then `npm run build` here. The build writes `dist/` and copies the production files into `../portal/`. Run `npm run build:pages` from the repository root. Review and commit the source and output together on `dev`, then push to `origin dev`. GitHub Actions mounts that build at `https://siteyeti.dev/portal/` alongside the published homepage.
 7. Verify each staff account and an unrelated Google account before entering real information. The sign-in page and static code are public. Firestore rules govern all team data. Firebase Authentication may show a successful Google sign-in for a non-member, but the dashboard will deny access. Update the server rules and emulator tests together when membership changes.
 
 ## Working with the dashboard
@@ -92,7 +92,7 @@ Client, proposal and invoice deletions require confirmation. Cancel or press Esc
 - **Add login email** assigns a Google account. Clearing the email removes Google access.
 - **Set username & password** works without a Google account. Pick a unique username of 3–40 characters, starting with a letter or digit, and a password of at least 12 characters. Share the credentials privately. Use **Manage username** to replace or remove the login. The dashboard cannot display a saved password.
 
-Check **Enable portal access** and have the client sign in at `/dev/` or use the copied portal link. Changing a login transfers access to the entire linked history. **Disable access** blocks future reads through both login methods, including direct proposal links. Copies already downloaded cannot be recalled.
+Check **Enable portal access** and have the client sign in at `/portal/` or use the copied portal link. Changing a login transfers access to the entire linked history. **Disable access** blocks future reads through both login methods, including direct proposal links. Copies already downloaded cannot be recalled.
 
 Firebase Auth manages passwords under random internal email aliases. An exact username lookup can reveal whether that name exists and its random alias. Directory listing is blocked. Choose non-sensitive usernames. Only the password account UID assigned by an admin can open the profile through this method. Replacing a login creates a new UID. Previous identities remain in Firebase Authentication without access to that profile. For recovery, have an admin replace the login.
 

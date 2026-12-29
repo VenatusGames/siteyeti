@@ -46,7 +46,7 @@ export function describeChange(kind, before, after) {
 const escape = value => value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 
 export function makeEmail({kind,clientId,notice,to}) {
-  const portal = "https://siteyeti.dev/dev/#client/"+clientId;
+  const portal = "https://siteyeti.dev/portal/#client/"+clientId;
   const url = portal+"/"+(notice.destination||kind);
   const settings = portal+"/settings";
   return {

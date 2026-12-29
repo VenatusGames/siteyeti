@@ -348,6 +348,8 @@ async function start(){
   }
   if(!config?.projectId || !config.authDomain || !config.apiKey || !config.appId)
     return gate("Sign-in is locked until the Firebase project is connected.");
+  if(!EMULATOR_TEST&&(config.projectId!=="siteyeti-327f1"||location.origin!=="https://siteyeti.dev"||location.pathname!=="/portal/"))
+    return gate("Live access is available only at siteyeti.dev/portal/.");
   const app=initializeApp(config);
   db=getFirestore(app);
   auth=getAuth(app);

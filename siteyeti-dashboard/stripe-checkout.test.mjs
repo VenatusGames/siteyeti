@@ -79,6 +79,8 @@ test("the production bootstrap ignores the emulator, wrong origin and wrong proj
   assert.equal(await productionPayments(app),undefined);
   globalThis.EMULATOR_TEST=false;
   assert.equal(await productionPayments({options:{projectId:"demo-siteyeti"}}),undefined);
+  globalThis.location={origin:"https://siteyeti.dev",pathname:"/dev/"};
+  assert.equal(await productionPayments(app),undefined);
   globalThis.location={origin:"http://localhost"};
   assert.equal(await productionPayments(app),undefined);
 });

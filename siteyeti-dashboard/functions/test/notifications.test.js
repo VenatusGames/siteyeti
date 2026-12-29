@@ -24,6 +24,7 @@ async function run(change={},state={}) {
 test("staff replies are escaped, correctly addressed and linked to support and settings",async()=>{
   const [{email,key}]=await run();
   assert.deepEqual(email.to,[client.email]);
+  assert.ok(email.html.includes("https://siteyeti.dev/portal/#client/"));
   assert.equal(email.from,"siteYeti <notifications@siteyeti.dev>");
   assert.equal(email.reply_to,"vgdevmail@gmail.com");
   assert.ok(email.text.includes(reply.body));

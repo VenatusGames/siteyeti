@@ -3,7 +3,7 @@ run-name: '${{ github.ref_name }}: ${{ github.event.head_commit.message || githu
 
 on:
   push:
-    branches: [dev, demo, main]
+    branches: [portal]
   workflow_dispatch:
 
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/demo'
+    if: github.ref == 'refs/heads/portal'
     runs-on: ubuntu-latest
     permissions:
       actions: read

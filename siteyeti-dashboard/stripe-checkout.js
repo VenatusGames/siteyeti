@@ -15,7 +15,7 @@ export function portalSession(data,call){
 }
 
 export async function productionPayments(app,clientId){
-  if(EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||app.options.projectId!==BILLING_PROJECT)return;
+  if(EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||location.pathname!=="/portal/"||app.options.projectId!==BILLING_PROJECT)return;
   const call=httpsCallable(getFunctions(app,"us-central1"),"stripeBilling",{timeout:95000});
   const {data}=await call({op:"config",clientId});
   return portalSession(data,call);
