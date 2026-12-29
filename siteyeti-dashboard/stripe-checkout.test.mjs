@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {offerAutopay,paymentElementOptions,portalSession,productionPayments} from "./stripe-checkout.js";
+import {offerAutopay,paymentElementOptions,portalSession,sandboxPayments} from "./stripe-checkout.js";
 import {scheduleDefaults} from "./functions/billing-core.js";
 import {renewalPlans} from "./functions/invoice-items.js";
 import {billingSummary} from "./billing.js";
@@ -16,20 +16,14 @@ test("Endive browser payment methods match the server's currency allowlist",()=>
   });
 });
 
-test("paused or malformed configuration cannot offer checkout or autopay",()=>{
+test("hosted sandbox accepts only explicitly enabled test checkout",()=>{
   const row={state:"open",amount:100,invoice:{currency:"USD"},clientSignature:{},studioSignature:{}};
-  const key=["pk","live","fixture"].join("_");
-  for(const config of [{},{manual:false,autopay:true},{manual:"true",autopay:true}]){
-    const session=portalSession({key,...config});
-    assert.equal(session.autopay,false);
-    assert.equal(checkoutAction(session,row),"");
-  }
-  for(const autopay of [true,false]){
-    const session=portalSession({key,manual:true,autopay});
-    assert.equal(session.autopay,autopay);
-    assert.equal(checkoutAction(session,row),"Pay now");
-  }
-  assert.throws(()=>portalSession({key:"invalid",manual:true}));
+  for(const key of ["invalid","pk_live_fixture"])assert.throws(()=>portalSession({key,manual:true}));
+  assert.throws(()=>portalSession({key:"pk_test_fixture",manual:false}));
+  const session=portalSession({key:"pk_test_fixture",manual:true,autopay:true});
+  assert.equal(session.live,false);
+  assert.equal(checkoutAction(session,row),"Pay now · Test");
+  assert.equal(checkoutAction(session,{...row,stripeLive:true}),"");
 });
 
 test("offer fresh opt-in for new schedules and paid recurring lines only",()=>{
@@ -70,15 +64,17 @@ test("the portal highlights a single service or links to a choice without enroll
   assert.doesNotMatch(summary(),/autopay-offer/);
 });
 
-test("the production bootstrap ignores the emulator, wrong origin and wrong project",async t=>{
+test("the sandbox bootstrap ignores the emulator, wrong origin and wrong project",async t=>{
   const {EMULATOR_TEST,location}=globalThis;
   t.after(()=>{Object.assign(globalThis,{EMULATOR_TEST,location});});
   const app={options:{projectId:"siteyeti-327f1"}};
   globalThis.EMULATOR_TEST=true;
   globalThis.location={origin:"https://siteyeti.dev"};
-  assert.equal(await productionPayments(app),undefined);
+  assert.equal(await sandboxPayments(app),undefined);
   globalThis.EMULATOR_TEST=false;
-  assert.equal(await productionPayments({options:{projectId:"demo-siteyeti"}}),undefined);
+  assert.equal(await sandboxPayments({options:{projectId:"demo-siteyeti"}}),undefined);
+  globalThis.location={origin:"https://siteyeti.dev",pathname:"/portal/"};
+  assert.equal(await sandboxPayments({options:{projectId:"siteyeti-dev"}}),undefined);
   globalThis.location={origin:"http://localhost"};
-  assert.equal(await productionPayments(app),undefined);
+  assert.equal(await sandboxPayments(app),undefined);
 });

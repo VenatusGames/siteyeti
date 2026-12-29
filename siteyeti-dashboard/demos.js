@@ -5,14 +5,7 @@ import {demoAccess,readDemoKey} from "./demo-keys.js";
 const catalogUrl="/demo/catalog.json";
 const url=number=>location.origin+"/demo/#"+number;
 
-async function catalog(signal) {
-  const response=await fetch(catalogUrl,{cache:"no-store",signal});
-  if (!response.ok) throw Error("The demo catalog hasn’t been published yet. Publish the demo branch first.");
-  const items=await response.json();
-  if (!Array.isArray(items)||items.some(d=>!/^\d{3,6}$/.test(d.number)||!/^[0-9a-f]{16}$/.test(d.version)))
-    throw Error("Invalid demo catalog. Check the demo branch build.");
-  return items;
-}
+async function catalog(){throw Error("Production demos are unavailable in the sandbox.");}
 async function adminCatalog(db,signal){
   const [entries,config]=await Promise.all([catalog(signal),getDoc(doc(db,"demoConfig","packer"))]);
   if(!config.exists())throw Error("The demo key is missing.");

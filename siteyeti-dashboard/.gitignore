@@ -5,6 +5,7 @@ test-build/
 dist/
 # Private workspace access policy and real-account fixtures
 firestore.rules
+firestore.sandbox.rules
 rules.test.mjs
 # Protect local service account exports, signing keys and emulator logs.
 *firebase-adminsdk*.json

@@ -1459,3 +1459,6 @@ main:has(.calendar-layout) header{margin-bottom:14px}
 .notification-row [aria-checked=true] span{background:var(--blue)}
 .notification-row [aria-checked=true] span:before{transform:translateX(15px)}
 @media(prefers-reduced-motion:no-preference){.notification-row span:before{transition:transform .16s}}
+
+/* Keep test mode visible even in the document editor. */
+.sandbox-strip{position:fixed;inset:auto 50% 9px auto;transform:translateX(50%);z-index:99999;display:flex;align-items:center;gap:10px;padding:7px 13px;background:#11273b;color:white;border:1px solid #9ccfea;border-radius:18px;box-shadow:0 4px 15px #102f4530;font:600 12px/1.25 system-ui;white-space:nowrap}.sandbox-strip strong{color:#ffd690}.sandbox-strip a{color:#b7eeff;text-decoration:underline}body:has(dialog[open],.document-editor) .sandbox-strip{display:none}#workspace main{padding-bottom:56px}@media(max-width:520px){.sandbox-strip{font-size:10px;gap:6px;padding:7px 9px}}@media print{.sandbox-strip{display:none}}

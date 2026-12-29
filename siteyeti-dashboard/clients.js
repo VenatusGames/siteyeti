@@ -9,7 +9,7 @@ import {confirmRemoval} from "./confirm-removal.js";
 import {bindPicture,clientAvatar,pictureFields} from "./client-picture.js";
 
 const $=selector=>document.querySelector(selector);
-const portalLink=id=>location.origin+location.pathname+"#client/"+id;
+const portalLink=id=>location.origin+location.pathname+location.search+"#client/"+id;
 
 export async function ownProfile(db,account,password){
   const match=password?where("passwordUid","==",account.uid):where("email","==",account.email);
@@ -137,7 +137,7 @@ export function profile(ctx,c,view="Overview"){
       '<div class="thread" aria-live="polite"></div><form id="compose"><textarea placeholder="Write a message…" aria-label="Message" maxlength="4000" required rows="2"></textarea><button class="primary">Send</button></form></section>';
   }else if(current==="Access"){
     body='<section class="panel profile-pane">'+head("Portal Access",btn("Edit Profile","client-edit",c.id))+
-      '<div class="tools">'+(!c.email?btn("Add Login Email","client-add-email",c.id):"")+
+      '<div class="tools">'+
       btn(c.username?"Manage Login & Reset Password":"Set Username & Password","client-credentials",c.id,c.username?"":"primary")+
       (c.active?btn("Copy Portal Link","client-link",c.id):"")+
       (c.email||c.username?btn(c.active?"Disable Access":"Enable Access","client-toggle",c.id,"link"):"")+'</div>'+
@@ -219,11 +219,11 @@ function clientForm(ctx,c,focus="name",newPotential=false){
   const box=form(c?"Edit Client Profile":newPotential?"New Potential Client":"New Client",
     pictureFields+'<label>Company or Client Name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
     '<label>Contact Name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
-    '<label>Google Login Email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
+    '<input type="hidden" name="email" value=""><p>Sandbox profiles use a test username and password. Use invented client details only.</p>'+
     '<div class="site-settings"><label><span>Potential Client<small>'+(c?"Move this profile between groups without changing portal access.":"List separately from existing clients.")+
     '</small></span><input type="checkbox" role="switch" name="potential" '+(wasPotential||newPotential?"checked":"")+'></label></div>'+
     '<label class="inline"><input type="checkbox" name="active" '+(c?.active?"checked":"")+'>Enable Portal Access</label>'+
-    '<p>'+ (c?.username?"Username @"+h(c.username)+" is also assigned. Disabling access pauses both login methods.":"Leave the email blank to save a private profile. You can set a username and password from the saved profile.")+'</p>',
+    '<p>'+ (c?.username?"Username @"+h(c.username)+" is also assigned. Disabling access pauses both login methods.":"Save the test profile first. You can set a username and password from the saved profile.")+'</p>',
     fields=>{
       // Leave status alone if another admin changed it during an unrelated edit.
       const next=!!fields.potential;

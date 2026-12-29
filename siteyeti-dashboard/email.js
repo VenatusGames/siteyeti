@@ -23,23 +23,7 @@ function setupAuth(){
   });
   return mailAuth;
 }
-async function authorizeAndSend(ctx,message,expected){
-  if(EMULATOR_TEST)throw Error("Local test only. No email sent.");
-  const auth=setupAuth();
-  const provider=new GoogleAuthProvider();
-  provider.addScope("https://www.googleapis.com/auth/gmail.send");
-  provider.setCustomParameters({login_hint:sender,prompt:"select_account"});
-  try{
-    const result=await signInWithPopup(auth,provider);
-    const google=result.user.providerData.find(p=>p.providerId==="google.com");
-    if(!google || google.email!==sender || result.user.email!==sender || !result.user.emailVerified)
-      throw Error("Select "+sender+" to send. Nothing was sent.");
-    const token=GoogleAuthProvider.credentialFromResult(result)?.accessToken;
-    await getDocFromServer(doc(ctx.db,"access/team"));
-    if(draft!==expected)throw Error("Session changed. Nothing was sent.");
-    return await deliver(message,logo,{email:google.email,verified:true,token});
-  }finally{await signOut(auth).catch(()=>{});}
-}
+async function authorizeAndSend(){throw Error("Sandbox preview only. No email sent.");}
 
 function chooseTemplate(t){
   Object.assign(draft,copy(t),{template:t.id,revision:t.revision||0,dirty:false});

@@ -1,6 +1,5 @@
 import {collection,onSnapshot,query,where} from "firebase/firestore";
 
-const endpoint="https://us-central1-siteyeti-327f1.cloudfunctions.net/siteYetiFiles";
 const pretty=ms=>new Date(ms).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
 const size=n=>n>=1000000?(n/1000000).toFixed(1)+" MB":Math.ceil(n/1000)+" KB";
 export const transferState=(r,now)=>r.requested?"Requested":r.expiresAt<=now?"Expired":"Available";
@@ -37,29 +36,7 @@ export function mountFiles(ctx,id,panel,admin){
       (admin?"Shared files will appear in this client’s portal.":"Your siteYeti team will share deliverables here.")+'</p></div>';
     for(const b of panel.querySelectorAll("button"))b.disabled=busy;
   }
-  async function send(action,record,file){
-    if(EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||db.app.options.projectId!=="siteyeti-327f1")
-      throw Error("Transfers are available on the production portal only.");
-    const token=await ctx.token();
-    if(!alive||!client())throw Error("Reopen Files to continue.");
-    const headers={Authorization:"Bearer "+token,"Content-Type":"application/octet-stream","X-Client":id,"X-Transfer":action};
-    if(record)headers["X-File"]=record.id;
-    if(file)headers["X-Filename"]=encodeURIComponent(file.name);
-    const response=await fetch(endpoint,{method:"POST",headers,body:file,cache:"no-store",signal:controller.signal});
-    if(!response.ok){
-      const error=await response.json().catch(()=>null);
-      throw Error(error?.message||"Transfer failed. Refresh Files and try again.");
-    }
-    if(action!=="download")return;
-    const blob=await response.blob();
-    if(!alive)return;
-    if(blob.size!==record.size)throw Error("Incomplete download. Try again.");
-    const a=document.createElement("a");
-    a.download=record.name;
-    a.href=URL.createObjectURL(blob);
-    a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-  }
+  async function send(){throw Error("File transfers are disabled in the sandbox.");}
   async function run(fn){
     if(busy||!alive)return;
     busy=true;

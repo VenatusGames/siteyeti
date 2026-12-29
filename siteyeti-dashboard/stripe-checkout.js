@@ -4,19 +4,14 @@ import {checkoutAction,enrollmentText,eligible,methods} from "./functions/paymen
 import {charge} from "./functions/billing-core.js";
 import {billGroups} from "./functions/group-billing.js";
 
-import {BILLING_PROJECT} from "./functions/stripe-release.js";
-
-// The production portal can check availability while the backend is locked.
-// Only a successful, authenticated config response can expose payment actions.
 export function portalSession(data,call){
-  if(!/^pk_live_[a-zA-Z0-9]+$/.test(data?.key))throw Error();
-  const manual=data.manual===true;
-  return {live:true,manual,autopay:manual&&data.autopay===true,plans:new Map(),call};
+  if(!/^pk_test_[a-zA-Z0-9]+$/.test(data?.key)||data.manual!==true)throw Error("Sandbox unavailable");
+  return {live:false,sandbox:true,manual:true,autopay:data.autopay===true,plans:new Map(),call};
 }
 
-export async function productionPayments(app,clientId){
-  if(EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||app.options.projectId!==BILLING_PROJECT)return;
-  const call=httpsCallable(getFunctions(app,"us-central1"),"stripeBilling",{timeout:95000});
+export async function sandboxPayments(app,clientId){
+  if(EMULATOR_TEST||location.origin!=="https://siteyeti.dev"||location.pathname!=="/dev/"||app.options.projectId!=="siteyeti-dev")return;
+  const call=httpsCallable(getFunctions(app,"us-central1"),"siteYetiSandboxBilling",{timeout:95000});
   const {data}=await call({op:"config",clientId});
   return portalSession(data,call);
 }
@@ -27,7 +22,7 @@ export function paymentElementOptions(currency,amount){
 }
 
 export function offerAutopay(session,plan){
-  if(!session?.live||!session.manual||!session.autopay||!session.plansReady||!eligible(plan))return false;
+  if(!(session?.sandbox||session?.live)||!session.manual||!session.autopay||!session.plansReady||!eligible(plan))return false;
   const entry=session.plans.get(plan.id);
   return !entry||entry.status==="revoked";
 }
@@ -47,7 +42,7 @@ export function watchPaymentPlans(ctx,id,subscriptions){
     session.owner=Array.from(new Uint8Array(buffer),n=>n.toString(16).padStart(2,"0")).join("");
     if(ctx.payments===session)ctx.render();
   });
-  subscriptions.push(onSnapshot(collection(ctx.db,"clients",id,session.live?"liveAutopay":"testAutopay"),snap=>{
+  subscriptions.push(onSnapshot(collection(ctx.db,"clients",id,"testAutopay"),snap=>{
     session.plans=new Map(snap.docs.map(d=>[d.id,d.data()]));
     session.plansReady=true;
     ctx.render();
@@ -57,7 +52,7 @@ export function watchPaymentPlans(ctx,id,subscriptions){
 let loading;
 async function stripeFor(call,live){
   const {key}=await call({op:"config"});
-  if(!(live?/^pk_live_[a-zA-Z0-9]+$/:/^pk_test_[a-zA-Z0-9]+$/).test(key))throw Error();
+  if(live||!/^pk_test_[a-zA-Z0-9]+$/.test(key))throw Error();
   if(!loading)loading=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
     script.src="https://js.stripe.com/endive/stripe.js";
@@ -158,7 +153,7 @@ export function checkout(ctx,row,setup=false,others=[]){
       result=await call({op:"refresh"});
       if(response.error||result.status==="action")return finish("Check Billing to finish authentication.");
     }
-    if(live&&session.autopay&&result.status==="paid"&&!row.planId&&
+    if(session.sandbox&&session.autopay&&result.status==="paid"&&!row.planId&&
       row.invoice.items.some(i=>!i.free&&["monthly","quarterly","annual"].includes(i.billing))){
       element?.destroy();element=null;
       dialog.querySelector("h2").textContent="Payment Received";

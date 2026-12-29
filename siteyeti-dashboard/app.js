@@ -1,5 +1,5 @@
 import {initializeApp} from "firebase/app";
-import {checkout,localPayments,productionPayments,watchPaymentPlans,offerAutopay} from "./stripe-checkout.js";
+import {checkout,localPayments,sandboxPayments,watchPaymentPlans,offerAutopay} from "./stripe-checkout.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserSessionPersistence,connectAuthEmulator} from "firebase/auth";
 import {getFirestore,doc,collection,addDoc,deleteDoc,deleteField,setDoc,updateDoc,serverTimestamp,runTransaction,getDocFromServer,onSnapshot,query,where,connectFirestoreEmulator} from "firebase/firestore";
 import {affectsPage,frameUpdates,liveRows,mergeFeeRows,deferredLists,pageLists,planningStreams} from "./workspace-data.js";
@@ -324,6 +324,14 @@ function blocked(){
   if(auth?.currentUser)signOut(auth).catch(()=>gate("Could not sign out. Close this tab and try again."));
 }
 async function start(){
+  // Old production shares use unmarked hashes. Never authenticate them in the lab.
+  if(!EMULATOR_TEST){
+    if(location.origin!=="https://siteyeti.dev"||location.pathname!=="/dev/"||window.siteYetiSandbox?.projectId!=="siteyeti-dev")return gate("Sandbox configuration unavailable.");
+    if(!new URLSearchParams(location.search).has("sandbox")){
+      if(portal||review||invite)return location.replace("/portal/"+location.hash);
+      history.replaceState(null,"","/dev/?sandbox=1"+location.hash);
+    }
+  }
   if(portal){
     $(".welcome h1").textContent="Client Portal";
     $(".welcome small").textContent="Private Client Access";
@@ -337,7 +345,7 @@ async function start(){
     $(".welcome h1").textContent="Client Messages";
     $(".welcome small").textContent="Private Conversation";
   }
-  const config=EMULATOR_TEST?{projectId:"demo-siteyeti",apiKey:"demo-key",authDomain:"demo-siteyeti.firebaseapp.com",appId:"demo-app"}:window.siteYetiFirebase;
+  const config=EMULATOR_TEST?{projectId:"demo-siteyeti",apiKey:"demo-key",authDomain:"demo-siteyeti.firebaseapp.com",appId:"demo-app"}:window.siteYetiSandbox;
   if(EMULATOR_TEST&&!testCheckout&&!new URLSearchParams(location.search).has("passwordTest")){
     const app=initializeApp(config);
     db=getFirestore(app);
@@ -349,7 +357,7 @@ async function start(){
   if(!config?.projectId || !config.authDomain || !config.apiKey || !config.appId)
     return gate("Sign-in is locked until the Firebase project is connected.");
   const app=initializeApp(config);
-  db=getFirestore(app);
+  db=EMULATOR_TEST?getFirestore(app):getFirestore(app,"sandbox");
   auth=getAuth(app);
   if(EMULATOR_TEST){
     connectAuthEmulator(auth,"http://127.0.0.1:9099",{disableWarnings:true});
@@ -370,7 +378,7 @@ async function start(){
     const secret=password.value;
     try{await loginWithUsername(db,auth,username.value,secret);}
     catch(error){
-      gate("Sign in to your workspace or Client Portal.",true);
+      gate("Admins use Google. Test clients use a sandbox username.",true);
       $("#login-error").textContent=loginError(error,secret);
       (error.code==="username-format"?username:password).focus();
     }finally{
@@ -433,7 +441,7 @@ async function authorize(account){
     if(!permit.data()?.active||(password?permit.data().passwordUid!==account.uid:permit.data().email!==account.email))return blocked();
     passwordSession=password;
     document.body.classList.add("portal");
-    document.title="siteYeti · Client Portal";
+    document.title="siteYeti · Sandbox Client Portal";
     $("#who").textContent=password?"@"+permit.data().username:user.email;
     selectSection(clientDestination(portalRoute[2]));
     clientId=roomId=portal;
@@ -443,7 +451,7 @@ async function authorize(account){
       payments=localPayments(auth.app);
       if(payments)watchPaymentPlans({...context(),render:()=>{if(user===account)updates.schedule("payments");}},portal,subscriptions);
     }else if(!EMULATOR_TEST){
-      productionPayments(auth.app,portal).then(session=>{
+      sandboxPayments(auth.app,portal).then(session=>{
         if(!session||auth.currentUser!==account||clientId!==portal||user!==account)return;
         payments=session;
         watchPaymentPlans({...context(),render:()=>{if(user===account)updates.schedule("payments");}},portal,subscriptions);
@@ -1107,7 +1115,7 @@ function activity(){
 for(const event of ["pointerdown","pointermove","keydown","scroll","focus"])
   window.addEventListener(event,activity,{passive:true,capture:true});
 function refreshSites(){
-  if(!user||portal||review||invite||document.hidden||!navigator.onLine)return;
+  if(!EMULATOR_TEST||!user||portal||review||invite||document.hidden||!navigator.onLine)return;
   const visible=showsSiteHealth()?data.sites:[];
   const idle=Date.now()-lastActivity>=idleAfter;
   let available=4-[...siteChecks.values()].filter(x=>x.running).length;

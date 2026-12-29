@@ -4,7 +4,7 @@ import {initializeAuth,inMemoryPersistence,connectAuthEmulator,createUserWithEma
 import {doc,getDocFromServer,runTransaction,serverTimestamp} from "firebase/firestore";
 
 const handlePattern=/^[a-z0-9][a-z0-9._-]{2,39}$/;
-const alias=key=>key+"@clients.siteyeti.invalid";
+const alias=key=>key+"@sandbox.siteyeti.invalid";
 const lookup=(db,name)=>doc(db,"loginKeys",name);
 const normalizeUsername=value=>value.trim().replace(/^@/,"").toLowerCase();
 

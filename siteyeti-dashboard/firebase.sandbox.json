@@ -1,0 +1,41 @@
+{
+  "firestore": [
+    {
+      "database": "sandbox",
+      "rules": "firestore.sandbox.rules"
+    }
+  ],
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8787
+    },
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 9099
+    },
+    "ui": {
+      "enabled": false
+    }
+  },
+  "functions": {
+    "source": "functions",
+    "codebase": "sandbox",
+    "ignore": [
+      "node_modules",
+      ".firebase",
+      ".git",
+      "*.log",
+      "test",
+      "smoke",
+      "**/*firebase-adminsdk*.json",
+      "**/*service-account*.json",
+      "**/*serviceAccount*.json",
+      "**/*.pem",
+      "**/*.key",
+      "**/*.p12",
+      ".env*",
+      ".secret*"
+    ]
+  }
+}

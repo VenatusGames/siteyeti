@@ -257,15 +257,15 @@ export function billingPage(ctx,view,portal,content,actions){
   const amounts=rs=>fmt(sum(rs,r=>r.amount));
   const count=active.filter(p=>requested(data,p)).length;
   const online=portal&&ctx.payments;
-  const live=online?.live;
-  const canEnroll=p=>live?offerAutopay(online,p):eligible(p);
+  const hosted=online?.live||online?.sandbox;
+  const canEnroll=p=>hosted?offerAutopay(online,p):eligible(p);
   const setup=p=>online?.plans?.get(p.id);
   const authorized=p=>authorizedNext(p,setup(p),online?.owner);
   const enrolled=p=>["active","pending"].includes(setup(p)?.status);
   const summary='<section class="panel billing-overview"><div class="split"><h2>'+h(portal?"Your Balance":view.client?owner(view.client):"Billing Overview")+'</h2>'+flag(currency)+'</div>'+
     '<div class="billing-numbers">'+stat("Outstanding",amounts(open.filter(payable)))+stat("Past Due",amounts(overdue))+
-    stat("Due This Month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay Requests",portal?(live&&!online.autopay?"Paused":online?active.filter(authorized).length+" active":"Unavailable"):String(count))+'</div>'+
-    (live?'<small>'+ (online.manual?"Payments processed by Stripe.":"Online payments are paused.")+'</small>'+autopayPrompt(ctx,active,currency):online?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
+    stat("Due This Month",fmt(sum(dueThisMonth.filter(payable),r=>r.amount)+scheduledThisMonth))+stat(portal?"Autopay":"Autopay Requests",portal?(hosted&&!online.autopay?"Paused":online?active.filter(authorized).length+" active":"Unavailable"):String(count))+'</div>'+
+    (hosted?'<small>'+ (online.sandbox?"Stripe Sandbox · Test payment methods only.":online.manual?"Payments processed by Stripe.":"Online payments are paused.")+'</small>'+autopayPrompt(ctx,active,currency):online?'<small>Stripe sandbox · Test details only. No real money moves.</small>':portal?'<small>Choose Payment options to arrange payment with siteYeti.</small>':'')+'</section>';
   const groups=[];
   const entries=[];
   const row=(search,html)=>{
@@ -277,7 +277,7 @@ export function billingPage(ctx,view,portal,content,actions){
     const req=!online&&requested(data,p);
     const autoLabel=!enrolled(p)?"":setup(p).status==="pending"?"Setup pending":
       !setup(p).owner||setup(p).owner!==online.owner?"Review Autopay Enrollment":
-      authorized(p)?(live?(online.autopay?"Autopay":"Autopay paused"):"Autopay · Test"):"Autopay inactive";
+      authorized(p)?(hosted?(online.autopay?"Autopay":"Autopay paused"):"Autopay · Test"):"Autopay inactive";
     const enabled=p.allowAuto&&p.cycle!=="once"&&p.state==="active";
     const pending=due(p,today);
     const controls=portal?(online?(enrolled(p)||canEnroll(p)?button(enrolled(p)?"Manage Autopay":"Set Up Autopay","auto",p.id):""):(req||enabled?button(req?"Manage Request":"Request Autopay","auto",p.id):"")):
@@ -292,20 +292,20 @@ export function billingPage(ctx,view,portal,content,actions){
   };
   const upcomingRow=plans=>{
     const first=plans[0],bundle=setup(first)?.bundle;
-    const automatic=live&&online.autopay&&plans.every(p=>authorized(p)&&
+    const automatic=hosted&&online.autopay&&plans.every(p=>authorized(p)&&
       (plans.length===1||bundle&&setup(p).bundle===bundle));
     const label=plans.map(p=>p.name).join(", ");
     const amount=sum(plans,charge);
     return row(label+" "+first.next,'<div><strong>'+dateLabel(first.next)+'</strong><small>'+h(label)+'</small>'+
-      (live?paymentLabel(automatic,online,plans.length):"")+'</div><strong>'+fmt(amount)+'</strong><div class="tools">'+
-      (live&&plans.some(p=>eligible(p)||enrolled(p))?button("Manage","tab","Payment Methods"):"")+'</div>');
+      (hosted?paymentLabel(automatic,online,plans.length):"")+'</div><strong>'+fmt(amount)+'</strong><div class="tools">'+
+      (hosted&&plans.some(p=>eligible(p)||enrolled(p))?button("Manage","tab","Payment Methods"):"")+'</div>');
   };
   const invoiceRow=r=>{
     const i=r.invoice,s=paymentState(r),isLate=late(r,today);
     const members=billServices(r).map(ref=>schedules.find(p=>p.id===ref.id));
     const grace=members.length?Math.min(...members.map(p=>p?.grace??5)):5;
     let mode="";
-    if(portal&&live&&r.planId&&payable(r)&&!isLate){
+    if(portal&&hosted&&r.planId&&payable(r)&&!isLate){
       const approvals=members.map(p=>p&&setup(p));
       const automatic=online.autopay&&online.owner&&approvals.every(a=>a?.owner===online.owner)&&
         canCollectAll(r,members,approvals,r.period);
@@ -339,7 +339,7 @@ export function billingPage(ctx,view,portal,content,actions){
     group("Billing Schedules",schedules.map(planRow).join(""),"Choose New bill to schedule a one-time or recurring invoice.");
   }else if(tab==="Past Due")group("Past Due",overdue.map(invoiceRow).join(""),"No overdue invoices.");
   else if(tab==="Payment Methods"){
-    group("Payment Methods","",live?(online.autopay?"Autopay starts with the next unissued invoice. Services due together need one shared authorization. To regroup existing services, turn off their autopay and set them up together. Paying early skips autopay.":"Autopay is paused. You can still turn off existing authorizations."):online?"Stripe test mode. Authorize each service separately. Turn off autopay here before the next payment starts.":"Request a follow-up about autopay here. A request does not authorize charges. Continue paying manually.");
+    group("Payment Methods","",hosted?(online.autopay?"Autopay starts with the next unissued invoice. Services due together need one shared authorization. To regroup existing services, turn off their autopay and set them up together. Paying early skips autopay.":"Autopay is paused. You can still turn off existing authorizations."):online?"Stripe test mode. Authorize each service separately. Turn off autopay here before the next payment starts.":"Request a follow-up about autopay here. A request does not authorize charges. Continue paying manually.");
     group(online?"Service Autopay":"Autopay Requests",schedules.filter(p=>online?enrolled(p)||canEnroll(p):requested(data,p)||p.state==="active"&&p.allowAuto&&p.cycle!=="once").map(planRow).join(""),"No services eligible for autopay.");
   }else{
     const history=rows.filter(r=>r.state==="paid"||r.settlement).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
