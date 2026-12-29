@@ -1450,6 +1450,7 @@ document.addEventListener("click",async e=>{
         await changeInvoice(id,invoice.revision,{state:"open"});
     }
     if(action==="withdraw-invoice")await withdrawInvoice(invoice);
+    if(action==="pay-cash")return recordPayment(context(),invoice,"cash");
     if(action==="pay"||action==="reopen")return recordPayment(context(),invoice,action==="pay"?"paid":"open");
     if(action==="delete" && await confirmRemoval("invoice",[invoice.invoice.number,invoice.invoice.client].filter(Boolean).join(" · "),
       "This removes the invoice and its signatures from both dashboards."+(invoice.state==="paid"?" It also removes the payment from revenue and the profile items created by this payment.":"")+" Any linked proposal will remain.")){

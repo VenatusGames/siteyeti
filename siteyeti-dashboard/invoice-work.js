@@ -10,14 +10,17 @@ export async function syncInvoiceItems(tx,{db,id,uid,today,start},previous,chang
   const removing=paid&&(!changes||changes.state==="open");
   if(!adding&&!removing)return;
   const clientId=changes?.clientId||previous.clientId;
-  if(!clientId)return;
-  const client=doc(db,"clients",clientId);
-  if(adding&&!(await tx.get(client)).exists())return;
+  if(!clientId&&!adding)return;
   const invoice=JSON.parse(previous.snapshot);
   const date=paid&&previous.paidAt?previous.paidAt.toDate():null;
   const started=start||(date?new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,10):today());
   // Linking a historical payment must never issue retroactive renewals.
   const plans=previous.planId||(paid&&adding)?[]:renewalPlans(id,invoice,clientId,started);
+  if(adding&&(!clientId||!(await tx.get(doc(db,"clients",clientId))).exists())){
+    if(plans.length)throw Error("Link this invoice to a client before recording payment so renewals can start.");
+    return;
+  }
+  const client=doc(db,"clients",clientId);
   const savedPlans=await Promise.all(plans.map(p=>tx.get(doc(db,"billPlans",p.id))));
   savedPlans.forEach((snap,i)=>{
     if(removing){

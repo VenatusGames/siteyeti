@@ -970,6 +970,14 @@ nav .unread-count{margin-left:auto}
 .invoice-actions button{flex:1;padding:0 5px;height:clamp(32px,12cqi,44px);font-size:max(12px,4.4cqi);white-space:nowrap}
 .invoice-actions button.primary::after{content:"";position:absolute;inset:0;border-radius:18px}
 .invoice-actions button:not(.primary){position:relative;flex:auto}
+.invoice-actions:has(.cash-payment){gap:1.4cqi}
+.invoice-actions:has(.cash-payment) button{flex:1 1 auto;padding-inline:1cqi;font-size:max(11px,4.1cqi)}
+button.cash-payment{background:#ebfaf3;border-color:#bde7d4;color:#08674e}
+button.cash-payment:hover{background:#daf5e9;border-color:#63b99b}
+.billing-dialog .renewal-preview{display:grid;gap:8px}
+.renewal-preview .split{align-items:baseline;gap:8px;flex-wrap:wrap}
+.renewal-preview strong{overflow-wrap:anywhere}
+.renewal-preview span{font-variant-numeric:tabular-nums}
 .proposal-card{position:relative;grid-template-rows:25% 13% 10% 1fr 14% 17%}
 .proposal-card .offer-lines{grid-template-columns:minmax(0,1fr)}
 .proposal-card .invoice-actions button{padding-inline:3px;flex:1 1 auto}

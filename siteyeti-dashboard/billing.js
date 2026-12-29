@@ -1,7 +1,7 @@
 import {form} from "./clients.js";
 import {isOverdue as late} from "./client-balances.js";
 import {checkout,offerAutopay} from "./stripe-checkout.js";
-import {checkoutLabel} from "./document-cards.js";
+import {canRecordCash,checkoutLabel} from "./document-cards.js";
 import {authorizedNext,checkoutAction,eligible,canCollectAll} from "./functions/payment-policy.js";
 import {billGroups,billServices} from "./functions/group-billing.js";
 import {renewalPlans} from "./invoice-work.js";
@@ -112,20 +112,30 @@ function planEditor(ctx,view,p){
 
 export function recordPayment(ctx,row,action){
   if(row.stripeTest||row.stripeLive)return ctx.toast("Stripe payments are reconciled by the server.");
-  const {price,escapeText:h,today,changeInvoice}=ctx;
+  const cash=action==="cash";
+  if(cash){
+    if(!canRecordCash(row))return ctx.toast("Check the invoice status before recording cash.");
+    action="paid";
+  }
+  const {price,escapeText:h,changeInvoice}=ctx;
   const i=row.invoice,prior=paymentState(row);
   const paying=action==="paid"&&prior!=="disputed";
   const review=["disputed","refunded"].includes(action);
   const names={paid:paying?"Record Payment":"Resolve Dispute",refunded:"Record Full Refund",disputed:"Flag Dispute",void:"Waive Invoice",processing:"Payment Processing",failed:"Record Failed Payment",open:prior==="paid"?"Reverse Payment":"Reset to Unpaid"};
-  const recurring=paying&&!row.planId&&row.clientId&&renewalPlans(row.id,i,row.clientId,today()).length;
+  const start=businessDate();
+  const recurring=paying&&!row.planId&&renewalPlans(row.id,i,row.clientId,start).length>0;
+  if(recurring&&!ctx.data.clients.some(c=>c.id===row.clientId))
+    return ctx.toast("Link the invoice under Clients > Billing before recording payment so renewals can start.");
   const message={paid:paying?"Confirm the full amount was received outside the portal.":"Confirm the dispute was resolved in our favor.",
     void:"The client will owe nothing for this invoice. Future schedules continue.",refunded:"Record a refund already sent outside the portal. Review active services and cancel future billing separately.",
     open:prior==="paid"?"Reversing removes the related purchases and unissued schedules. Use only to correct a recording error.":"Confirm that no payment is still in progress."};
-  const box=form(names[action],'<div class="split"><h3>'+h(i.client)+' · '+h(i.number)+'</h3><strong>'+price(row.amount,i.currency)+'</strong></div>'+
-    '<p>'+h(message[action]||"Record the external payment status. No funds will move.")+'</p>'+
-    (paying?'<label>Payment Method<select name="method">'+(row.amount?["Bank transfer","Check","Cash","Other"]:["No charge"]).map(x=>'<option>'+x+'</option>').join("")+'</select></label>'+
+  const box=form(cash?"Mark Paid in Cash":names[action],'<div class="split"><h3>'+h(i.client)+' · '+h(i.number)+'</h3><strong>'+price(row.amount,i.currency)+'</strong></div>'+
+    '<p>'+h(cash?"Confirm you received the full amount in cash. This records payment without charging Stripe.":message[action]||"Record the external payment status. No funds will move.")+'</p>'+
+    (paying&&!cash?'<label>Payment Method<select name="method">'+(row.amount?["Bank transfer","Check","Cash","Other"]:["No charge"]).map(x=>'<option>'+x+'</option>').join("")+'</select></label>'+
       field("Processing Fee (admin only)","fee","number","0.00",h,'step="0.01" min="0" max="'+row.amount/100+'" required'):"")+
-    (recurring?field("First Service Period Starts","start","date",today(),h,'required min="2000-01-01" max="9998-01-01"')+'<div class="billing-hint"></div>':"")+
+    (recurring?field("First Service Period Starts","start","date",start,h,'required min="2000-01-01" max="9998-01-01"')+
+      '<div class="billing-hint renewal-preview" aria-live="polite"></div><small>The first period is covered. Future invoices are automatic. Autopay requires separate client approval.</small>':"")+
+    (cash&&row.planId?'<p>This settles only this invoice. Any existing schedule continues unchanged.</p>':"")+
     (review?field("Assigned Reviewer (admin only)","reviewer","text",ctx.reviewer||"",h,'required maxlength="60"'):"")+
     field("Reference or Reason (admin only)","reference","text","",h,'maxlength="'+(review?160:240)+'" '+(paying?"":"required"))+
     '<small>Use a reference only. Never enter card or bank details.</small>',async v=>{
@@ -133,14 +143,21 @@ export function recordPayment(ctx,row,action){
       if(v.start&&renewalPlans(row.id,i,row.clientId,v.start).some(x=>x.plan.next<=businessDate())&&!confirm("This service period has elapsed. Generate missed renewals?"))throw Error("Review the service start date.");
       if(review&&!v.reviewer.trim())throw Error("Assign someone to review this payment.");
       const reference=(review?"Review by "+v.reviewer.trim()+" · ":"")+v.reference.trim();
-      await changeInvoice(row.id,row.revision,settlementChanges(row,action,v.method),{reference,start:v.start,fee:Math.round(Number(v.fee||0)*100)});
-      ctx.toast("Billing updated");
+      await changeInvoice(row.id,row.revision,settlementChanges(row,action,cash?"Cash":v.method),{reference,start:v.start,fee:Math.round(Number(v.fee||0)*100)});
+      ctx.toast(recurring?"Payment recorded. Renewal schedules started.":cash?"Cash payment recorded.":"Billing updated");
     });
   box.classList.add("billing-dialog");
-  box.querySelector(".primary").textContent=names[action];
+  box.querySelector(".primary").textContent=cash?"Confirm Cash Payment":names[action];
   if(recurring){
     const input=box.querySelector("[name=start]");
-    input.oninput=()=>{if(input.value)box.querySelector(".billing-hint").textContent="Next bills · "+renewalPlans(row.id,i,row.clientId,input.value).map(({plan})=>plan.name+" "+price(charge(plan),i.currency)+" on "+dateLabel(plan.next)).join(" · ");};
+    const preview=box.querySelector(".renewal-preview");
+    input.oninput=()=>{
+      if(!input.value||!input.validity.valid){preview.textContent="Choose a valid service start date.";return;}
+      const plans=renewalPlans(row.id,i,row.clientId,input.value);
+      preview.innerHTML="<strong>Next Renewals</strong>"+plans.map(({plan})=>
+        '<div><div class="split"><strong>'+h(plan.name)+'</strong><span>'+h(price(charge(plan),i.currency))+'</span></div>'+
+        '<small>'+h(cadence(plan))+' · Due '+dateLabel(plan.next)+'</small></div>').join("");
+    };
     input.oninput();
   }
 }
@@ -320,6 +337,7 @@ export function billingPage(ctx,view,portal,content,actions){
     if(portal&&(action||payable(r)))controls+=btn(action||"Payment Options","bill-review",r.id,"primary");
     if(!portal&&!r.stripeTest&&!r.stripeLive){
       if(outstanding(r))controls+=button("Record Payment","paid",r.id,"primary");
+      if(canRecordCash(r))controls+=button("Paid in Cash","cash",r.id,"cash-payment");
       if(payable(r)&&data.clients.some(c=>c.id===r.clientId&&c.active))controls+=button("Copy Billing Link","link",r.id);
       if(!["refunded","void"].includes(s))controls+=button("Manage","manage",r.id);
     }
@@ -390,7 +408,7 @@ export function billingPage(ctx,view,portal,content,actions){
         toast("Client billing link copied. Sign-in required.");
         return;
       }
-      if(action==="paid")return recordPayment(ctx,invoice,"paid");
+      if(action==="paid"||action==="cash")return recordPayment(ctx,invoice,action);
       if(action==="manage"){
         const s=paymentState(invoice);
         const options={open:["processing","failed","void"],failed:["processing","open","void"],processing:["failed","open"],paid:["open","disputed","refunded"],disputed:["paid","refunded"]}[s];
