@@ -60,6 +60,10 @@ export const paymentLabel=r=>paymentState(r)==="paid"&&r.stripeRefunded?"Partial
   ({processing:"Processing",action:"Authentication needed",failed:"Failed",refunded:"Refunded",disputed:"Disputed",
     returned:"Bank return",lost:"Dispute lost",void:"Waived"}[paymentState(r)]);
 
+export function canRecordCash(row){
+  return row.amount>0&&payable(row)&&!row.stripeLive&&!row.stripeTest&&["open","failed"].includes(paymentState(row));
+}
+
 export function checkoutLabel(session,row){
   return checkoutAction(session,row).replace(/^Pay now/,"Pay Now").replace(/^Check payment$/,"Check Payment");
 }
@@ -73,7 +77,8 @@ export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),p
     const late=isOverdue(record,billingDay);
     const status=paymentLabel(record)||(draft?"Draft":paid?"Paid":"Unpaid");
     const date=paid?paidAt?.toDate():i.due?new Date(i.due+"T12:00:00"):null;
-    const dateText=date?(paid?"Paid ":late?"Overdue · ":"Due ")+shortDate(date):"";
+    const cashPaid=paid&&paymentState(record)==="paid"&&record.settlement?.method==="Cash";
+    const dateText=date?(cashPaid&&!compact?"":paid?"Paid ":late?"Overdue · ":"Due ")+shortDate(date):"";
     const billing=amounts(i);
     const money=n=>price(n,i.currency);
     if(compact){
@@ -93,12 +98,13 @@ export function invoiceCards({escapeText:h,price,btn,billingDay=businessDate(),p
       ready?btn("Payment Options","bill-review",id):""):
       record.stripeTest||record.stripeLive?btn("Billing","billing-client",record.clientId):
       (paymentLabel(record)?btn("Billing","billing-client",record.clientId):next)+
+      (canRecordCash(record)?btn("Cash","pay-cash",id,"cash-payment"):"")+
       (record.planId||record.settlement&&record.settlement.status!=="open"?"":btn("Delete","delete",id,"danger"));
     const client=h(i.client||"No client");
     const count=i.items.length;
     return `<article class="offer-tile invoice-tile invoice-${state}" data-record="${h(id)}" aria-label="Invoice ${h(i.number)} · ${client} · ${status}">
       ${documentBanner("Invoice",i.number,h)}
-      <div class="offer-meta"><span class="tag">${status}</span><small class="${late?"danger":""}">${dateText}</small></div>
+      <div class="offer-meta"><span class="tag">${cashPaid?"Paid in Cash":status}</span><small class="${late?"danger":""}">${dateText}</small></div>
       <div class="invoice-party"><h4 title="${client}">${client}</h4><small>${count} ${count===1?"item":"items"}</small></div>
       <div class="offer-lines">${previewLines(i,billing.lines,money,h,2)}</div>
       <small class="billing-step">${state==="open"?label:renewalPrices}</small>

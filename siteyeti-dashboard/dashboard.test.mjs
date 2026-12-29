@@ -586,8 +586,41 @@ test("reversing a payment removes its fee and unpaid balances exclude unsigned a
   assert.equal(report.fees,0);
   assert.equal(report.invoices.outstanding,0);
 });
-import {renewalPlans} from "./invoice-work.js";
+import {renewalPlans,syncInvoiceItems} from "./invoice-work.js";
 import {settlementChanges} from "./billing-store.js";
+test("cash covers the first period and creates only the next recurring bills",async t=>{
+  const {initializeApp,deleteApp}=await import("firebase/app");
+  const {getFirestore}=await import("firebase/firestore");
+  const app=initializeApp({projectId:"demo-siteyeti"},"cash-test");
+  t.after(()=>deleteApp(app));
+  const ctx={db:getFirestore(app),id:"first",uid:"staff",start:"2028-01-31"};
+  const invoice={number:"TEST",currency:"USD",items:[
+    {name:"Hosting",billing:"monthly",rate:20,qty:1},
+    {name:"Maintenance",billing:"quarterly",rate:90,qty:1},
+    {name:"Domain",billing:"annual",rate:35,qty:1},
+    {name:"Setup",billing:"once",rate:50,qty:1},
+    {name:"Included",billing:"monthly",rate:10,qty:1,free:true}]};
+  const row={state:"open",clientId:"client",contractId:"first",snapshot:JSON.stringify(invoice)};
+  const writes=new Map([["clients/client",{}]]);
+  const tx={get:async ref=>({exists:()=>writes.has(ref.path),data:()=>writes.get(ref.path)}),
+    set:(ref,value)=>writes.set(ref.path,value)};
+  const payment=settlementChanges(row,"paid","Cash");
+  assert.equal(payment.settlement.method,"Cash");
+  assert.equal(payment.state,"paid");
+  await assert.rejects(syncInvoiceItems(tx,ctx,{...row,clientId:"missing"},payment),/Link this invoice/);
+  await syncInvoiceItems(tx,ctx,row,payment);
+  const plans=()=>[...writes].filter(([path])=>path.startsWith("billPlans/")).map(([,p])=>p);
+  assert.deepEqual(plans().map(p=>[p.next,p.cents,p.source]),[
+    ["2028-02-29",2000,"first"],["2028-04-30",9000,"first"],["2029-01-31",3500,"first"]]);
+  assert.equal(writes.get("clients/client/work/invoice_first_3").paidCents,5000);
+  assert.equal(writes.size,9);
+  await assert.rejects(syncInvoiceItems(tx,ctx,row,payment),/schedule already exists/);
+  const p={...plans()[0],id:"invoice_first_0"};
+  const bill=scheduledBill(p,{name:"Test"},p.next);
+  await syncInvoiceItems(tx,{...ctx,id:"renewal"},bill,settlementChanges(bill,"paid","Cash"));
+  assert.equal(writes.size,9);
+});
+
 test("billing anchors survive short months, custom cycles, skips and end dates",()=>{
   const p=scheduleDefaults("client","2028-01-31");
   assert.equal(following(p),"2028-02-29");
@@ -903,6 +936,12 @@ test("invoice previews keep drafts and payment controls private and show the cor
   assert.doesNotMatch(invoiceCards(ctx,[signed],true),/Mark Paid|Delete/);
   const online={...ctx,payments:{live:true,manual:true}};
   const payable={...signed,amount:27500};
+  assert.match(invoiceCards(ctx,[payable],false),/data-action="pay-cash"/);
+  assert.doesNotMatch(invoiceCards(ctx,[payable],true),/pay-cash/);
+  for(const patch of [{clientSignature:null},{stripeLive:true},{stripeTest:true},{amount:0},
+    {state:"paid"},{settlement:{status:"processing"}},{settlement:{status:"action"}}])
+    assert.doesNotMatch(invoiceCards(ctx,[{...payable,...patch}],false),/pay-cash/);
+  assert.match(invoiceCards(ctx,[{...payable,state:"paid",settlement:{status:"paid",method:"Cash"}}],true),/Paid in Cash/);
   assert.match(invoiceCards(online,[payable],true),/data-action="bill-review">Pay Now/);
   assert.match(invoiceCards(ctx,[payable],true),/>Payment Options</);
   assert.doesNotMatch(invoiceCards(online,[payable],false),/>Pay Now</);
