@@ -12,7 +12,7 @@
     "subject": "stripe"
   },
   "portal": {
-    "sha": "4caf0a9a005bf61fd5291c67a43390c44b7b9842",
-    "subject": "Serve the production dashboard and billing links at /portal/"
+    "sha": "5adfef314d605ad85fef675932565e964037f694",
+    "subject": "sign in"
   }
 }
