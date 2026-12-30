@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {amounts} from "./amounts.js";
 import {clientBalances,isOverdue} from "./client-balances.js";
 import {emailClient,demoState} from "./outreach.js";
-import {directory} from "./clients.js";
+import {directory,profile} from "./clients.js";
+import {contactValues} from "./client-contact.js";
 import {probeSite,siteStatus} from "./site-health.js";
 import {adminOverview,attentionTasks,pendingSupport,siteWarnings} from "./overview.js";
 import {portalPage,clientSections,clientPortals,clientDestination,adminDocumentTabs,clientDocumentTabs,documentQueue} from "./portal.js";
@@ -1143,4 +1144,31 @@ test("client notification settings show the saved state and never offer a recipi
   assert.match(page(),/role="alert"/);
   ctx.data.clients[0].email="";
   assert.match(page(),/No email address/);
+});
+
+test("private contact information is searchable and shown on each matching card and profile banner",()=>{
+  const c={id:"a",name:"Sample",email:"account@example.org",contact:"Avery",active:false};
+  const original={contactEmail:" inbox@example.org ",phone:"555-0100",role:"Manager",preferred:"Phone",
+    address:"123 Main St\nSuite 4",website:"example.org",details:"Call <after> noon",email:c.email,active:true};
+  const info=contactValues(original);
+  assert.equal(info.contactEmail,"inbox@example.org");
+  assert.equal(info.email,undefined);
+  assert.equal(info.active,undefined);
+  assert.deepEqual(contactValues({details:"  "}),{});
+  assert.throws(()=>contactValues({contactEmail:"bad"}));
+  const data={clients:[c,{id:"b",name:"Other",active:false}],clientContacts:[{...info,id:"a"}],
+    sites:[],invoices:[],proposals:[],prospects:[]};
+  const ctx={data,btn:()=>"",escapeText:v=>String(v??"").replaceAll("<","&lt;")};
+  const banner=profile(ctx,c,"Access");
+  for(const html of [directory(ctx).html,banner]){
+    assert.match(html,/Login: account@example.org/);
+    for(const value of Object.values(info))assert(html.includes(ctx.escapeText(value)));
+    assert(!html.includes("<after>"));
+  }
+  const index=searchIndex("Clients",data);
+  assert(matchesQuery("suite 555 inbox manager")(index.get("a")));
+  assert(!matchesQuery("inbox")(index.get("b")));
+  data.prospects=[{id:"a"}];
+  assert.match(directory(ctx,true).html,/inbox@example.org/);
+  assert.doesNotMatch(directory(ctx).html,/inbox@example.org/);
 });

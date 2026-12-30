@@ -10,8 +10,8 @@ const time=i=>({toMillis:()=>i,toDate:()=>new Date(2026,0,1,0,0,i)});
 test("load admin lists only on demand and repaint when each first arrives",()=>{
   for(const [section,tab,profile,expected] of [
     ["Overview","","",[]],["Products","","",["products"]],
-    ["Clients","","",["prospects"]],["Clients","","Work",["prospects","products"]],
-    ["Clients","","Overdue",["prospects","autopayRequests"]],
+    ["Clients","","",["prospects","clientContacts"]],["Clients","","Work",["prospects","clientContacts","products"]],
+    ["Clients","","Overdue",["prospects","clientContacts","autopayRequests"]],
     ["Billing","Transactions","",["products","autopayRequests","activity"]],
     ["Documents","Templates","",["proposalTemplates"]],["Email","","",["emailTemplates"]]
   ]){

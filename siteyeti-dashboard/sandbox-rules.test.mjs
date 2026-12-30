@@ -33,6 +33,16 @@ try{
  await denied(setDoc(doc(team,path),{...fake,email:"person@example.org"}));
  await setDoc(doc(team,path),fake);
  await getDoc(doc(client,path));
+ const directory="clientContacts/"+id,details={phone:"555-0100",by:"staff",updated:serverTimestamp()};
+ await setDoc(doc(team,directory),details);
+ await getDocs(collection(team,"clientContacts"));
+ await denied(getDoc(doc(client,directory)));
+ await denied(getDocs(collection(client,"clientContacts")));
+ await denied(setDoc(doc(client,directory),{...details,by:"client"}));
+ await denied(setDoc(doc(team,directory),{...details,active:true}));
+ await denied(setDoc(doc(team,directory),{...details,address:"x".repeat(321)}));
+ await setDoc(doc(team,directory),{...details,preferred:"Email",contactEmail:"example@example.org"});
+ console.log("PASS sandbox contact details private even from linked client");
  await denied(getDoc(doc(old,path)));
  await denied(getDoc(doc(other,path)));
  await denied(setDoc(doc(client,path),fake));

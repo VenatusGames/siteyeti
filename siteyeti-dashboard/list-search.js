@@ -1,3 +1,4 @@
+import {contactIndex,contactSearch} from "./client-contact.js";
 import {proposalStatus,selected} from "./proposals.js";
 
 const lists={
@@ -18,6 +19,7 @@ const contact=c=>c?[c.name,c.contact,c.email,c.username&&"@"+c.username].join(" 
 export function searchIndex(section,data,portal=false){
   const clients=new Map(data.clients.map(c=>[c.id,contact(c)]));
   const sitesByClient=new Map();
+  const contacts=section==="Clients"&&!portal?contactIndex(data):new Map();
   const prospects=new Set(section==="Clients"?data.prospects?.map(p=>p.id):[]);
   if(section==="Clients")for(const s of data.sites){
     if(!sitesByClient.has(s.clientId))sitesByClient.set(s.clientId,[]);
@@ -29,7 +31,7 @@ export function searchIndex(section,data,portal=false){
     const owner=clients.get(section==="Billing"?row.client:row.clientId);
     let fields;
     if(section==="Sites")fields=[row.label,row.url,row.kind||"Site",row.companyOwned?"VGDev LLC":owner||"Unassigned"];
-    if(section==="Clients")fields=[clients.get(row.id),prospects.has(row.id)?"potential client":"",...(sitesByClient.get(row.id)||[])];
+    if(section==="Clients")fields=[clients.get(row.id),contactSearch(contacts.get(row.id)),prospects.has(row.id)?"potential client":"",...(sitesByClient.get(row.id)||[])];
     if(section==="Messages")fields=[owner,row.email,row.archivedName];
     if(section==="Billing")fields=[owner,row.name,row.description,row.cycle,row.currency];
     if(section==="Invoices"||section==="Proposals"||section==="Contracts"||section==="Signed Documents"){
