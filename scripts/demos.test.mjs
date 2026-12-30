@@ -13,7 +13,7 @@ test("only valid demo numbers become folder names",()=>{
 
 test("encrypted package contains no plain title and is bound to its demo number",async()=>{
   const {publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:3072});
-  const html="<title>Private sample</title>";
+  const html="<title>Home | Private sample</title>";
   const files={"index.html":["text/html",Buffer.from(html).toString("base64")]};
   const bytes=await pack("003",publicKey.export({type:"spki",format:"der"}).toString("base64"),files);
   assert(isPreview(bytes));
@@ -44,4 +44,44 @@ test("only active packages prepared for the current number and version can open"
   await assert.rejects(unlock({...params,number:"002"},"example only",wrapped));
   const recipient=readFileSync(new URL("./recipient.txt",import.meta.url),"utf8");
   assert.equal(Buffer.from(recipient,"base64").length,422);
+});
+
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {syncDemo} from "./sync.mjs";
+import {packageInfo} from "./package.mjs";
+
+test("edits update only the encrypted payload, keeping the password version and avoiding no-op rebuilds",async t=>{
+  const root=mkdtempSync(join(tmpdir(),"siteyeti-demo-test-"));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const number="004", folder=join(root,number), web=join(folder,"site"), file=join(folder,"preview.bin");
+  mkdirSync(join(web,"source"),{recursive:true});
+  writeFileSync(join(web,"source","private.json"),"{}");
+  writeFileSync(join(web,"review.csv"),"admin");
+  writeFileSync(join(web,"index.html"),"<title>Sample</title>");
+  const keys=new Map(),vault={
+    read:(n,v)=>keys.get(n+v),write:(n,v,k)=>keys.set(n+v,k)
+  };
+  const recipient=readFileSync(new URL("./recipient.txt",import.meta.url),"utf8").trim();
+  const sync=()=>syncDemo(root,number,recipient,vault);
+  await sync();
+  const initial=readFileSync(file), first=packageInfo(initial);
+  assert.equal(first.version,first.hash);
+  assert.equal(await sync(),"unchanged");
+  assert.deepEqual(initial,readFileSync(file));
+  writeFileSync(join(web,"style.css"),"body { color: tomato }");
+  assert.equal(await sync(),"updated");
+  const updated=readFileSync(file), next=packageInfo(updated);
+  assert.notEqual(first.hash,next.hash);
+  assert.equal(first.version,next.version);
+  assert.equal(keys.size,1);
+  const webFiles=await openFiles(number,vault.read(number,first.version),new Uint8Array(next.payload));
+  assert.deepEqual(Object.keys(webFiles).sort(),["index.html","style.css"]);
+  assert(!updated.includes("tomato"));
+  assert.equal(await sync(),"unchanged");
+  keys.clear();
+  writeFileSync(join(web,"style.css"),"body { color: blue }");
+  await assert.rejects(sync(),/Missing local demo key/);
+  assert.deepEqual(readFileSync(file),updated);
 });

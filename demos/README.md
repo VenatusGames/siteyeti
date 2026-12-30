@@ -1,18 +1,24 @@
 # Website previews
 
-Put a static website in a new three-digit folder, for example `demos/003/index.html` with `demos/003/assets/`. Include the finished HTML, CSS, images, fonts and browser scripts. Use relative paths. Keep editable originals backed up elsewhere. Git ignores the raw files because this repository is public.
+The public repo contains encrypted packages. Raw sites under `demos/NNN/site/` (or `demos/NNN/` with an index.html) are ignored. Keep a separate backup. Never force-add source, passwords, or private keys.
 
-1. Double-click **Prepare demo.cmd** in the demo branch folder. Enter the number, for example `003`. You can also run `npm run demo -- 003` with Node 24. If the folder is missing, the tool creates it so you can copy in your files and run it again.
-2. Check that Git shows the encrypted `demos/003/preview.bin`. Commit and push the encrypted file on the **demo** branch. Never force-add the raw site or a password.
-3. When the Pages build finishes, open **Demos** at [siteYeti admin](https://siteyeti.dev/dev/), refresh the list, and choose **Set password**. Share the link and passphrase separately.
-4. Use **Change password** or **Lock** in the dashboard. No push is needed for a password change. Lock hides the number from the public list. A new package stays locked until you set a password for that version.
+## Publish changes with GitHub Desktop
 
-To replace a preview, update its site files and run the preparation tool again. To remove a preview from the catalog, remove only its encrypted file and publish the demo branch. A clean checkout contains the encrypted packages. Local source folders are not restored by Git. Demo 001 uses the nested `site/` folder and keeps the original server project separately under `original/`.
+1. Use Node 24 on Windows. On a new PC, restore the editable sites separately. For each previously published demo on this PC, run `npm run demo:connect -- 004` with its number and type its existing password in the hidden prompt. This downloads the public password envelope, verifies the local file, and stores that demo’s key protected by Windows for this user. It never sends the password.
+2. Open **Watch demos.cmd** and leave it open while editing. It checks the demo branch on startup and rebuilds a changed site after two quiet seconds. For a one-time check use `npm run demo:sync`. Both commands work offline after enrollment.
+3. Review changes in GitHub Desktop. Include the updated `demos/NNN/preview.bin` for each demo you want to publish. The first time, include the updated build scripts and viewer too. Commit and push the **demo** branch. GitHub Pages runs the tests, rebuilds the catalog, and publishes the new version. The watcher never stages files, commits, or pushes.
+4. For a new demo, choose an unused three-digit number, create its folder and add a complete static site. After publishing, set a password in **Marketing → Demos** at [siteYeti admin](https://siteyeti.dev/portal/). Share `https://siteyeti.dev/demo/#004` with the appropriate number and share the password separately. Demos remain hidden until activated.
 
-## What the preview supports
+A push can publish only committed packages. If a changed preview is missing in Desktop, check the watcher or run a one-time sync. An unchanged site does not generate a new package. The watcher skips missing sources and refuses to overwrite an existing demo without its matching key. Close the watcher before deliberately removing a demo or switching branches.
 
-Use this for samples you are comfortable sharing with prospective clients. The viewer supports static pages, relative page links, CSS, images, fonts and classic browser scripts. It runs in a sandbox. Server logins, backend APIs, real form submissions, service workers and complex module bundles need separate hosting. Check external payment and contact links before sharing. Do not include customer records, private files or production credentials.
+## Passwords and rotation
 
-The public list shows numbers only. Packages use a fresh AES key per build. The preparation tool encrypts the key and title with the recipient public key in `scripts/recipient.txt`. The dashboard uses the corresponding admin-only Firebase key to generate a password-encrypted access record. Use a strong unique passphrase because public encrypted files can be downloaded. Locking and password changes apply to future access. They cannot revoke copies or keys already obtained. Treat previously public source and Git history as public.
+Routine edits use a fresh encryption nonce and file URL while keeping the demo’s existing key, access version, password, and client links. **Anyone who saved a copy of the old key could decrypt future revisions using that key.** Lock and Change Password control the viewer but cannot revoke previously downloaded files or keys. Use a strong unique password.
 
-Run `npm test` for format tests and `npm run build:pages` for a local build. The workflow uses the same Pages snapshot scripts as the dev and main branches. Keep them in sync. Do not commit the generated `dist` folder.
+Use **Prepare demo.cmd** to deliberately rotate a demo’s key (also available as `npm run demo -- 004`). Commit and publish the replacement, then set a fresh password and update any version-specific client links. Use a new number for a different client. Keep keys under the current Windows user profile outside Git. Back up editable originals separately.
+
+## Supported files
+
+Use relative links to HTML, CSS, images, fonts and classic scripts. The viewer runs in a sandbox. Check external payment and contact links before sharing. Server logins, forms that submit data and backend services need separate hosting. Do not put private records, credentials or development files in the static export. Hidden entries, source, original and node_modules folders are excluded. Demo 001 keeps its original server project in original/ and its static export in site/.
+
+Run `npm run build:pages` to test and validate the local Pages output. Keep dist/ out of Git.

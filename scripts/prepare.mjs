@@ -24,14 +24,14 @@ export function collect(site) {
     if (lstatSync(folder).isSymbolicLink()) throw Error("Do not include linked folders.");
     for (const item of readdirSync(folder, {withFileTypes:true})) {
       const name = item.name;
-      if (name.startsWith(".") || ["original","preview.bin","node_modules","package.json","package-lock.json"].includes(name)) continue;
+      if (name.startsWith(".") || ["original","source","preview.bin","node_modules","package.json","package-lock.json"].includes(name.toLowerCase())) continue;
       const path = join(folder, name), key = prefix + name;
       if (item.isSymbolicLink()) throw Error("Remove the symlink " + key);
       if (item.isDirectory()) {
         visit(path, key + "/");
         continue;
       }
-      const type = types[extname(name).slice(1).toLowerCase()];
+      const type = /^(.*-)?(license|ofl)\.txt$/i.test(name) ? "text/plain" : types[extname(name).slice(1).toLowerCase()];
       if (!item.isFile() || !type) continue;
       size += lstatSync(path).size;
       if (size > 64 * 1024 * 1024) throw Error("Reduce the static site to 64 MB before packing it for the browser.");
@@ -48,8 +48,14 @@ export async function prepare(input) {
   if (lstatSync(folder).isSymbolicLink()) throw Error("Use a local demo folder.");
   const site = existsSync(join(folder,"index.html")) ? folder : join(folder,"site");
   const publicKey = readFileSync(new URL("./recipient.txt", import.meta.url),"utf8").trim();
-  const bytes = await pack(number, publicKey, collect(site));
+  const contentKey = crypto.getRandomValues(new Uint8Array(32));
+  const bytes = await pack(number, publicKey, collect(site), contentKey);
   if (!isPreview(bytes)) throw Error("Could not prepare demo.");
+  if (process.platform==="win32") {
+    const {windowsVault}=await import("./vault.mjs");
+    const {packageInfo}=await import("./package.mjs");
+    windowsVault().write(number, packageInfo(Buffer.from(bytes)).version, contentKey);
+  }
   const target = join(folder, "preview.bin");
   writeFileSync(target + ".tmp", bytes, {flag:"wx"});
   renameSync(target + ".tmp", target);
@@ -65,10 +71,10 @@ async function prompt() {
       return;
     }
     if (existsSync(join(folder,"preview.bin")) &&
-        (await rl.question("Replace Demo #" + number + "? This will require setting its password again. [y/N] ")).trim().toLowerCase() !== "y") return;
+        (await rl.question("Replace Demo #" + number + "? This rotates its key and requires setting the password again. For normal edits use Watch demos.cmd. [y/N] ")).trim().toLowerCase() !== "y") return;
     await prepare(number);
     console.log("Ready to commit: demos/" + number + "/preview.bin");
-    console.log("After publishing, set the password under Demos at https://siteyeti.dev/dev/.");
+    console.log("After publishing, set the password under Demos at https://siteyeti.dev/portal/.");
   } finally { rl.close(); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

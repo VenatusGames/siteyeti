@@ -1,6 +1,5 @@
 import {mkdirSync, readFileSync, readdirSync, copyFileSync, writeFileSync, existsSync, lstatSync, unlinkSync} from "node:fs";
-import {createHash} from "node:crypto";
-import {isPreview} from "../welcome/format.js";
+import {packageInfo} from "./package.mjs";
 
 const root = new URL("../", import.meta.url);
 const out = new URL("dist/", root);
@@ -11,10 +10,8 @@ for (const item of readdirSync(new URL("demos/", root), {withFileTypes:true})) {
   const file = new URL("demos/" + item.name + "/preview.bin", root);
   if (!existsSync(file)) continue;
   if (!lstatSync(file).isFile()) throw Error("Invalid demo file " + item.name);
-  const bytes = readFileSync(file);
-  if (!isPreview(bytes)) throw Error("Repack demo " + item.name + " before publishing.");
-  const version = createHash("sha256").update(bytes).digest("hex").slice(0,16);
-  const path = item.name + "-" + version + ".bin";
+  const {payload:bytes,version,hash} = packageInfo(readFileSync(file));
+  const path = item.name + "-" + hash + ".bin";
   writeFileSync(new URL(path, out), bytes);
   numbers.push({number:item.name, path, version, sealed:bytes.subarray(4,388).toString("base64")});
 }

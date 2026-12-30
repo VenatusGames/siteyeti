@@ -63,7 +63,7 @@ export function renderPage(files, path, hash = "") {
   for (const [name,[type,bytes]] of Object.entries(files)) {
     if (type.startsWith("image/")) images[new URL(name,base.origin).href]="data:"+type+";base64,"+bytes;
   }
-  function bridge(base, images, hash) {
+  function bridge(base, images, hash, pages) {
     const descriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");
     Object.defineProperty(HTMLImageElement.prototype,"src", {...descriptor,set(value) {
       const key = new URL(value,base).href;
@@ -75,8 +75,24 @@ export function renderPage(files, path, hash = "") {
       else window.scrollTo(0,0);
     }
     document.addEventListener("click",e=>{
-      const a = e.target.closest("a[data-anchor]");
+      const a = e.target.closest("a[href]");
       if (!a || e.defaultPrevented) return;
+      // Search results and gallery captions may be created after the HTML was parsed.
+      if (!a.hasAttribute("data-anchor")) {
+        const ref = a.getAttribute("href");
+        if (/^https?:/i.test(ref)) {
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          return;
+        }
+        if (!ref || /^(?:data|blob|mailto|tel):/i.test(ref)) return;
+        const url = new URL(ref,base);
+        const path = decodeURIComponent(url.pathname.slice(1)) + (url.pathname.endsWith("/") ? "index.html" : "");
+        if (url.origin !== new URL(base).origin || !pages.includes(path)) return;
+        e.preventDefault();
+        parent.postMessage({type:"preview-page",path,hash:url.hash},"*");
+        return;
+      }
       e.preventDefault();
       if (a.dataset.page) parent.postMessage({type:"preview-page",path:a.dataset.page,hash:a.dataset.anchor},"*");
       else { location.hash = a.dataset.anchor; scroll(a.dataset.anchor); }
@@ -87,7 +103,7 @@ export function renderPage(files, path, hash = "") {
     }
   }
   const script = doc.createElement("script");
-  script.textContent = "(" + bridge.toString() + ")(..." + JSON.stringify([base.href,images,hash]).replaceAll("<","\\u003c") + ")";
+  script.textContent = "(" + bridge.toString() + ")(..." + JSON.stringify([base.href,images,hash,Object.keys(files).filter(name=>files[name][0]==="text/html")]).replaceAll("<","\\u003c") + ")";
   doc.head.prepend(script);
   return "<!doctype html>" + doc.documentElement.outerHTML;
 }

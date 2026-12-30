@@ -2,10 +2,15 @@
   "name": "siteyeti-demos",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "demo": "node scripts/prepare.mjs",
-    "build:pages": "node scripts/build-demos.mjs && node scripts/check-pages.mjs dist index.html",
-    "test": "node --test scripts/demos.test.mjs"
+    "build:pages": "npm test && node scripts/build-demos.mjs && node scripts/check-pages.mjs dist index.html",
+    "test": "node --test scripts/demos.test.mjs",
+    "demo:watch": "node scripts/watch.mjs",
+    "demo:sync": "node scripts/watch.mjs --once",
+    "demo:connect": "node scripts/connect.mjs"
   }
 }

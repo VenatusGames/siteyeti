@@ -1,5 +1,5 @@
 import {openFiles, unlock} from "./format.js";
-import {renderPage} from "./preview.js";
+import {renderPage} from "./preview.js?v=2";
 
 const $ = selector => document.querySelector(selector);
 const catalog = JSON.parse($("#catalog").textContent);
