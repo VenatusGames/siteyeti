@@ -6,13 +6,12 @@ export const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)
 export function isPreview(bytes) {
   return bytes.length > 416 && magic.every((value,i) => bytes[i] === value);
 }
-export async function pack(number, publicKey, files) {
-  const contentKey = crypto.getRandomValues(new Uint8Array(32));
+export async function pack(number, publicKey, files, contentKey = crypto.getRandomValues(new Uint8Array(32))) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await crypto.subtle.importKey("raw", contentKey, "AES-GCM", false, ["encrypt"]);
   const cipher = await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(number)}, key, encoder.encode(JSON.stringify(files)));
   const html = new TextDecoder().decode(decode(files["index.html"][1]));
-  const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1].split("|")[0].replaceAll("&amp;","&").trim() || "";
+  const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1].replace(/^\s*home\s*\|\s*/i,"").split("|")[0].replaceAll("&amp;","&").trim() || "";
   const recipient = await crypto.subtle.importKey("spki",decode(publicKey),{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]);
   const sealed = await crypto.subtle.encrypt({name:"RSA-OAEP",label:encoder.encode(number)}, recipient,
     encoder.encode(JSON.stringify({key:encode(contentKey),title:title.slice(0,52)})));
