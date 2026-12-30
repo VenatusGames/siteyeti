@@ -59,6 +59,8 @@ test("edits update only the encrypted payload, keeping the password version and 
   mkdirSync(join(web,"source"),{recursive:true});
   writeFileSync(join(web,"source","private.json"),"{}");
   writeFileSync(join(web,"review.csv"),"admin");
+  writeFileSync(join(web,"internal.html"),"not a demo");
+  writeFileSync(join(web,".demoignore"),"internal.html\n");
   writeFileSync(join(web,"index.html"),"<title>Sample</title>");
   const keys=new Map(),vault={
     read:(n,v)=>keys.get(n+v),write:(n,v,k)=>keys.set(n+v,k)

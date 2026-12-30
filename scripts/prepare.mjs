@@ -19,6 +19,9 @@ export function numberFor(input) {
 
 export function collect(site) {
   const files = Object.create(null);
+  const ignore = join(site,".demoignore");
+  if (existsSync(ignore) && !lstatSync(ignore).isFile()) throw Error("Use a regular .demoignore file.");
+  const skipped = new Set(existsSync(ignore) ? readFileSync(ignore,"utf8").split(/\r?\n/).map(s=>s.trim().toLowerCase()) : []);
   let size = 0;
   function visit(folder, prefix) {
     if (lstatSync(folder).isSymbolicLink()) throw Error("Do not include linked folders.");
@@ -26,6 +29,7 @@ export function collect(site) {
       const name = item.name;
       if (name.startsWith(".") || ["original","source","preview.bin","node_modules","package.json","package-lock.json"].includes(name.toLowerCase())) continue;
       const path = join(folder, name), key = prefix + name;
+      if (skipped.has(key.toLowerCase())) continue;
       if (item.isSymbolicLink()) throw Error("Remove the symlink " + key);
       if (item.isDirectory()) {
         visit(path, key + "/");
