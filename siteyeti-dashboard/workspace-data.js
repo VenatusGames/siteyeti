@@ -11,10 +11,10 @@ export function mergeFeeRows(a,b){
 
 // These lists are only used by the specified admin views. Keep their
 // subscriptions warm once opened, including while editing in a dialog.
-export const deferredLists=["emailTemplates","proposalTemplates","products","prospects","autopayRequests"];
+export const deferredLists=["emailTemplates","proposalTemplates","products","prospects","clientContacts","autopayRequests"];
 export function pageLists(section,tab,profile){
   if(section==="Clients"){
-    const keys=["prospects"];
+    const keys=["prospects","clientContacts"];
     if(profile==="Work")keys.push("products");
     if(profile==="Billing"||profile==="Overdue")keys.push("autopayRequests");
     return keys;
@@ -123,7 +123,7 @@ const profiles={
 };
 export function affectsPage(key,section,profile){
   if(section!=="Clients")return pages[section]?.includes(key)??true;
-  if(["clients","prospects","invoices"].includes(key))return true;
+  if(["clients","prospects","clientContacts","invoices"].includes(key))return true;
   if(!profile)return key==="sites";
   return profiles[profile]?.includes(key)??true;
 }

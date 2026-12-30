@@ -1,3 +1,4 @@
+import {contactFields,contactIndex,contactSummary,contactValues} from "./client-contact.js";
 import {doc,collection,query,where,onSnapshot,getDocs,runTransaction,addDoc,setDoc,serverTimestamp} from "firebase/firestore";
 import {liveRows} from "./workspace-data.js";
 import {clientBalances} from "./client-balances.js";
@@ -47,7 +48,7 @@ function identity(c,h,editable=false){
   const name=editable?h(c.name):'<button type="button" class="profile-open" data-action="client-open" data-id="'+h(c.id)+
     '" aria-label="View Profile for '+h(c.name)+'">'+h(c.name)+'</button>';
   return '<div class="identity">'+picture+'<div><h2>'+name+'</h2>'+
-    (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h([c.email,c.username&&"@"+c.username].filter(Boolean).join(" · ")||"No login assigned")+'</small></div></div>';
+    (c.contact?'<p>'+h(c.contact)+'</p>':'')+'<small>'+h([c.email&&"Login: "+c.email,c.username&&"@"+c.username].filter(Boolean).join(" · ")||"No login assigned")+'</small></div></div>';
 }
 function access(c){
   return '<span class="tag '+(c.active?"paid":"")+'">'+(c.active?"Portal enabled":"Portal disabled")+'</span>';
@@ -71,10 +72,11 @@ export function directory(ctx,potential=false){
   const tabs=tab("Clients","clients",!potential)+tab("Potential Clients","potential",potential);
   const siteCounts=new Map();
   for(const s of data.sites)if(s.active)siteCounts.set(s.clientId,(siteCounts.get(s.clientId)||0)+1);
+  const contacts=contactIndex(data);
   const cards=clients.map(c=>{
     const active=siteCounts.get(c.id)||0;
     const balance=balances.get(c.id);
-    return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+(balance?.unpaid||0)+'</b> Unpaid</span></div>'+
+    return '<article class="panel profile-card" data-record="'+h(c.id)+'">'+identity(c,h)+contactSummary(contacts.get(c.id),h,true)+'<div class="counts"><span><b>'+active+'</b> Active sites & tools</span><span><b>'+(balance?.unpaid||0)+'</b> Unpaid</span></div>'+
       '<div class="split">'+(potential?'<span class="tag prospect-badge">Potential Client</span>':"")+access(c)+balanceBadge(ctx,c.id,balance)+'</div></article>';
   }).join("");
   const old=potential?[]:[...new Set(data.invoices.filter(i=>!i.clientId).map(i=>i.invoice.client.trim()).filter(Boolean))];
@@ -103,7 +105,7 @@ export function profile(ctx,c,view="Overview"){
   const addProposal=btn("+ New Proposal","client-offer",c.id);
   const potential=isProspect(data,c.id);
   const header='<section class="panel profile"><div class="split">'+identity(c,h,true)+
-    '<div class="profile-status">'+balanceBadge(ctx,c.id,balance)+access(c)+'</div></div></section>'+
+    '<div class="profile-status">'+balanceBadge(ctx,c.id,balance)+access(c)+'</div></div>'+contactSummary(contactIndex(data).get(c.id),h)+'</section>'+
     '<div class="finance-tabs profile-tabs" role="group" aria-label="Client Profile">'+profileTabs.map(id=>tab(id,id,current)).join("")+'</div>';
   let body;
   if(current==="Billing"){
@@ -187,7 +189,7 @@ async function setPotential(ctx,tx,id,potential){
   if(potential)tx.set(ref,{by:ctx.uid,updated:serverTimestamp()});
   else tx.delete(ref);
 }
-async function saveClient(ctx,c,fields,potential){
+async function saveClient(ctx,c,fields,potential,contactEdit){
   const {db,uid,data}=ctx;
   const email=fields.email.trim().toLowerCase();
   if(!fields.name.trim())throw Error("Enter a client name.");
@@ -206,6 +208,16 @@ async function saveClient(ctx,c,fields,potential){
   await runTransaction(db,async tx=>{
     const current=(await tx.get(ref)).data();
     if(current?.revision!==c?.revision)throw Error("Profile changed. Reopen it before editing.");
+    // Read before setPotential writes. Access-only changes never touch directory details.
+    if(contactEdit){
+      const details=doc(db,"clientContacts",ref.id);
+      const saved=(await tx.get(details)).data();
+      const {original,values}=contactEdit;
+      if((saved||original)&&!saved?.updated?.isEqual(original?.updated))
+        throw Error("Contact details changed. Reopen the profile before editing.");
+      if(Object.keys(values).length)tx.set(details,{...values,updated:serverTimestamp(),by:uid});
+      else tx.delete(details);
+    }
     if(potential!==undefined)await setPotential(ctx,tx,ref.id,potential);
     if(!c||["name","contact","email","active","photo"].some(key=>entry[key]!==c[key]))tx.set(ref,entry);
     if(!c)tx.set(doc(db,"rooms",ref.id),{email,clientId:ref.id,active:true,by:uid,updated:serverTimestamp()});
@@ -215,10 +227,12 @@ async function saveClient(ctx,c,fields,potential){
 }
 function clientForm(ctx,c,focus="name",newPotential=false){
   const h=ctx.escapeText;
+  const original=c?contactIndex(ctx.data).get(c.id):undefined;
   const wasPotential=!!c&&isProspect(ctx.data,c.id);
   const box=form(c?"Edit Client Profile":newPotential?"New Potential Client":"New Client",
     pictureFields+'<label>Company or Client Name<input name="name" required maxlength="150" value="'+h(c?.name)+'"></label>'+
     '<label>Contact Name<input name="contact" maxlength="150" value="'+h(c?.contact)+'"></label>'+
+    contactFields(original,h)+'<h3>Portal Access</h3>'+
     '<label>Google Login Email (optional)<input name="email" type="email" maxlength="254" value="'+h(c?.email)+'"></label>'+
     '<div class="site-settings"><label><span>Potential Client<small>'+(c?"Move this profile between groups without changing portal access.":"List separately from existing clients.")+
     '</small></span><input type="checkbox" role="switch" name="potential" '+(wasPotential||newPotential?"checked":"")+'></label></div>'+
@@ -227,7 +241,9 @@ function clientForm(ctx,c,focus="name",newPotential=false){
     fields=>{
       // Leave status alone if another admin changed it during an unrelated edit.
       const next=!!fields.potential;
-      return saveClient(ctx,c,{...fields,photo:picture()},next===wasPotential?undefined:next);
+      const values=contactValues(fields);
+      const changed=JSON.stringify(values)!==JSON.stringify(contactValues(original||{}));
+      return saveClient(ctx,c,{...fields,photo:picture()},next===wasPotential?undefined:next,changed?{original,values}:null);
     });
   const picture=bindPicture(box,c,h);
   const {email,active,potential}=box.querySelector("form").elements;
@@ -239,7 +255,7 @@ function clientForm(ctx,c,focus="name",newPotential=false){
     else if(active.disabled)active.checked=c?.email?c.active:!potential.checked;
     active.disabled=empty;
   };
-  box.querySelector(focus==="photo"?".picture-choose":'[name="'+focus+'"]').focus({preventScroll:true});
+  box.querySelector(focus==="photo"?".picture-choose":'[name="'+focus+'"]').focus({preventScroll:focus!=="email"});
 }
 export function passwordDialog(ctx){
   const box=form("Change Password",
@@ -356,7 +372,7 @@ function assetForm(ctx,c,site){
 async function deleteClient({db,uid,showClient,toast},client){
   const record=[client.name,client.email,client.username&&"@"+client.username].filter(Boolean).join(" · ");
   if(!await confirmRemoval("client",record,
-    "This removes the profile, revokes portal access and closes the chat. Admins keep the chat history, invoices, proposals, sites and expenses. Internal work, notes, demo links and email history stay stored but disappear from the dashboard."))return;
+    "This removes the profile and its contact details, revokes portal access and closes the chat. Admins keep the chat history, invoices, proposals, sites and expenses. Internal work, notes, demo links and email history stay stored but disappear from the dashboard."))return;
   const profile=doc(db,"clients",client.id);
   const room=doc(db,"rooms",client.id);
   await runTransaction(db,async tx=>{
@@ -366,6 +382,7 @@ async function deleteClient({db,uid,showClient,toast},client){
       tx.update(room,{active:false,email:"",archivedName:current.name,by:uid,updated:serverTimestamp()});
     }
     if(current.username)tx.delete(doc(db,"loginKeys",current.username));
+    tx.delete(doc(db,"clientContacts",client.id));
     tx.delete(doc(db,"prospects",client.id));
     tx.delete(profile);
   });

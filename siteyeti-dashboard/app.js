@@ -84,6 +84,7 @@ const filters={search:"",client:"",billing:""};
 const expenseContext=()=>({...context(),money,metric,filters});
 data.clients=[];
 data.prospects=[];
+data.clientContacts=[];
 data.emailTemplates=[];
 data.contractTemplates=[];
 data.proposalTemplates=[];
