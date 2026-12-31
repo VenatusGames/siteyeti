@@ -57,9 +57,11 @@ This repository keeps a business-level wiki in `wiki/`. It explains **what the s
 
 A change that alters business behaviour is not complete until the wiki reflects it **in the same change** (same commit or PR). That includes: a new, removed or renamed capability; a changed rule, threshold, price, limit or eligibility condition; a new or changed workflow step; a new edge case or exception (or a changed outcome for an existing one); a change to who may do something; a new external party or hand-off that matters to the business.
 
+For every code change, compare the affected workflows and acceptance scenarios with the resulting behaviour, including related capabilities. Trace the main path, alternatives, boundaries and exceptions in the project source. Follow the source review in wiki/CONVENTIONS.md and run `python wiki/tools/wiki_check.py scenarios`. Report missing, conflicting or unverified outcomes. This review requires neither test execution nor access to an automation project. If a fix restores confirmed behaviour, keep the expected outcome.
+
 What to do:
 
-- Update the affected pages (rules, workflows, edge cases), plus `wiki/index.md` if a page is added, moved or removed and `wiki/glossary.md` if a term is introduced.
+- Add, revise or retire plain-text Given/When/Then acceptance scenarios alongside each business change. Keep scenario IDs stable. The automation project independently detects changes to these definitions and maintains its own tests. Update all affected business information (purpose, actors, permissions, rules, workflows, exceptions, lifecycle and connections), plus `wiki/index.md` if a page is added, moved or removed and `wiki/glossary.md` if a term is introduced.
 - Keep `sources:` accurate and set `last_reviewed` to today (`python wiki/tools/wiki_check.py review <page>` does this).
 - Write in business language, following `wiki/CONVENTIONS.md`. No code, class names or technical error handling in the wiki.
 - Before finishing, if `wiki/tools/wiki_check.py` exists, run `python wiki/tools/wiki_check.py drift` and `lint` and resolve what they report for the files you touched.

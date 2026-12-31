@@ -1,0 +1,194 @@
+{
+  "fingerprint": "6de4b876737b5ddd87bf41e6d79b1003474f0d821b8ad1cacba60693ca70e13b",
+  "outcomes": [
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "evidence": "Hosted preflight verifies the designated password account and ownership before configuration enables both practice options.",
+      "scenario": "S1",
+      "observed": "test checkout and test autopay are offered.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "evidence": "Hosted preflight requires password sign-in and a sandbox address even for configuration.",
+      "scenario": "S2",
+      "observed": "she cannot access the sandbox.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-local.js",
+      "evidence": "Local sandbox requires both emulators and test keys before returning configuration.",
+      "scenario": "S3",
+      "observed": "only a practice key is available.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-local.js",
+      "evidence": "Local environment checks require the demo project and loopback services.",
+      "scenario": "S4",
+      "observed": "practice billing is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-gateway.js",
+      "evidence": "Production invoice preflight rejects test ownership before quoting.",
+      "scenario": "S5",
+      "observed": "the test invoice is excluded.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "evidence": "Hosted preflight excludes live records for all bill operations.",
+      "scenario": "S6",
+      "observed": "no practice payment starts.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-mode.js",
+      "evidence": "Distinct billing mode prefixes select separate customer, approval and method summary records in stripe-consent.js.",
+      "scenario": "S7",
+      "observed": "the practice card and approval are absent.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "evidence": "Hosted runtime checks the retrieved Stripe account before dispatch.",
+      "scenario": "S8",
+      "observed": "the request stops before collection.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "evidence": "The test event check excludes live updates before invoking the worker, which checks the payment environment again.",
+      "scenario": "S9",
+      "observed": "the practice bill stays open.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-release.js",
+      "evidence": "The release flag is off. The final export in stripe-production.js checks that flag before registering the three live operations.",
+      "scenario": "S10",
+      "observed": "no live collection service is registered.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "evidence": "Production permissions require two grants for autopay.",
+      "scenario": "S11",
+      "observed": "manual checkout is enabled and autopay is disabled.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "evidence": "Production account review clears both permissions when charges are disabled.",
+      "scenario": "S12",
+      "observed": "both collection methods are disabled.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "evidence": "Production configuration returns the two approved permissions after account checks.",
+      "scenario": "S13",
+      "observed": "both live payment options are available.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/index.js",
+      "evidence": "The development entry point exposes just the three hosted sandbox services.",
+      "scenario": "S14",
+      "observed": "only practice billing, payment updates and scheduled billing are registered.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Live issuance checks the recorded business day before the independent reconciliation pass.",
+      "scenario": "S15",
+      "observed": "it skips the daily issuance and still checks payments.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Issuance requires manual access while reconciliation precedes the collection gate.",
+      "scenario": "S16",
+      "observed": "the existing payment is checked and no new invoice or debit starts.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "evidence": "Production routes revocation before checking charge permissions.",
+      "scenario": "S17",
+      "observed": "the plan loses its payment permission.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "scenario": "S18",
+      "observed": "the sandbox checks the payment while real client receipts stay untouched.",
+      "status": "match",
+      "evidence": "The hosted webhook verifies Stripe’s signature and test environment before sending the update to the sandbox worker."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-local.js",
+      "scenario": "S19",
+      "observed": "the demo checks its own payment.",
+      "status": "match",
+      "evidence": "The local webhook accepts verified practice events only inside the emulator environment."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "scenario": "S20",
+      "observed": "the live service checks the current refund for that receipt.",
+      "status": "match",
+      "evidence": "The live webhook validates the production account and signing details before handing the event to the worker."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-gateway.js",
+      "scenario": "S21",
+      "observed": "the invoice stays open.",
+      "status": "match",
+      "evidence": "Live verification rejects an unverified body before routing payment changes."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-gateway.js",
+      "scenario": "S22",
+      "observed": "the former owner receives no quote.",
+      "status": "match",
+      "evidence": "The live access check revalidates the current client association."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "scenario": "S23",
+      "observed": "live checkout stays unavailable.",
+      "status": "match",
+      "evidence": "Production runtime compares the account against the designated account before dispatch."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "scenario": "S24",
+      "observed": "the services are billed together and the combined debit is considered after checking earlier payments.",
+      "status": "match",
+      "evidence": "The cycle issues and reconciles before selecting open due periods."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-local.js",
+      "scenario": "S25",
+      "observed": "the demo billing cycle reviews its own plans.",
+      "status": "match",
+      "evidence": "The local schedule invokes the shared cycle only in the demo environment."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "scenario": "S26",
+      "observed": "eligible invoices can open and existing payments are checked without a new automatic debit.",
+      "status": "match",
+      "evidence": "The live schedule passes current account permissions through to issuance and review."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "scenario": "S27",
+      "observed": "the saved approval is revoked.",
+      "status": "match",
+      "evidence": "Hosted revocation runs after ownership checks and before connecting to Stripe."
+    }
+  ]
+}

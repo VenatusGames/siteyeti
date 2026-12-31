@@ -1,0 +1,446 @@
+{
+  "fingerprint": "8968021276416ecc8793b6e21256b3341761b3c55c142f4a5468093cac60ffd6",
+  "outcomes": [
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Enrollment excludes active and pending approvals.",
+      "scenario": "S1",
+      "observed": "the original permission remains in place.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Setup reservation requires a three-minute age.",
+      "scenario": "S2",
+      "observed": "the second setup is blocked.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Creation accepts the elapsed threshold and reuses matching terms.",
+      "scenario": "S3",
+      "observed": "setup can resume.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Setup refresh accepts only the current pending version.",
+      "scenario": "S4",
+      "observed": "permission stays revoked.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The due scan limits candidates to open invoices without a payment record.",
+      "scenario": "S5",
+      "observed": "no automatic charge starts.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The worker selects only today’s New York period.",
+      "scenario": "S6",
+      "observed": "the overdue bill receives no automatic attempt.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "The invoice update predates the acceptance time.",
+      "scenario": "S7",
+      "observed": "the invoice is skipped.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The due scan accepts only untouched scheduled open bills for today.",
+      "scenario": "S8",
+      "observed": "one payment request goes to the authorization check.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The worker records the first failure and continues with independent operations.",
+      "scenario": "S9",
+      "observed": "the other bill still receives its collection check.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Authorization permits ended plans whose last issued period covers today.",
+      "scenario": "S10",
+      "observed": "the final USD 40 qualifies for collection.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Each net line is compared to its own agreed charge.",
+      "scenario": "S11",
+      "observed": "the unchanged USD 100 total cannot be collected automatically.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Term comparison includes tax and base price.",
+      "scenario": "S12",
+      "observed": "the old approval cannot collect the new amount.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Agreed pricing applies the discount only on the first date.",
+      "scenario": "S13",
+      "observed": "USD 40 qualifies for collection.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "The scheduled collection branch verifies the payer through the account check in stripe-worker.js before reserving the payment.",
+      "scenario": "S14",
+      "observed": "no automatic charge starts.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "Authority requires the same customer, payer, version and saved method.",
+      "scenario": "S15",
+      "observed": "the whole bill skips autopay.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Both invoice due date and scheduled period must match today.",
+      "scenario": "S16",
+      "observed": "collection is skipped.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Only active and ended states qualify.",
+      "scenario": "S17",
+      "observed": "no automatic debit occurs.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Eligibility checks both the first charge and the ongoing amount.",
+      "scenario": "S18",
+      "observed": "the recurring amount prevents enrollment.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "Authority compares every approver with the current client.",
+      "scenario": "S19",
+      "observed": "collection stops before charging the old payer.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "The agreed frequency and interval must still match.",
+      "scenario": "S20",
+      "observed": "the monthly approval is insufficient.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Collection requires the current plan to permit automatic charges.",
+      "scenario": "S21",
+      "observed": "the bill stays open for manual checkout.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "The collection decision covers the entire matched invoice once.",
+      "scenario": "S22",
+      "observed": "the client owes one automatic debit of USD 100.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Every included service needs active terms.",
+      "scenario": "S23",
+      "observed": "neither line is collected automatically.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Grouped bills require an update at or after activation.",
+      "scenario": "S24",
+      "observed": "the group is skipped.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Revocation saves only a changed consent and never cancels the plan.",
+      "scenario": "S25",
+      "observed": "permission remains revoked and the monthly schedule continues.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "The dispatch check rereads every approval before confirmation.",
+      "scenario": "S26",
+      "observed": "no charge is sent and the bill needs manual payment.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "evidence": "Hosted setup refresh checks the enrollment actor in addition to client ownership.",
+      "scenario": "S27",
+      "observed": "the request is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-local.js",
+      "evidence": "Local setup refresh compares client ownership alone.",
+      "scenario": "S28",
+      "observed": "the demo permits a status check.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Setup completion requires every original approval to be pending together.",
+      "scenario": "S29",
+      "observed": "the remaining pending member is revoked.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Setup sync verifies customer, method, terms and group before saving each status.",
+      "scenario": "S30",
+      "observed": "both approvals become active with a masked card label and individual histories.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Valid pending setups activate only after success.",
+      "scenario": "S31",
+      "observed": "approval remains pending.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "evidence": "Production dispatch checks both the actor and client before syncing setup.",
+      "scenario": "S32",
+      "observed": "the live account can refresh its own approval.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "The canceled setup path revokes the current pending records.",
+      "scenario": "S33",
+      "observed": "the pending approval becomes revoked.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Successful setup requires a method for the expected customer before activation.",
+      "scenario": "S34",
+      "observed": "Lee’s approval stays unconfirmed.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The setup lane selects pending approvals independently of bill history.",
+      "scenario": "S35",
+      "observed": "the team checks its current setup against Stripe.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Setup updates require the matching scope and plan before synchronization.",
+      "scenario": "S36",
+      "observed": "the service’s approval is checked against Stripe.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Enrollment requires a recurring schedule.",
+      "scenario": "S37",
+      "observed": "the service is ineligible.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Existing payment markers exclude repeated collection.",
+      "scenario": "S38",
+      "observed": "the bill receives no second automatic attempt.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Schedule defaults allow automatic payment without creating consent.",
+      "scenario": "S39",
+      "observed": "the plan allows enrollment but has no client approval yet.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "An active plan needs a future billing period.",
+      "scenario": "S40",
+      "observed": "enrollment is unavailable.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Both initial and ongoing amounts must be supported.",
+      "scenario": "S41",
+      "observed": "enrollment is unavailable.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Only active plans may enroll although an existing permission may cover a final invoice.",
+      "scenario": "S42",
+      "observed": "new enrollment is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "Different approval versions fail the shared authority test.",
+      "scenario": "S43",
+      "observed": "the USD 100 invoice needs manual payment.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Enrollment permits one primary and 99 additional plans.",
+      "scenario": "S44",
+      "observed": "one setup covers all 100 plans.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Enrollment refuses 100 additional services.",
+      "scenario": "S45",
+      "observed": "no group approval starts.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Enrollment needs a valid primary plan.",
+      "scenario": "S46",
+      "observed": "no approval starts.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "The selection requires distinct plans.",
+      "scenario": "S47",
+      "observed": "setup is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Enrollment compares every currency with the first.",
+      "scenario": "S48",
+      "observed": "the plans need separate approvals.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Plan revision and exact terms are checked before saving.",
+      "scenario": "S49",
+      "observed": "new approval is required.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Enrollment requires explicit acceptance.",
+      "scenario": "S50",
+      "observed": "no method is saved.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "An empty additional selection permits the primary plan alone.",
+      "scenario": "S51",
+      "observed": "a single service enters payment setup.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Every selected plan must belong to the same authorized client.",
+      "scenario": "S52",
+      "observed": "both plans stay outside the proposed group.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "Review regenerates and compares the entire enrollment text.",
+      "scenario": "S53",
+      "observed": "the changed terms prevent enrollment.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "scenario": "S54",
+      "observed": "the approval is withdrawn without starting another setup.",
+      "status": "match",
+      "evidence": "Hosted billing passes revocation to the consent service independently of Stripe configuration."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-local.js",
+      "scenario": "S55",
+      "observed": "the demo approval becomes revoked.",
+      "status": "match",
+      "evidence": "Local billing uses the same profile and revocation rules after account verification."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "scenario": "S56",
+      "observed": "the changed service loses its pending approval.",
+      "status": "match",
+      "evidence": "Approval completion rechecks the complete quoted terms before activation."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "scenario": "S57",
+      "observed": "the active label displays US bank and only the final four digits 6789.",
+      "status": "match",
+      "evidence": "Activation constructs the bank label from the supported bank method and last four digits."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "scenario": "S58",
+      "observed": "the current card stays in effect.",
+      "status": "match",
+      "evidence": "Setup checks the pending version and matching provider reference."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "scenario": "S59",
+      "observed": "the shared approval passes the timing check.",
+      "status": "match",
+      "evidence": "The group timing comparison rejects only earlier invoice updates."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "scenario": "S60",
+      "observed": "the USD 99 debit is skipped.",
+      "status": "match",
+      "evidence": "The total must equal the line net sum without further adjustments."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "scenario": "S61",
+      "observed": "the expired agreement gives no authority.",
+      "status": "match",
+      "evidence": "The agreed end date bounds the projected charge."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "scenario": "S62",
+      "observed": "the original pending setup blocks a second approval.",
+      "status": "match",
+      "evidence": "Only interrupted creation can time out while pending verification remains protected."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "scenario": "S63",
+      "observed": "no active group is created.",
+      "status": "match",
+      "evidence": "The second enrollment review requires ongoing eligibility before marking any service pending."
+    }
+  ]
+}

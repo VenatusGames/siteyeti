@@ -1,0 +1,306 @@
+{
+  "fingerprint": "9900440d546c0220c5a562c134059b3e6afa8807e72dd122fa964a130d12d7f1",
+  "outcomes": [
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Profile matching accepts the bound password identity on an active account.",
+      "scenario": "S1",
+      "observed": "she can proceed to checkout.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Google matching requires the verified address supplied by the sign-in review.",
+      "scenario": "S2",
+      "observed": "the profile grants payer access.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Profile matching has no administrator override.",
+      "scenario": "S3",
+      "observed": "Sam’s bill remains untouched.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Inactive profiles fail before provider comparison.",
+      "scenario": "S4",
+      "observed": "checkout is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "evidence": "Hosted preflight checks the row against the selected client.",
+      "scenario": "S5",
+      "observed": "no payment is taken for B.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Schedule linkage satisfies the signature rule.",
+      "scenario": "S6",
+      "observed": "the schedule qualifies the invoice for payment.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Contract linkage is an independent approval route.",
+      "scenario": "S7",
+      "observed": "the contract qualifies the bill.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Standalone eligibility requires both signatures.",
+      "scenario": "S8",
+      "observed": "payment is unavailable.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Both signatures satisfy the open bill check.",
+      "scenario": "S9",
+      "observed": "the invoice qualifies for payment.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Processing counts as outstanding but is excluded from collection.",
+      "scenario": "S10",
+      "observed": "the bill remains outstanding without a second debit.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-gateway.js",
+      "evidence": "Live preflight permits only a linked failure when settlement exists.",
+      "scenario": "S11",
+      "observed": "the stored invoice is eligible for another attempt.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Outstanding requires an open bill.",
+      "scenario": "S12",
+      "observed": "no new payment is available.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "One cent is positive and USD admits both methods.",
+      "scenario": "S13",
+      "observed": "the bill qualifies for card or US bank payment.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Supported totals must be positive.",
+      "scenario": "S14",
+      "observed": "no charge is offered.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "The invoice accepts 180 items and 99,999,999 cents and CAD is card only.",
+      "scenario": "S15",
+      "observed": "card checkout is allowed without a US bank option.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "The total exceeds the supported ceiling by a cent.",
+      "scenario": "S16",
+      "observed": "the amount is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Invoice terms cap the line count independently of value.",
+      "scenario": "S17",
+      "observed": "checkout is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "JPY is outside the ten accepted currencies.",
+      "scenario": "S18",
+      "observed": "no supported checkout appears.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "evidence": "Invoice terms reject negative tax independently of total.",
+      "scenario": "S19",
+      "observed": "the bill requires correction.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-consent.js",
+      "evidence": "USD options restrict bank verification to instant.",
+      "scenario": "S20",
+      "observed": "the bank requires immediate verification.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "Manual reservation derives the amount from the stored invoice after checking its revision. The submitted card form supplies no price.",
+      "scenario": "S21",
+      "observed": "Stripe receives EUR 50.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "Manual reservation compares the requested revision before submission.",
+      "scenario": "S22",
+      "observed": "collection waits for a current review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "Manual submissions reject a used confirmation token across invoices.",
+      "scenario": "S23",
+      "observed": "a fresh form is required.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "A submitting attempt cannot be reserved a second time.",
+      "scenario": "S24",
+      "observed": "only the automatic attempt proceeds.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Cancellation checks actor and zero receipt before synchronizing cancellation.",
+      "scenario": "S25",
+      "observed": "the invoice remains open with a failed attempt.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Cancellation rereads the provider and reconciles a completed payment.",
+      "scenario": "S26",
+      "observed": "the payment posts instead of being abandoned.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Inline authentication requires the matching actor and a supported Stripe challenge.",
+      "scenario": "S27",
+      "observed": "they can continue authentication.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-payment.js",
+      "evidence": "Reservation binds an existing payment to its original actor and customer.",
+      "scenario": "S28",
+      "observed": "the prior attempt needs review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "evidence": "Live refresh strips challenge access when manual permission is off.",
+      "scenario": "S29",
+      "observed": "only the status is returned.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "evidence": "Production checks current account enablement before dispatch.",
+      "scenario": "S30",
+      "observed": "access is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "evidence": "Refresh checks client linkage while settlement restricts the challenge to its actor.",
+      "scenario": "S31",
+      "observed": "they see the status without the original payer’s authentication option.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Recovery leaves unlinked submissions alone for the first 180 seconds.",
+      "scenario": "S32",
+      "observed": "the attempt stays locked.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Recovery marks an unchanged unlinked attempt failed at the lease boundary.",
+      "scenario": "S33",
+      "observed": "the attempt fails and manual retry becomes available.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Linked attempts follow current Stripe status before the timeout rule.",
+      "scenario": "S34",
+      "observed": "the bill stays in processing.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "scenario": "S35",
+      "observed": "Billing offers authentication for the existing attempt.",
+      "status": "match",
+      "evidence": "The challenge branch runs before the fresh checkout decision."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/payment-policy.js",
+      "scenario": "S36",
+      "observed": "the live view has no collection action.",
+      "status": "match",
+      "evidence": "The checkout label hides a record linked to the other environment."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-hosted.js",
+      "scenario": "S37",
+      "observed": "the practice service sends the bill for test collection.",
+      "status": "match",
+      "evidence": "Hosted pay accepts the current invoice and forwards one confirmation to the test payment service."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "scenario": "S38",
+      "observed": "the challenge stays with the original payer.",
+      "status": "match",
+      "evidence": "Cancellation requires the original actor before contacting Stripe."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "scenario": "S39",
+      "observed": "the payment is held for review.",
+      "status": "match",
+      "evidence": "Cancellation requires exactly zero received while action is required."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "scenario": "S40",
+      "observed": "the bill remains locked until Stripe confirms the result.",
+      "status": "match",
+      "evidence": "No cancellation is posted before payment synchronization."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-production.js",
+      "scenario": "S41",
+      "observed": "the invoice receives no new charge.",
+      "status": "match",
+      "evidence": "Live dispatch requires manual permission before checkout."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-gateway.js",
+      "scenario": "S42",
+      "observed": "the portal requires a new sign-in.",
+      "status": "match",
+      "evidence": "Production preflight checks revoked credentials before reading prices."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "scenario": "S43",
+      "observed": "the challenge stays available to the original payer.",
+      "status": "match",
+      "evidence": "Recovery delegates linked payments to the current provider state regardless of age."
+    }
+  ]
+}

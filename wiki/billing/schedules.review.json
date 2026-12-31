@@ -1,0 +1,278 @@
+{
+  "fingerprint": "97a819ae0866ef7dd031e86777c45a92eef36cdbba4aff4c960795580d5ba829",
+  "outcomes": [
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Due subtracts seven default days and includes equality.",
+      "scenario": "S1",
+      "observed": "the plan qualifies for an invoice due June 15.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "The first eligible date is June 8.",
+      "scenario": "S2",
+      "observed": "no invoice is due for issue.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "The scan accepts past windows and generation uses the scheduled date.",
+      "scenario": "S3",
+      "observed": "the new invoice retains June 15 as its due date.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Eligibility compares the period to the inclusive end.",
+      "scenario": "S4",
+      "observed": "the service is excluded.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Equality with the end date is eligible.",
+      "scenario": "S5",
+      "observed": "the last period qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Following uses the original anchor after February.",
+      "scenario": "S6",
+      "observed": "the next date is March 31.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Annual advancement caps the day at the target month end.",
+      "scenario": "S7",
+      "observed": "the next bill falls on February 28, 2029.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Weekly increments multiply seven days by the interval.",
+      "scenario": "S8",
+      "observed": "the next date is March 15.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Following assigns three and six months independently.",
+      "scenario": "S9",
+      "observed": "the next dates are April 1 and July 1 respectively.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "The weekly interval defaults to seven days.",
+      "scenario": "S10",
+      "observed": "June 8 becomes due next.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "The group needs just one eligible window and shares client, currency and period.",
+      "scenario": "S11",
+      "observed": "one invoice lists both services.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Grouping separates currencies and keys each one-time service independently.",
+      "scenario": "S12",
+      "observed": "Lee receives four distinct invoices.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Client and next date are both part of the group.",
+      "scenario": "S13",
+      "observed": "three invoices keep the owners and dates separate.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Recurring grouping requires exact next dates.",
+      "scenario": "S14",
+      "observed": "the services stay on separate bills.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "The service and total limits both reject only excess.",
+      "scenario": "S15",
+      "observed": "one combined invoice opens.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Group size is checked before any advances.",
+      "scenario": "S16",
+      "observed": "the group stays unissued with all dates intact.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "The combined amount exceeds 99,999,999 cents.",
+      "scenario": "S17",
+      "observed": "neither schedule advances.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Each charge must be strictly positive before grouping.",
+      "scenario": "S18",
+      "observed": "the whole group waits for review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "The combined document length rejects more than 690,000 bytes.",
+      "scenario": "S19",
+      "observed": "the group needs shorter descriptions before issue.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "The size check permits equality.",
+      "scenario": "S20",
+      "observed": "the bill fits the description limit.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Both service charges exceed zero.",
+      "scenario": "S21",
+      "observed": "the two-cent invoice opens.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Advance clears the period reduction and stops beyond the end.",
+      "scenario": "S22",
+      "observed": "the plan ends with one more billed period and no remaining discount.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "One-time frequency has no following date.",
+      "scenario": "S23",
+      "observed": "the plan ends with no next date.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Advancement depends on issuance instead of payment.",
+      "scenario": "S24",
+      "observed": "the plan advances to July 1 without the discount.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Combined schedules store first status by source and issue count for each line.",
+      "scenario": "S25",
+      "observed": "the invoice identifies the new service and preserves each frequency and tax.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Single-service reading falls back to the original plan fields.",
+      "scenario": "S26",
+      "observed": "the original plan and period still identify that service.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "Generation checks all participating keys before creating the bill.",
+      "scenario": "S27",
+      "observed": "no duplicate invoice or second advance occurs.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "The client existence check precedes creation.",
+      "scenario": "S28",
+      "observed": "the plan keeps its due date and no bill opens.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "The daily scan isolates failures by group.",
+      "scenario": "S29",
+      "observed": "the other client receives a bill and the oversized group remains outstanding.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "The plan scan includes only active services.",
+      "scenario": "S30",
+      "observed": "the canceled service receives no invoice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "The expected period must match the current next date.",
+      "scenario": "S31",
+      "observed": "no July invoice is created by that request.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Annualization uses base price while the twelve-month projection deducts the initial discount and the month includes tax.",
+      "scenario": "S32",
+      "observed": "annual revenue is USD 120, the forecast is USD 118 and January’s amount is USD 9.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Canceled plans contribute only to lost revenue and other currencies are skipped.",
+      "scenario": "S33",
+      "observed": "lost annual revenue is USD 120 and projected USD receipts are zero.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "One-time cadence contributes zero annual rate and one discounted forecast date.",
+      "scenario": "S34",
+      "observed": "the forecast includes USD 45 and annual recurring revenue is zero.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "scenario": "S35",
+      "observed": "no invoice opens for the missing profile.",
+      "status": "match",
+      "evidence": "The generation transaction stops on an absent profile."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "scenario": "S36",
+      "observed": "one USD invoice and one EUR invoice qualify.",
+      "status": "match",
+      "evidence": "Currency is part of the matching group."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "scenario": "S37",
+      "observed": "the paused service stays off the invoice.",
+      "status": "match",
+      "evidence": "Group selection requires an active companion."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "scenario": "S38",
+      "observed": "the plan enters invoice review.",
+      "status": "match",
+      "evidence": "Practice issuance delegates directly to the due-plan scan without a staff session."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "scenario": "S39",
+      "observed": "the following day’s review includes the late plan.",
+      "status": "match",
+      "evidence": "The completed live day prevents a second pass until the business date advances."
+    }
+  ]
+}

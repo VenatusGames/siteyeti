@@ -1,0 +1,166 @@
+{
+  "fingerprint": "4aeea76b218f4433f89557e1979036269c779b50a17d595476df49e9da185da2",
+  "outcomes": [
+    {
+      "source": "siteyeti-dashboard/functions/amounts.js",
+      "evidence": "Line savings leave 19 and document savings reduce the taxable amount to 15.",
+      "scenario": "S1",
+      "observed": "the invoice shows USD 15 before tax and USD 16.50 due.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/amounts.js",
+      "evidence": "Savings are capped at gross and free lines contribute no gross.",
+      "scenario": "S2",
+      "observed": "the saving stops at USD 5 and both items contribute zero.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/amounts.js",
+      "evidence": "Rate rounds to 101 cents and 1,234 thousandths give 124.634 cents.",
+      "scenario": "S3",
+      "observed": "the line costs USD 1.25.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Charge retains fixed tax and advance clears the discount.",
+      "scenario": "S4",
+      "observed": "this bill is USD 44 and the next scheduled amount is USD 54.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "Largest remainder ordering uses the line position on equal fractions.",
+      "scenario": "S5",
+      "observed": "the first receives USD 1 and the second USD 0.99.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "The first share has the larger fractional remainder.",
+      "scenario": "S6",
+      "observed": "the services receive USD 1 and USD 1.99 respectively.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "Renewal starts one interval later on the line net plus its cycle tax.",
+      "scenario": "S7",
+      "observed": "the next renewal is USD 99 on July 5.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "Scheduled profile additions require the first flag on each service.",
+      "scenario": "S8",
+      "observed": "only design is added to the service list.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Activation creates renewal plans only for unscheduled purchases.",
+      "scenario": "S9",
+      "observed": "the profile gains the service without a duplicate plan.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "The cumulative share rounds half a cent up before subtracting earlier allocations.",
+      "scenario": "S10",
+      "observed": "the first carries USD 0.01 tax and the second carries zero.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/amounts.js",
+      "evidence": "Discount precision is hundredths and tax precision is thousandths of a percent.",
+      "scenario": "S11",
+      "observed": "the discount is USD 1.23 and tax is USD 4.94.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "Paid item conversion accepts one thousandth.",
+      "scenario": "S12",
+      "observed": "the profile shows 0.001 units.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "The service quantity must reach one thousandth.",
+      "scenario": "S13",
+      "observed": "the line requires correction.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "The service profile permits both maxima independently of checkout limits.",
+      "scenario": "S14",
+      "observed": "the service passes the quantity and rate checks.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "The profile excludes more than 99,999,000 thousandths.",
+      "scenario": "S15",
+      "observed": "the quantity is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "The service rate exceeds 9,999,999,999 cents.",
+      "scenario": "S16",
+      "observed": "the price is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "Empty items are skipped and renewal creation excludes zero net lines.",
+      "scenario": "S17",
+      "observed": "the free extra appears once without a renewal and the blank line is omitted.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "evidence": "The service price cannot be negative.",
+      "scenario": "S18",
+      "observed": "the price requires correction.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "scenario": "S19",
+      "observed": "the free line has zero paid against it.",
+      "status": "match",
+      "evidence": "Zero subtotal yields zero shares without division."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "scenario": "S20",
+      "observed": "the three next dates are May 5, July 5 and April 5 next year.",
+      "status": "match",
+      "evidence": "Each positive cycle starts from the same purchase date and advances independently."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "scenario": "S21",
+      "observed": "the team sees no duplicate service.",
+      "status": "match",
+      "evidence": "A linked source prevents the schedule’s first period from counting as a new purchase."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/invoice-items.js",
+      "scenario": "S22",
+      "observed": "the new profile item states every two weeks.",
+      "status": "match",
+      "evidence": "The profile description includes the service interval for plans with multiple weeks."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/amounts.js",
+      "scenario": "S23",
+      "observed": "the customer owes USD 10 before tax.",
+      "status": "match",
+      "evidence": "The saving floor is zero."
+    }
+  ]
+}

@@ -1,0 +1,271 @@
+{
+  "fingerprint": "563ad7a6d997eed53678b7470a8336c2fa8c6dbe2a11a5f1d3383c53d87a2419",
+  "outcomes": [
+    {
+      "source": "siteyeti-dashboard/functions/file-api.js",
+      "evidence": "The file entry point checks a portal sign-in before transfer.",
+      "scenario": "S1",
+      "observed": "they receive no file.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "The team list grants upload permission and reservation includes the minimum byte.",
+      "scenario": "S2",
+      "observed": "the client receives a shared file.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Password ownership and a shared record pass both delivery checks.",
+      "scenario": "S3",
+      "observed": "they receive the PDF.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Only the team role may upload even for the matching client.",
+      "scenario": "S4",
+      "observed": "the upload is denied.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Team membership requires both Google sign-in and verified email.",
+      "scenario": "S5",
+      "observed": "the file remains shared.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Withdrawal requires the team role.",
+      "scenario": "S6",
+      "observed": "it remains shared.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Download accepts either authorized role until expiry.",
+      "scenario": "S7",
+      "observed": "they receive the file.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "The client role accepts verified matching Google email and permits an expired copy request.",
+      "scenario": "S8",
+      "observed": "one request opens.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Upload accepts the inclusive name and size ceilings.",
+      "scenario": "S9",
+      "observed": "the delivery is accepted.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "The reservation rejects sizes above the per-file maximum.",
+      "scenario": "S10",
+      "observed": "the file is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "A reservation requires positive size.",
+      "scenario": "S11",
+      "observed": "no delivery is created.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Upload caps the full filename at 180 characters.",
+      "scenario": "S12",
+      "observed": "the name is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "The format list excludes CAD and recommends an archive.",
+      "scenario": "S13",
+      "observed": "the portal asks for a ZIP.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Both monthly upload limits are inclusive.",
+      "scenario": "S14",
+      "observed": "the 600th file uses the last available byte.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "One monthly upload counter spans all accounts.",
+      "scenario": "S15",
+      "observed": "the shared upload allowance blocks delivery.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "The byte ceiling applies independently of file count.",
+      "scenario": "S16",
+      "observed": "the upload is blocked despite spare file slots.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Both download limits permit equality.",
+      "scenario": "S17",
+      "observed": "the download uses the final available transfer and byte.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Monthly downloads cannot exceed 3,000.",
+      "scenario": "S18",
+      "observed": "the download is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "The download volume limit applies before the count limit.",
+      "scenario": "S19",
+      "observed": "the download is refused.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "The reservation selects the calendar month in UTC.",
+      "scenario": "S20",
+      "observed": "the transfer uses January’s allowance.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Reservation precedes retrieval and failed retrieval has no credit.",
+      "scenario": "S21",
+      "observed": "no copy arrives and the last transfer is consumed.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "A copy request requires the expiry instant or later.",
+      "scenario": "S22",
+      "observed": "no request opens while the copy is available.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Delivery ends strictly before expiry and requests start at expiry.",
+      "scenario": "S23",
+      "observed": "access is refused and the client can request a copy.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Only the first request sets the request date.",
+      "scenario": "S24",
+      "observed": "one request remains with its original date.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Download validates shared status again after retrieval.",
+      "scenario": "S25",
+      "observed": "the client receives no bytes.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Replacement closes the original request and grants one day from completion.",
+      "scenario": "S26",
+      "observed": "the original is replaced and the new copy expires at noon tomorrow.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Completion requires a shared original with an outstanding request.",
+      "scenario": "S27",
+      "observed": "the client keeps only the first replacement.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Withdrawal clears the request and removes shared status.",
+      "scenario": "S28",
+      "observed": "the request closes and the original cannot be requested again.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "An upload against an existing file requires a pending request.",
+      "scenario": "S29",
+      "observed": "the existing copy remains expired.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Staff need an existing profile while client access also requires active status.",
+      "scenario": "S30",
+      "observed": "the delivery is shared but the inactive client cannot retrieve it.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "evidence": "Access requires a profile email match and file ownership.",
+      "scenario": "S31",
+      "observed": "Lee receives no file.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "scenario": "S32",
+      "observed": "the request is denied.",
+      "status": "match",
+      "evidence": "Requests require the client role even when a team member can view the original."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "scenario": "S33",
+      "observed": "the portal rejects the filename.",
+      "status": "match",
+      "evidence": "Upload excludes directional overrides before reserving the transfer."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "scenario": "S34",
+      "observed": "the delivery is refused.",
+      "status": "match",
+      "evidence": "The filename check excludes path separators."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "scenario": "S35",
+      "observed": "January accepts its first upload.",
+      "status": "match",
+      "evidence": "Upload reservations share the UTC month switch with downloads."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "scenario": "S36",
+      "observed": "the client immediately loses download and request access.",
+      "status": "match",
+      "evidence": "Withdrawal needs shared status without an expiry condition."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "scenario": "S37",
+      "observed": "the file is released.",
+      "status": "match",
+      "evidence": "The second eligibility check still falls strictly before expiry."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/file-service.js",
+      "scenario": "S38",
+      "observed": "the incomplete file is withheld.",
+      "status": "match",
+      "evidence": "Byte comparison blocks release before the second ownership check."
+    }
+  ]
+}

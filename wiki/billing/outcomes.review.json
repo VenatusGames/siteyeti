@@ -1,0 +1,425 @@
+{
+  "fingerprint": "f58b223af4f71d30e85ca625d894ccebfffae3e2b4ccbd2c6790d6f5ee2a8a24",
+  "outcomes": [
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "The first successful full charge in payment synchronization sets the paid date and writes one paid ledger entry for the reserved principal.",
+      "scenario": "S1",
+      "observed": "one paid receipt and one USD 100 payment are recorded.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The event history short-circuits processed updates.",
+      "scenario": "S2",
+      "observed": "there is still one receipt and one service activation.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Reconciliation includes the full payment history alongside outstanding cases.",
+      "scenario": "S3",
+      "observed": "the current Stripe adjustment is checked even without a pending flag.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Refund routing requires exactly one matching local payment.",
+      "scenario": "S4",
+      "observed": "no client balance changes.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Charge routing inspects up to two matches and only accepts one.",
+      "scenario": "S5",
+      "observed": "neither bill is adjusted from the ambiguous update.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Payment verification checks provider ownership before settlement.",
+      "scenario": "S6",
+      "observed": "no receipt is posted.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Unfinished provider states keep the invoice open.",
+      "scenario": "S7",
+      "observed": "the invoice remains open with payment processing.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Intent routing requires this application’s scope.",
+      "scenario": "S8",
+      "observed": "no SiteYeti invoice changes.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Payment event handling and recovery both fetch the provider’s latest result.",
+      "scenario": "S9",
+      "observed": "the current confirmed outcome is applied once.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The periodic worker selects pending consent and payment history independently. This is the setup recovery pass, separate from the receipt posting decision.",
+      "scenario": "S10",
+      "observed": "setup and payment history are both checked.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Settlement compares the current payment revision before applying an earlier result.",
+      "scenario": "S11",
+      "observed": "the later reversal stays recorded.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The watched lane revisits action and processing states.",
+      "scenario": "S12",
+      "observed": "the bank’s latest authentication requirement is checked.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The worker handles setup, charge, refund and payment families only.",
+      "scenario": "S13",
+      "observed": "no client payment changes.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "Charge matching forwards one unambiguous payment to inspection.",
+      "scenario": "S14",
+      "observed": "that invoice alone is checked for current settlement.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "The payment must match the reserved amount before any settlement.",
+      "scenario": "S15",
+      "observed": "the balance stays unchanged.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Provider and invoice currencies must match.",
+      "scenario": "S16",
+      "observed": "no paid receipt is created.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Only the first paid transition invokes service activation.",
+      "scenario": "S17",
+      "observed": "the original receipt and service entry stay unique.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Only supported inline challenges receive a continuation secret.",
+      "scenario": "S18",
+      "observed": "the invoice shows action required without an inline card prompt.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Provider failure with zero funds after the reservation interval becomes failed.",
+      "scenario": "S19",
+      "observed": "the bill stays open with failed status.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "First activation requires the total refund and reversal to be smaller than the principal.",
+      "scenario": "S20",
+      "observed": "a closed receipt records the refund without starting work.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "One cent remains and the billed period takes precedence over the review day.",
+      "scenario": "S21",
+      "observed": "the service starts July 1.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Activation falls back to the local business day without a billed period.",
+      "scenario": "S22",
+      "observed": "the service starts May 5.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Only successful refunds enter the adjustment list using creation time.",
+      "scenario": "S23",
+      "observed": "the paid receipt shows USD 25 refunded against March 31.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Successful amounts equal the principal and there are no competing adjustments.",
+      "scenario": "S24",
+      "observed": "the receipt shows refunded with USD 100 returned to the client.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Only completed refunds total toward deductions while an in-flight amount retains monitoring.",
+      "scenario": "S25",
+      "observed": "zero is deducted and the pending refund stays under review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Canceled refunds are excluded from successful and open totals.",
+      "scenario": "S26",
+      "observed": "the receipt has no refund deduction.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Outstanding action contributes to pending amounts only.",
+      "scenario": "S27",
+      "observed": "the USD 20 remains under observation without a deduction.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Pending disputes have a separate balance.",
+      "scenario": "S28",
+      "observed": "USD 30 is disputed with no confirmed loss.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Leaving dispute status without a loss posts a resolution.",
+      "scenario": "S29",
+      "observed": "the dispute clears and a resolution is logged without a loss.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Lost amounts use their previously observed date.",
+      "scenario": "S30",
+      "observed": "one USD 30 loss retains the August date.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Later settlement updates paid history without deleting profile work.",
+      "scenario": "S31",
+      "observed": "the receipt stays closed and existing hosting history remains.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Closed warnings are neither pending nor lost.",
+      "scenario": "S32",
+      "observed": "the balance carries no open dispute or loss.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Initial refusal has neither prior settlement nor amount received.",
+      "scenario": "S33",
+      "observed": "the bill remains open with a failed attempt and no service.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "The return consumes only the balance after refunds and losses.",
+      "scenario": "S34",
+      "observed": "the return deducts USD 50 and the receipt shows returned.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Prior return time and total reversal persist across reviews.",
+      "scenario": "S35",
+      "observed": "the total reversed remains USD 80.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "An open dispute outranks loss in the displayed outcome.",
+      "scenario": "S36",
+      "observed": "the receipt shows disputed and retains the USD 10 loss.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Return status takes priority but the remaining principal is zero.",
+      "scenario": "S37",
+      "observed": "the receipt shows returned with zero further deduction.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Complete history accepts 100 entries inclusive.",
+      "scenario": "S38",
+      "observed": "the full refund is recognized.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "A further page prevents a partial history from posting.",
+      "scenario": "S39",
+      "observed": "the last verified receipt is preserved for review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "The same completeness rule applies independently to disputes.",
+      "scenario": "S40",
+      "observed": "the history requires review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Final refund states cannot be rewritten.",
+      "scenario": "S41",
+      "observed": "the USD 20 posting stands pending investigation.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "The sum exceeds the amount by one cent.",
+      "scenario": "S42",
+      "observed": "the prior receipt stays intact for review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "A posted return fixes the refund total.",
+      "scenario": "S43",
+      "observed": "the return is preserved for manual review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Failure requires zero funds received.",
+      "scenario": "S44",
+      "observed": "the payment needs review before retry.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Appeal states are set aside before sales adjustments.",
+      "scenario": "S45",
+      "observed": "the prior amounts remain for manual review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Prevention has no automatic accounting treatment.",
+      "scenario": "S46",
+      "observed": "the receipt awaits manual review without a new deduction.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "evidence": "Only previously known unchanged open disputes may accompany a posted return.",
+      "scenario": "S47",
+      "observed": "the return stays intact for review.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "A positive unrecorded balance fee posts separately after settlement.",
+      "scenario": "S48",
+      "observed": "one USD 2 fee is added without another sale.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Fee recognition requires matching currencies.",
+      "scenario": "S49",
+      "observed": "the USD ledger receives no CAD fee.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "Mode labels, payment method and attempt origin distinguish the transaction.",
+      "scenario": "S50",
+      "observed": "the practice records identify a bank payment and automatic collection.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "evidence": "The fee marker suppresses repeated positive fees.",
+      "scenario": "S51",
+      "observed": "the recorded fee remains USD 2.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "scenario": "S52",
+      "observed": "the second payment still receives its status check.",
+      "status": "match",
+      "evidence": "Each review lane handles its own failures and the cycle reports incompleteness afterward."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "scenario": "S53",
+      "observed": "the unrelated payment leaves the invoice untouched.",
+      "status": "match",
+      "evidence": "Payment review ignores an event for another intent."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "scenario": "S54",
+      "observed": "the modified bill stays under review without a receipt.",
+      "status": "match",
+      "evidence": "Bill verification checks amount, currency, date and revision again before posting."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-settlement.js",
+      "scenario": "S55",
+      "observed": "the existing receipt keeps its original charge.",
+      "status": "match",
+      "evidence": "Settlement only accepts the known charge identity once attached."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "scenario": "S56",
+      "observed": "the full amount is accounted for as USD 50 refunded and USD 50 lost.",
+      "status": "match",
+      "evidence": "Equality with the original principal passes the adjustment ceiling."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "scenario": "S57",
+      "observed": "the USD 20 deduction stays in place pending review.",
+      "status": "match",
+      "evidence": "Every prior adjustment must still appear in the new list."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "scenario": "S58",
+      "observed": "the loss remains recorded for review.",
+      "status": "match",
+      "evidence": "Previously final dispute decisions cannot change automatically."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "scenario": "S59",
+      "observed": "USD 15 is under dispute and no loss is taken.",
+      "status": "match",
+      "evidence": "Warning states awaiting review count as pending."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-outcomes.js",
+      "scenario": "S60",
+      "observed": "the total reversal stays at USD 60.",
+      "status": "match",
+      "evidence": "The loss consumes the remaining principal before the return is calculated."
+    }
+  ]
+}

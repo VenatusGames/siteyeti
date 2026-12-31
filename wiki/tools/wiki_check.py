@@ -5,6 +5,7 @@ Usage (run from anywhere; --root defaults to the current directory):
 
   python wiki_check.py lint      # structure, front matter, links, tone problems
   python wiki_check.py coverage  # source files no wiki page claims
+  python wiki_check.py scenarios # check BDD definitions and source review evidence
   python wiki_check.py drift     # pages whose source code changed after the page did
   python wiki_check.py review wiki/billing/invoices.md ...   # mark pages as re-verified today
   python wiki_check.py for src/billing/refunds.py ...        # which wiki pages describe this code?
@@ -28,6 +29,8 @@ Paths that are legitimately technical (no business meaning) can be listed, one g
 line, in <wiki>/.coverage-ignore so `coverage` stops reporting them.
 """
 import argparse
+import hashlib
+import json
 import datetime as dt
 import fnmatch
 import os
@@ -406,6 +409,95 @@ def cmd_review(w, pages):
     return rc
 
 
+def cmd_scenarios(w, files, strict):
+    """Check the source review without executing the product or its tests."""
+    need_wiki(w)
+    issues = []
+    count = 0
+    for rel, fm, body in w.pages:
+        if not claims_code(rel) or not fm or fm.get("type", "capability") != "capability":
+            continue
+        count += 1
+        rules = set(re.findall(r"(?m)^\|\s*(R\d+)\s*\|", body))
+        covered = set()
+        ids = {}
+        sections = re.split(r"(?m)^## Acceptance scenarios[ \t]*$", body)
+        if len(sections) != 2:
+            issues.append(f"{rel}: expected one Acceptance scenarios section")
+            continue
+        section = re.split(r"(?m)^## ", sections[1])[0]
+        cases = re.split(r"(?m)^### ", section)[1:]
+        if not cases:
+            issues.append(f"{rel}: missing scenarios")
+        for case in cases:
+            title, _, steps = case.partition("\n")
+            heading = re.fullmatch(r"(S[1-9]\d*)\s+[-–—]\s+(.+)", title.strip())
+            if not heading or "<" in case:
+                issues.append(f"{rel}: invalid scenario or placeholder: {title}")
+                continue
+            sid = heading[1]
+            if sid in ids:
+                issues.append(f"{rel}: duplicate {sid}")
+            refs = set(re.findall(r"\bR\d+\b", title))
+            covered.update(refs)
+            if (rules and not refs) or refs - rules:
+                issues.append(f"{rel} {sid}: missing or unknown rule reference")
+            lines = [line.strip() for line in steps.splitlines() if line.strip()]
+            ids[sid] = " ".join(" ".join(lines).partition("Then ")[2].split())
+            keywords = [line.split()[0] for line in lines]
+            if not re.fullmatch(r"Given( And)* When( And)* Then( And)*", " ".join(keywords)) or any(len(line.split()) < 2 for line in lines):
+                issues.append(f"{rel} {sid}: expected complete Given, When, Then steps")
+        for rule in sorted(rules - covered):
+            issues.append(f"{rel}: {rule} has no scenario")
+
+        # Bind the review to both sides, independent of commit dates or review stamps.
+        sources = sorted(path for path in files if not path.startswith(w.name + "/")
+                         and any(matches(entry, path) for entry in (fm.get("sources") or []))
+                         and (w.root / path).is_file())
+        if not sources:
+            issues.append(f"{rel}: no matching sources to review")
+            continue
+        digest = hashlib.sha256()
+        for path in [rel, *sources]:
+            content = (w.root / path).read_bytes().replace(b"\r\n", b"\n")
+            digest.update(path.encode() + b"\0" + hashlib.sha256(content).digest())
+        fingerprint = digest.hexdigest()
+        record = (w.root / rel).with_suffix(".review.json")
+        print(f"{rel} {fingerprint}")
+        try:
+            review = json.loads(record.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            issues.append(f"{rel}: source review unavailable: {error}")
+            continue
+        if not isinstance(review, dict) or review.get("fingerprint") != fingerprint:
+            issues.append(f"{rel}: stale or invalid source review")
+        outcomes = review.get("outcomes") if isinstance(review, dict) else None
+        if not isinstance(outcomes, list) or not outcomes:
+            issues.append(f"{rel}: missing outcome inventory")
+            continue
+        verified = set()
+        for i, item in enumerate(outcomes, 1):
+            label = f"{rel} outcome {i}"
+            if not isinstance(item, dict) or not all(isinstance(item.get(k), str) and item[k].strip()
+                                                     for k in ("source", "scenario", "observed", "status", "evidence")):
+                issues.append(f"{label}: incomplete evidence")
+                continue
+            sid = item["scenario"]
+            if item["source"] not in sources or sid not in ids or item["status"] != "match":
+                issues.append(f"{label}: {item['source']} {sid} {item['status']} — {item['observed']}")
+            else:
+                if " ".join(item["observed"].split()) != ids[sid]:
+                    issues.append(f"{label} {sid}: expected {ids[sid]} / observed {item['observed']}")
+                else:
+                    verified.add(sid)
+        for sid in sorted(ids.keys() - verified):
+            issues.append(f"{rel} {sid}: no confirmed source outcome")
+    for issue in issues:
+        print(issue)
+    print(f"{count} capabilities, {len(issues)} scenario review issues")
+    return int(bool(issues))
+
+
 def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--root", default=".", help="project root (default: current directory)")
@@ -413,7 +505,7 @@ def main():
     common.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("lint", "coverage", "drift"):
+    for name in ("lint", "coverage", "drift", "scenarios"):
         sub.add_parser(name, parents=[common])
     rv = sub.add_parser("review", parents=[common])
     rv.add_argument("pages", nargs="+")
@@ -426,7 +518,7 @@ def main():
     if a.cmd == "review":
         sys.exit(cmd_review(w, a.pages))
     files = list_files(w.root)
-    sys.exit({"lint": cmd_lint, "coverage": cmd_coverage, "drift": cmd_drift}[a.cmd](w, files, a.strict))
+    sys.exit({"scenarios": cmd_scenarios, "lint": cmd_lint, "coverage": cmd_coverage, "drift": cmd_drift}[a.cmd](w, files, a.strict))
 
 
 if __name__ == "__main__":

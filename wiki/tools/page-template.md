@@ -41,6 +41,18 @@ last_reviewed: <YYYY-MM-DD>
 
 - **<Situation>**: <what the business outcome is>.
 
+## Acceptance scenarios
+
+### S1 — <Business outcome> (R1)
+
+Given <who is involved and the starting conditions>
+
+When <one action or event occurs>
+
+Then <observable business result>
+
+<Repeat for alternative paths, boundaries and exceptions. Preserve scenario IDs when editing. The automation project tracks changes to this section independently.>
+
 ## Lifecycle
 
 <Only if the thing has states: Draft -> Submitted -> Approved -> Fulfilled, and what moves it between them.>

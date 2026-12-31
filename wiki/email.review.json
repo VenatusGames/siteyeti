@@ -1,0 +1,453 @@
+{
+  "fingerprint": "3b997d1e5cd2a69a04c929a1fdccd12a589febd501c3ccca77e273b984b79252",
+  "outcomes": [
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "A missing preference permits a valid active recipient.",
+      "scenario": "S1",
+      "observed": "the profile address qualifies for email.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The preference gate applies before content delivery.",
+      "scenario": "S2",
+      "observed": "no portal email is sent.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The age guard excludes equality at 23 hours.",
+      "scenario": "S3",
+      "observed": "the notice is discarded.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The age is below the cutoff and no later changes intervene.",
+      "scenario": "S4",
+      "observed": "the current recipient qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "A later client update suppresses the queued event.",
+      "scenario": "S5",
+      "observed": "the new address receives no old reply.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "A newer preference suppresses earlier events even when enabled.",
+      "scenario": "S6",
+      "observed": "no backdated notice is sent.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Delivery requires active status before preferences.",
+      "scenario": "S7",
+      "observed": "no email is addressed to the client.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Message selection uses the staff body and verifies the room before sending.",
+      "scenario": "S8",
+      "observed": "the email includes Ready and a conversation link.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Message changes require staff authorship.",
+      "scenario": "S9",
+      "observed": "the client receives no staff-reply email.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Message selection trims the body before accepting it.",
+      "scenario": "S10",
+      "observed": "no email is prepared.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The current room must remain active.",
+      "scenario": "S11",
+      "observed": "no conversation email is released.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The current message must still exist.",
+      "scenario": "S12",
+      "observed": "no message is sent.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The paid transition precedes snapshot changes.",
+      "scenario": "S13",
+      "observed": "one receipt notice directs the client to Billing.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Recognized settlement titles return before sharing.",
+      "scenario": "S14",
+      "observed": "the processing notice takes precedence over new sharing.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The waived settlement maps to the waiver title.",
+      "scenario": "S15",
+      "observed": "the client qualifies for an invoice waiver notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Failed settlement takes priority over document edits.",
+      "scenario": "S16",
+      "observed": "the client qualifies for a failure notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Refunded status has its own title.",
+      "scenario": "S17",
+      "observed": "the client qualifies for a refund notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Disputed status has its own title.",
+      "scenario": "S18",
+      "observed": "the client qualifies for a dispute notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Newly visible open bills take the sharing path.",
+      "scenario": "S19",
+      "observed": "the client qualifies for an invoice review notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The paid to open transition precedes the signature check.",
+      "scenario": "S20",
+      "observed": "the client qualifies for a reopened bill notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "A newly added studio signature precedes content comparison.",
+      "scenario": "S21",
+      "observed": "the signature notice takes priority over the revision.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "A changed snapshot is the final invoice branch.",
+      "scenario": "S22",
+      "observed": "the client qualifies for an updated invoice notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Sent proposals enter the visible set.",
+      "scenario": "S23",
+      "observed": "the client qualifies for a review notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Acceptance alone preserves visibility and contents.",
+      "scenario": "S24",
+      "observed": "no update email is prepared.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Declined proposals remain visible and a changed snapshot qualifies.",
+      "scenario": "S25",
+      "observed": "a proposal update qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Inactive proposals lack visibility on both sides.",
+      "scenario": "S26",
+      "observed": "the draft stays silent.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Health measurements are outside the compared fields.",
+      "scenario": "S27",
+      "observed": "no portal notice qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "A URL change qualifies on an active site.",
+      "scenario": "S28",
+      "observed": "the client qualifies for an updated link notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Site visibility begins at activation.",
+      "scenario": "S29",
+      "observed": "a new site notice qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Previously visible deletions qualify when the item remains absent.",
+      "scenario": "S30",
+      "observed": "the client qualifies for an availability notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "The new client is newly shared and the former assignment is suppressed.",
+      "scenario": "S31",
+      "observed": "Lee qualifies for a new share and Sam receives no withdrawal.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "A current record defeats the queued deletion.",
+      "scenario": "S32",
+      "observed": "no withdrawal goes out.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "Document review requires the same revision, owner, state and visibility.",
+      "scenario": "S33",
+      "observed": "only the newer revision remains eligible.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "The default negative three offset uses upcoming wording.",
+      "scenario": "S34",
+      "observed": "the client qualifies for an upcoming notice.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Zero selects the due title.",
+      "scenario": "S35",
+      "observed": "the notice says payment is due today.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Positive three is selected independently of grace.",
+      "scenario": "S36",
+      "observed": "the reminder calls the payment overdue.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Fourteen days is the last default offset.",
+      "scenario": "S37",
+      "observed": "an overdue notice qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Fifteen is absent from the default list.",
+      "scenario": "S38",
+      "observed": "no reminder qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "The schedule union deduplicates repeated days.",
+      "scenario": "S39",
+      "observed": "the bill has one reminder on each of days 7 and 10.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/group-billing.js",
+      "evidence": "Blank selections contribute no offsets.",
+      "scenario": "S40",
+      "observed": "no plan reminder qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "The invoice and business date identify a completed delivery.",
+      "scenario": "S41",
+      "observed": "no second delivery is requested.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "Reminder selection excludes the test marker.",
+      "scenario": "S42",
+      "observed": "the bill is skipped.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "The recipient must match the originally selected address.",
+      "scenario": "S43",
+      "observed": "neither address is used for that reminder.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "Every loaded service must belong to the bill owner.",
+      "scenario": "S44",
+      "observed": "the whole notice is suppressed.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "evidence": "A rejected delivery creates no success marker.",
+      "scenario": "S45",
+      "observed": "today remains eligible for another delivery attempt.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "Reminder selection requires a payable state.",
+      "scenario": "S46",
+      "observed": "no reminder qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "evidence": "The date check precedes offset selection.",
+      "scenario": "S47",
+      "observed": "no dated notice qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "evidence": "A partial adjustment alone changes none of the recognized titles or visibility conditions.",
+      "scenario": "S48",
+      "observed": "no separate portal email qualifies.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/stripe-worker.js",
+      "evidence": "The scheduled worker issues, reconciles and collects without invoking the reminder scan.",
+      "scenario": "S49",
+      "observed": "that cycle sends no scheduled email.",
+      "status": "match"
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "scenario": "S50",
+      "observed": "no portal email is addressed.",
+      "status": "match",
+      "evidence": "Delivery requires a usable current profile address."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "scenario": "S51",
+      "observed": "no chat content is sent.",
+      "status": "match",
+      "evidence": "The conversation email must match the selected profile."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "scenario": "S52",
+      "observed": "no separate loss notice qualifies.",
+      "status": "match",
+      "evidence": "The recognized titles exclude loss and paid status is unchanged."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "scenario": "S53",
+      "observed": "a revision notice qualifies.",
+      "status": "match",
+      "evidence": "The accepted state remains visible and the contents differ."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "scenario": "S54",
+      "observed": "no extra proposal email qualifies.",
+      "status": "match",
+      "evidence": "Conversion preserves visibility without a new snapshot."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "scenario": "S55",
+      "observed": "an updated tool notice qualifies.",
+      "status": "match",
+      "evidence": "A changed label is one of the three tracked site details."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "scenario": "S56",
+      "observed": "an update notice qualifies.",
+      "status": "match",
+      "evidence": "The change comparison includes kind as well as label and address."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "scenario": "S57",
+      "observed": "a payment overdue notice qualifies.",
+      "status": "match",
+      "evidence": "The default offset includes day seven."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "scenario": "S58",
+      "observed": "the prepared reminder is suppressed.",
+      "status": "match",
+      "evidence": "The second preference read must still allow delivery."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "scenario": "S59",
+      "observed": "no reminder goes out.",
+      "status": "match",
+      "evidence": "Reminder delivery compares the latest bill version against the scanned version."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "scenario": "S60",
+      "observed": "the client qualifies for the due notice.",
+      "status": "match",
+      "evidence": "Challenge status is outstanding and still payable."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-core.js",
+      "scenario": "S61",
+      "observed": "the bill receives no reminder.",
+      "status": "match",
+      "evidence": "Payable status requires the full approval condition."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "scenario": "S62",
+      "observed": "the scheduled message is withheld.",
+      "status": "match",
+      "evidence": "An absent plan fails the client ownership comparison."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/billing-jobs.js",
+      "scenario": "S63",
+      "observed": "one dated reminder goes to the profile address.",
+      "status": "match",
+      "evidence": "The reminder path rechecks the bill and active recipient before recording a successful send."
+    },
+    {
+      "source": "siteyeti-dashboard/functions/notifications.js",
+      "scenario": "S64",
+      "observed": "no dedicated return email qualifies.",
+      "status": "match",
+      "evidence": "Returned settlement has no dedicated title or paid transition."
+    }
+  ]
+}
